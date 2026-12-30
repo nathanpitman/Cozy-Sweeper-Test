@@ -6,7 +6,8 @@
 // ways are named E and W (the main road's first and second part), r2, p0, t1 (road, path or track by number)
 export const places = {
   quintilis: {
-    id: 'quintilis', name: 'Quintilis', key: 'quintilis-demo', centre: [235, 290], friends: true,
+    id: 'quintilis', name: 'Quintilis', key: 'quintilis-demo', centre: [235, 290],
+    words: 'acorn birch conker maple hazel robin badger bramble willow pippin crumble teapot biscuit mitten puddle hedgehog rowan beech custard bobble bonfire toffee wellie pumpkin',
     sides: [1, 2, 1, 1, 2],                                    // which round each road belongs to, in the order of streets.js
     tracks: "M299 452L279 434L259 401L256 399L246 392L242 389L239 366L246 325L249 307L241 287L249 248L254 230M256 399L256 389L261 369L264 363L270 359M246 392L241 399L240 403L237 404L233 406L224 405L212 405.8L200 405.6L194.5 407.5L191.3 412.5L187.4 423.5L184.6 432L185.4 436L188 438",
     outer: [["M81 407L94 375L107 342L125 297L151 243L178 184L214 108L233 72L250 42", 3.6], ["M96 517L127 512L180 502L192 500L258 488L308 480L365 469L420 458", 3.2], ["M215 12L261 41L293 62L321 79L336 89L365 109L410 140", 3.0]],
@@ -31,7 +32,8 @@ export const places = {
     done: 'Both sides swept and the van’s nicely full.', fact: 'Quintilis is the old Roman name for July.', legend: 'Leaves still to sweep. Dashed paths aren’t tarmac, so they stay leafy.', sticker: 'Sweep both sides of Quintilis',
   },
   holbeck: {
-    id: 'holbeck', name: 'Holbeck', key: 'holbeck-demo', centre: [222, -515], friends: false,
+    id: 'holbeck', name: 'Holbeck', key: 'holbeck-demo', centre: [222, -515],
+    words: 'otter heron pebble lantern mushroom squirrel thistle clover marmalade muffin dumpling cobble barrow bobbin sparrow whistle kettle crumpet walnut sycamore blanket nettle parsnip scarf',
     sides: [1, 2, 1, 1, 1, 1, 2, 2, 2, 2],
     tracks: '', stream: '',
     outer: [['M232.7 -734.7L245.7 -727.8L264.1 -712.9L277.3 -693.3L286.8 -672.8L298.2 -646.6L307.1 -620.2L311.6 -606.9L315.9 -593.6L330.1 -549.9L340.4 -529.7L348 -509.1L353.2 -498.9L357.9 -489.6L364 -479.6L375.7 -464.2L390.9 -450L426.1 -432.9L469.2 -432.5', 3.2]],
@@ -55,8 +57,11 @@ export const places = {
 };
 // which street is being played. The page remembers the choice and loads again to change it; the tools read STREET, for example STREET=holbeck
 const CHOICE = 'cozy-street-demo';
-// an invitation to sweep with a friend (#maple27) always opens a street that two can share
-const invited = () => typeof location !== 'undefined' && /^#[a-z]+\d\d(\d\d)?$/i.test(location.hash || '');
-const wanted = () => { if (invited()) return 'quintilis'; try { if (typeof localStorage !== 'undefined') return localStorage.getItem(CHOICE); } catch {} return globalThis.process?.env?.STREET; };
+// words are what codes for sweeping with a friend are made from (maple27). Each street has its own, so a code always says which street it is for: never use one twice, and keep to 4 to 9 letters
+// which street a code to sweep with a friend belongs to, if it is a code at all
+export const codeFor = c => { const m = /^([a-z]+)\d\d(\d\d)?$/.exec(c); return m ? Object.values(places).find(p => p.words.split(' ').includes(m[1])) : undefined; };
+// an invitation (#maple27) opens the street its code is for
+const wanted = () => { const p = typeof location !== 'undefined' && codeFor((location.hash || '').slice(1).toLowerCase()); if (p) return p.id; try { if (typeof localStorage !== 'undefined') return localStorage.getItem(CHOICE); } catch {} return globalThis.process?.env?.STREET; };
 export const place = places[wanted()] || places.quintilis;
+export const remember = id => { try { localStorage.setItem(CHOICE, id); } catch {} };
 export const choose = id => { try { localStorage.setItem(CHOICE, id); } catch { return; } try { if (location.hash) history.replaceState(null, '', location.pathname + location.search); } catch {} location.reload(); };

@@ -3,11 +3,11 @@
 //   swept leaves only ever grow, so the phones simply combine them. The newest go in every message, and the whole list goes round a page at a time, which heals anything missed
 //   loads, waves and leaves in the van are counted per player and added up. Lost property, litter and cats are combined like the leaves
 //   the first player's phone decides what the neighbours and the passing car do
-import { place } from './places.js';
+import { place, codeFor, remember } from './places.js';
 import { online } from './online.js';
 const AB = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_', AT = Object.fromEntries([...AB].map((c, i) => [c, i]));
-const WORDS = ['acorn', 'birch', 'conker', 'maple', 'hazel', 'robin', 'badger', 'bramble', 'willow', 'pippin', 'crumble', 'teapot', 'biscuit', 'mitten', 'puddle', 'hedgehog', 'rowan', 'beech', 'custard', 'bobble', 'bonfire', 'toffee', 'wellie', 'pumpkin'];
-const PAGE = 1584, SEND = .1, GONE = 5, num = (v, a, b) => typeof v === 'number' && isFinite(v) ? Math.max(a, Math.min(b, v)) : a, int = (v, a, b) => Math.round(num(v, a, b)), wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), KEY = 'quintilis-demo-together';
+const WORDS = place.words.split(' ');
+const PAGE = 1584, SEND = .1, GONE = 5, num = (v, a, b) => typeof v === 'number' && isFinite(v) ? Math.max(a, Math.min(b, v)) : a, int = (v, a, b) => Math.round(num(v, a, b)), wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), KEY = place.id + '-demo-together', JOIN = 'cozy-join';
 const packBits = (l, from, to) => { let s = ''; for (let i = from; i < to; i += 6) { let b = 0; for (let k = 0; k < 6 && i + k < to; k++) if (l[i + k]) b |= 1 << k; s += AB[b]; } return s; };
 export const tidyCode = s => String(s).toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 20);
 
@@ -45,7 +45,7 @@ export function together(g) {
     slot ||= 'A'; if (taken(slot)) slot = slot === 'A' ? 'B' : 'A'; if (taken(slot)) { await r.leave().catch(() => {}); room = null; say(FULL); return false; }
     team.on = true; team.code = code; team.slot = slot; const t = stored && stored.team || {}; team.ep = int(t.ep, 1, 1e6); count = blank(); for (const s of 'AB') if (Array.isArray(t.count?.[s])) count[s] = [0, 1, 2].map(k => int(t.count[s][k], 0, 1e6));
     recent = []; pages = new Set(); track = []; play = null; peer = null; F = null; heard = -99; go = no = beeps = 0; met = begun = false; Q.here = false; Q.size = 0; g.enter(slot, stored); last = total(); [S.bed, S.loads, S.waves] = last;
-    listen(r);
+    listen(r); remember(place.id);
     say(''); invite(); $('palTag').textContent = code; $('palTag').style.fontSize = code.length > 9 ? 'min(38px,9.6vw)' : ''; $('palNote').textContent = 'Waiting for your friend to join…'; view('wait'); sendT = 0; return true;
   }
   const listen = r => { off.forEach(f => f && f()); off = [r.onPeers(c => { for (const p of [...c.joined, ...c.updated]) hear(p); for (const p of c.left) if (p.peer === peer) heard = -99; }, lost)]; };
@@ -56,22 +56,24 @@ export function together(g) {
     if (!team.on || team.code !== code) return; const t = e && e.code === 'today' ? TODAY : e && e.code === 'alone' ? 'Nobody’s joined for a while, so your code has gone to sleep. What you sweep is still saved.' : 'The connection to your friend has gone. What you sweep is still saved on this phone.'; $('palNote').textContent = t; if (begun) g.toast(t, 7);
   };
   $('palNew').onclick = () => busyWith(async () => { g.tap(); for (let k = 0; k < 4; k++) { const c = WORDS[Math.random() * WORDS.length | 0] + (web ? 1000 + (Math.random() * 9000 | 0) : 10 + (Math.random() * 90 | 0)); if (await open(c, '', null) !== 'taken') return; } });
-  const joinCode = () => busyWith(async () => { g.tap(); const c = tidyCode($('palCode').value); if (web ? !/^[a-z]{4,9}\d{4}$/.test(c) : c.length < 3) { say('Type the code your friend has on their screen.'); return; } const s = team.stored(), mine = s && s.team.code === c ? s : null; await open(c, mine ? mine.team.slot : 'B', mine); if (team.on) $('palNote').textContent = 'Looking for your friend…'; });
+  // a code for another street: the page loads again there, with the code kept for when it opens. `now` joins straight away
+  const elsewhere = (p, c, now) => { try { sessionStorage.setItem(JOIN, c + (now ? '!' : '')); } catch { say(`That code is for ${p.name}. Pick ${p.name} on the title screen, then type it again.`); return; } say(`That one’s on ${p.name}. On the way…`); g.move(p.id); };
+  const joinCode = () => busyWith(async () => { g.tap(); const c = tidyCode($('palCode').value); if (web ? !/^[a-z]{4,9}\d{4}$/.test(c) : c.length < 3) { say('Type the code your friend has on their screen.'); return; } const p = codeFor(c); if (p && p !== place) { elsewhere(p, c, true); return; } const s = team.stored(), mine = s && s.team.code === c ? s : null; await open(c, mine ? mine.team.slot : 'B', mine); if (team.on) $('palNote').textContent = 'Looking for your friend…'; });
   $('palForm').onsubmit = e => { e.preventDefault(); $('palCode').blur(); joinCode(); };
   $('palBack').onclick = () => busyWith(async () => { g.tap(); const s = team.stored(); if (s) await open(s.team.code, s.team.slot, s); });
   $('palAlone').onclick = () => { g.tap(); start(); }; $('palStop').onclick = () => team.leave(); $('palLeave').onclick = $('endLeave').onclick = () => team.leave();
-  $('pal').hidden = !place.friends || !meta('game-link') || !(web || window.claude && window.claude.use); if (web) { $('palHint').hidden = true; $('palCode').placeholder = 'maple2749'; } $('pal').onclick = () => { g.tap(); openSheet(); };
+  $('palNew').textContent = `Start a shift on ${place.name}`; $('pal').hidden = !meta('game-link') || !(web || window.claude && window.claude.use); if (web) { $('palHint').hidden = true; $('palCode').placeholder = 'maple2749'; } $('pal').onclick = () => { g.tap(); openSheet(); };
   $('palShut').onclick = () => { if (busy) return; g.tap(); if (team.on) team.leave(); $('pals').hidden = true; };
   team.leave = () => { if (!team.on) return; g.save(); team.on = false; Q.here = false; off.forEach(f => f && f()); off = []; const r = room; room = null; if (r) r.leave().catch(() => {}); for (const id of ['pals', 'palGo']) $(id).hidden = true; g.leave(); };
   // ------------------------------------------------ inviting: a text with a link that fills the code in. The page can't send anything itself, so it opens the phone's own messages, or copies the words
-  const link = () => meta('game-link') + '#' + team.code, words = () => `Fancy sweeping some leaves with me? Open ${link()} and tap Join. If it asks for a code, it’s ${team.code}.${web ? '' : ' You’ll need to be signed in to Claude.'}`;
+  const link = () => meta('game-link') + '#' + team.code, words = () => `Fancy sweeping some leaves on ${place.name} with me? Open ${link()} and tap Join. If it asks for a code, it’s ${team.code}.${web ? '' : ' You’ll need to be signed in to Claude.'}`;
   const invite = () => { const t = words(), sms = (/iPhone|iPad|iPod|Macintosh/.test(navigator.userAgent) ? 'sms:&body=' : 'sms:?body=') + encodeURIComponent(t); document.querySelectorAll('.invite').forEach(e => { e.querySelector('.msg').textContent = t; e.querySelector('.text').href = sms; e.querySelector('.copy').textContent = 'Copy the message'; }); };
   // phones may close the page while you're off in Messages, so the code is remembered first
   const hold = () => { if (!begun) team.keep(g.pack()); };
   document.querySelectorAll('.invite').forEach(e => { e.querySelector('.text').addEventListener('click', hold); const b = e.querySelector('.copy'); b.onclick = async () => { g.tap(); hold(); try { await navigator.clipboard.writeText(words()); b.textContent = 'Copied. Paste it into a message'; } catch { const r = document.createRange(), s = getSelection(); r.selectNodeContents(e.querySelector('.msg')); s.removeAllRanges(); s.addRange(r); b.textContent = 'Press and hold the words above to copy them'; } }; });
   const openSheet = () => { connect(); const s = team.stored(); $('palBack').hidden = !s; if (s) $('palBack').textContent = 'Carry on with ' + s.team.code; say(''); view('start'); $('pals').hidden = false; };
   // arriving by an invite link: the code is filled in, and Join is one tap away
-  const invited = () => { const c = tidyCode(location.hash), w = WORDS.some(w => c.startsWith(w) && /^\d\d(\d\d)?$/.test(c.slice(w.length))); $('palStart').classList.toggle('asked', w); if (!w || team.on || S.mode !== 'title' || $('pal').hidden) return; openSheet(); $('palCode').value = c; say(''); };
+  const invited = () => { let kept = ''; try { kept = sessionStorage.getItem(JOIN) || ''; sessionStorage.removeItem(JOIN); } catch {} const c = tidyCode(kept || location.hash), p = codeFor(c), w = !!p; $('palStart').classList.toggle('asked', w); if (!w || team.on || S.mode !== 'title' || $('pal').hidden) return; openSheet(); $('palCode').value = c; if (p !== place) { if (!kept) elsewhere(p, c); return; } if (kept.endsWith('!')) joinCode(); };
   addEventListener('hashchange', invited); setTimeout(invited);
   const start = () => { if (begun) return; begun = true; $('pals').hidden = true; g.begin(g.fresh() && (!F || F.fr)); };
 

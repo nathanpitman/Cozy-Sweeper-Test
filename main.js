@@ -351,7 +351,7 @@ function start(hot, old) {
     $('menuBtn').addEventListener('click', () => { calm_(); show('mine', !team.on); }); }
   team = together({ S, P, N, first: L.first, swept, spread, take, blow, dress, save, pack, carLeaves, now: () => now, tip: () => tip, toast, tap: () => { audio.start(); audio.do('tap'); }, fresh: () => S.done[1] + S.done[2] - tailN < 40, begin, outro: home,
     enter: (s, d) => { solo = { ...pack(), x: saved?.x, z: saved?.z, a: saved?.a }; const told = S.told.steer ? { steer: 1 } : {}, st = S.st; long = true; van.stretch(true); d = d && migrate({ ...d }); saved = d; load(d); if (!d) S.told = told; S.st = [...new Set([...st, ...S.st])]; dress(s); },
-    leave: toTitle,
+    leave: toTitle, move: id => go_(id),
     restart: going => { clear_(); under(); if (going) { for (const id of ['menu', 'ready']) show(id, false); show('hud', false); begin(true); } },
     found: (f, l, k) => { FINDS.forEach((_, i) => { if (f(i) && !S.finds.includes(i)) { S.finds.push(i); if (S.mode === 'play') toast(`Your friend found ${FINDS[i].n[0].toLowerCase() + FINDS[i].n.slice(1)}!`, 5); } }); litter.at.forEach((p, i) => { if (l(i) && !p.gone) { litter.show(i, false); S.lit.push(i); } }); cats.forEach((c, i) => { if (k(i) && c.t < 0) wake(c); }); },
     friendBeep: () => { const Q = team.Q, near = Math.hypot(Q.x - P.x, Q.z - P.z); if (near < 40) audio.do('beep'); say(Q, 'Beep beep!'); for (const q of folk) if (Math.hypot(q.x - Q.x, q.z - Q.z) < 13) q.wave = 2.6; },
