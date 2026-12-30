@@ -13,6 +13,7 @@ import * as drainsQ from './drains.js';
 import * as drainsH from './holbeck/drains.js';
 import * as drainsT from './tawnyowl/drains.js';
 import { sheltered, flows, dips } from './life.js';
+import { tyres } from './tyres.js';
 import { rise as up, drape, sheet } from './ground.js';
 import { Builder, BRICK, TILE, FELT } from './detail.js';
 import { Batch, G, TR, U, mats, ribbon, canopyGeo } from './gfx.js';
@@ -191,6 +192,8 @@ export function build(scene) {
   for (const t of trees) { if (t.k) continue; const big = Math.min(1, (t.m || 5) / 18), R = t.r * (1.4 + big), much = .4 + .5 * big; for (let j = Math.floor(t.z - R - M.Z0); j <= t.z + R - M.Z0; j++) for (let i = Math.floor(t.x - R - M.X0); i <= t.x + R - M.X0; i++) if (i >= 0 && j >= 0 && i < W && j < HH) { const d = Math.hypot(M.X0 + i + .5 - t.x, M.Z0 + j + .5 - t.z) / R; if (d < 1) lit[j * W + i] = Math.min(.95, 1 - (1 - lit[j * W + i]) * (1 - (1 - d * d) * much)); } }
   for (let j = 0; j < HH; j++) for (let i = 0; i < W; i++) { let s = 0, n = 0; for (const [a, b] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) { const x = i + a, y = j + b; if (x >= 0 && y >= 0 && x < W && y < HH) { s += lit[y * W + x]; n++; } } const k = (j * W + i) * 4, d = near(M.X0 + i + .5, M.Z0 + j + .5, M.drivable).d; data[k] = s / n * 255; data[k + 1] = cut[j * W + i] * 255; data[k + 2] = Math.max(0, Math.min(1, .5 - d * .6)) * 255; data[k + 3] = 255; }
   const map = new T.DataTexture(data, W, HH, T.RGBAFormat); map.magFilter = map.minFilter = T.LinearFilter; map.needsUpdate = true; U.uMap.value = map; info.litter = (x, z) => lit[Math.max(0, Math.min(HH - 1, Math.floor(z - M.Z0))) * W + Math.max(0, Math.min(W - 1, Math.floor(x - M.X0)))];
+  info.tyres = tyres(homes); { const { dots, W, H } = info.tyres, t = new T.DataTexture(dots, W, H, 1028);   // 1028 is three.js’s RedFormat, which lib/three.js leaves out
+    t.magFilter = t.minFilter = T.LinearFilter; t.needsUpdate = true; U.uTyre.value = t; }
   const ground = new T.Mesh(sheet(), mats.grass); ground.receiveShadow = true; scene.add(ground);
 
   // ---------- roads and paths, painted in thin layers
@@ -300,6 +303,12 @@ export function makeLeaves(info) {
   for (const w of [...M.roads, ...M.paths, ...M.tracks]) for (let s = 0; s < w.len; s += .4) for (let k = 0; k < 3; k++) {   // the ones that stay on the verge and in the woods
     const tr = w.kind === 'track', sd = r() < .5 ? -1 : 1, off = tr ? (r() * 2 - 1) * 3 : sd * (w.hw + .25 + r() * 5), p = w.at(s, off), n = near(p.x, p.z, M.tarmac), a = info.litter(p.x, p.z);
     if (n.d < .2 || r() > (n.d < 1.4 ? .1 : .05) + a * .9) continue; push(p.x, p.z, .05 + r() * .06, w.side, 0);
+  }
+  // ---------- pushed out of the wheel tracks by passing cars. Moved, never removed, and always in the same order, so there is just as much to sweep and a saved street still fits
+  const tr = rng(515), tracks = info.tyres, on = (x, z) => M.kerb(x, z).d < -.06;
+  for (let i = 0; i < L.x.length; i++) {
+    const x = L.x[i], z = L.z[i], t = L.tar[i] && on(x, z) && tracks.at(x, z); if (!t || tr() > .92 * t.clear) continue;
+    for (let k = 0; k < 4; k++) { const u = tr() < .35 ? t.between + (tr() - .5) * .4 : t.inner ? (tr() - .5) * .4 : t.h - .04 - tr() * .25, o = t.sd * u - t.sd * t.u, a = x + t.p.dz * o, b = z - t.p.dx * o; if (!on(a, b) || hid(a, b) || M.held(a, b) <= .1 || near(a, b, M.tarmac).w.side !== L.side[i]) continue; L.x[i] = a; L.z[i] = b; break; }
   }
   // ---------- leaves washed down to each drain and stuck there
   const dr = rng(808), clog = drains.map(([x, z, nx, nz], k) => { const ids = [], q = near(x, z, M.tarmac), on = k === drains.length - 1; for (let i = 0, n = Math.round(26 * flows[k]); i < n; i++) { const u = (dr() + dr() - 1) * (on ? .6 : 1.25 * flows[k]), v = on ? (dr() + dr() - 1) * .6 : dr() * dr() * .95 - .15, a = x + nz * u + nx * v, b = z - nx * u + nz * v, n = near(a, b, M.tarmac); if (!n.w || n.d > -.06) continue; const free_ = !hid(a, b); push(a, b, .09 + .16 * Math.exp(-(u * u + v * v) * 3) * dr(), (q.w || n.w).side, free_ ? 1 : 0); if (free_) ids.push(L.x.length - 1); } return ids; });

@@ -4,11 +4,11 @@ import { rise, riseMap, RISE } from './ground.js';
 
 // uniforms shared by every material
 export const U = {
-  uTime: { value: 0 }, uP: { value: new T.Vector3(0, -99, 0) }, uMap: { value: null }, uTrail: { value: null },
+  uTime: { value: 0 }, uP: { value: new T.Vector3(0, -99, 0) }, uMap: { value: null }, uTrail: { value: null }, uTyre: { value: null },
   uRise: { value: riseMap() }, uGlow: { value: 0 }, uFadeOn: { value: 1 }, uLamp: { value: 0 },
 };
 const NOISE = `
-uniform float uTime,uFadeOn,uGlow; uniform vec3 uP; uniform sampler2D uMap,uTrail; varying vec3 vW;varying float vH;
+uniform float uTime,uFadeOn,uGlow; uniform vec3 uP; uniform sampler2D uMap,uTrail,uTyre; varying vec3 vW;varying float vH;
 float h1(vec2 p){p=fract(p*vec2(.1031,.1030));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x);}
 vec2 h2(vec2 p){vec3 q=fract(vec3(p.xyx)*vec3(.1031,.1030,.0973));q+=dot(q,q.yzx+33.33);return fract((q.xx+q.yz)*q.zy);}
 float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h1(i),h1(i+vec2(1,0)),f.x),mix(h1(i+vec2(0,1)),h1(i+vec2(1,1)),f.x),f.y);}
@@ -74,7 +74,7 @@ float gOn=step(.3,vColor.r)*smoothstep(-.05,.05,uGlow-.1-.0072*vD.x);vec3 gWarm;
   asphalt: L({}, { ground: `
 {vec2 p=vW.xz;float sw=smoothstep(.15,.8,texture2D(uTrail,wuv(p)).r+(vn(p*5.)-.5)*.35);
  float g=vn(p*22.)*.5+vn(p*57.)*.5,b=vn(p*.6);
- vec3 dirty=vec3(.235,.205,.185)*(.8+.32*g+.2*b);dirty=leafy(dirty,p,.2,4.6);dirty=leafy(dirty,p+3.7,.16,6.5);
+ vec3 dirty=vec3(.235,.205,.185)*(.8+.32*g+.2*b);float ty=texture2D(uTyre,wuv(p)).r;dirty*=1.-.13*ty;dirty=leafy(dirty,p,.2*(1.-.9*ty),4.6);dirty=leafy(dirty,p+3.7,.16*(1.-.9*ty),6.5);   // thin where the wheels run
  vec3 clean=vec3(.125,.134,.158)*(.8+.32*g+.2*b);
  diffuseColor.rgb=mix(dirty,clean,sw);}` }),
   tarpath: L({}, { ground: `
