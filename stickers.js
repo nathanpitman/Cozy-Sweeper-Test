@@ -29,5 +29,5 @@ export function onSweeper(hop, calm) {
     const both = [1, -1].map(sd => { const m = new T.Mesh(g, mat), x = sd * (.742 + k * .003); m.position.set(x, y, z); m.rotation.set(0, sd * Math.PI / 2, tilt, 'YXZ'); m.userData.x = x; m.userData.sd = sd; hop.add(m); return m; }); on.push({ id, both, t: fresh && !calm ? 0 : 1 }); tick(0); };
   // a new one swoops in large, so it can be seen from where the camera stands, then slaps down flat
   const tick = dt => { for (const o of on) if (o.t < 1 || !dt) { o.t = Math.min(1, o.t + dt / 1.7); const a = Math.min(1, o.t / .25), b = Math.max(0, (o.t - .62) / .38), f = 1 - b * b * (3 - 2 * b), s = o.t >= 1 ? 1 : (1 + 4.2 * f) * (a * (2 - a)); for (const m of o.both) { m.scale.setScalar(Math.max(.01, s)); m.position.x = m.userData.x + m.userData.sd * 1.1 * (o.t >= 1 ? 0 : f); } } };
-  return { put, tick, on };
+  return { put, tick, on, mat };
 }
