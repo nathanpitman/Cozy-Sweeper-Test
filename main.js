@@ -11,6 +11,7 @@ import { scatter } from './litter.js';
 import { STICKERS, picture, onSweeper } from './stickers.js';
 import { minimap, goals, roomy } from './minimap.js';
 import { together } from './together.js';
+import { clipboard } from './clipboard.js';
 import { Quality } from './quality.js';
 
 const $ = id => document.getElementById(id), clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), lerp = (a, b, t) => a + (b - a) * t, ease = t => t * t * (3 - 2 * t), damp = (a, b, k, dt) => lerp(a, b, 1 - Math.exp(-k * dt)), wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
@@ -178,7 +179,7 @@ function start(hot, old) {
   const streetsList = Object.values(places), next = streetsList[streetsList.indexOf(place) + 1]; let picks = false; try { localStorage.setItem('cozy-try', '1'); picks = true; } catch {}
   document.querySelectorAll('.street').forEach(e => { e.textContent = place.name; }); $('map').setAttribute('aria-label', `Map of ${place.name} showing the leaves still to sweep`); $('legend').textContent = place.legend; $('fact').textContent = place.fact; $('done').textContent = place.done;
   if (next) { $('next').textContent = `On to ${next.name}`; $('next').onclick = () => go_(next.id); }
-  pickers = () => $('streets').replaceChildren(...streetsList.map((p, i) => { const b = document.createElement('button'), n = document.createElement('b'), t = document.createElement('span'), at = p === place ? saved && saved.pct : sweptOn(p); n.textContent = p.name; t.textContent = at === undefined || at === null ? `Street ${i + 1}` : `${at}% swept`; b.append(n, t); b.setAttribute('aria-pressed', p === place); b.onclick = () => { if (p !== place) { audio.start(); b.querySelector('span').textContent = 'On the way…'; go_(p.id); } }; return b; })); pickers(); $('streets').hidden = !picks;   // drawn again whenever the title comes back, so the percentages are up to date
+  const streetBoard = clipboard({ swept: p => (p === place ? saved && saved.pct : sweptOn(p)) ?? undefined, go: id => { audio.start(); go_(id); }, tap: () => audio.do('tap'), calm }); pickers = streetBoard.draw; pickers(); $('here').hidden = !picks;
   const side = () => $('hud').classList.toggle('left', S.opts.left); side();
   for (const k of ['blur', 'sound', 'music', 'left']) { const e = $(k); e.checked = S.opts[k]; e.onchange = () => { S.opts[k] = e.checked; if (k === 'left') side(); else if (k !== 'blur') { audio.set(k, e.checked); if (k === 'sound' && e.checked) setTimeout(() => audio.do('beep'), 250); } save(); if (team.on) try { const o = JSON.parse(localStorage.getItem(KEY)); if (o) localStorage.setItem(KEY, JSON.stringify({ ...o, opts: S.opts })); } catch {} }; }
   document.addEventListener('visibilitychange', () => { if (document.hidden) { save(); audio.sleep(); } else audio.wake(); }); for (const t of ['touchend', 'pointerup', 'click', 'keydown']) addEventListener(t, () => audio.wake(), true); addEventListener('pagehide', save); window.claude?.hot?.snapshot?.(() => team.on ? { ...solo, opts: S.opts } : pack());

@@ -6,7 +6,7 @@
 // ways are named E and W (the main road's first and second part), r2, p0, t1 (road, path or track by number)
 export const places = {
   quintilis: {
-    id: 'quintilis', name: 'Quintilis', key: 'quintilis-demo', centre: [235, 290],
+    id: 'quintilis', name: 'Quintilis', town: 'Bracknell', key: 'quintilis-demo', centre: [235, 290],
     words: 'acorn birch conker maple hazel robin badger bramble willow pippin crumble teapot biscuit mitten puddle hedgehog rowan beech custard bobble bonfire toffee wellie pumpkin',
     sides: [1, 2, 1, 1, 2],                                    // which round each road belongs to, in the order of streets.js
     tracks: "M299 452L279 434L259 401L256 399L246 392L242 389L239 366L246 325L249 307L241 287L249 248L254 230M256 399L256 389L261 369L264 363L270 359M246 392L241 399L240 403L237 404L233 406L224 405L212 405.8L200 405.6L194.5 407.5L191.3 412.5L187.4 423.5L184.6 432L185.4 436L188 438",
@@ -32,7 +32,7 @@ export const places = {
     done: 'Both sides swept and the van’s nicely full.', fact: 'Quintilis is the old Roman name for July.', legend: 'Leaves still to sweep. Dashed paths aren’t tarmac, so they stay leafy.', sticker: 'Sweep both sides of Quintilis',
   },
   holbeck: {
-    id: 'holbeck', name: 'Holbeck', key: 'holbeck-demo', centre: [222, -515],
+    id: 'holbeck', name: 'Holbeck', town: 'Bracknell', key: 'holbeck-demo', centre: [222, -515],
     words: 'otter heron pebble lantern mushroom squirrel thistle clover marmalade muffin dumpling cobble barrow bobbin sparrow whistle kettle crumpet walnut sycamore blanket nettle parsnip scarf',
     sides: [1, 2, 1, 1, 1, 1, 2, 2, 2, 2],
     tracks: '', stream: '',
@@ -56,7 +56,7 @@ export const places = {
   },
   // the square at the middle of Jennett's Park, and the lanes off it. ends: roads that carry on out of the map at their far end too. calm: no main road, so nothing drives by beyond the gates
   tawnyowl: {
-    id: 'tawnyowl', name: 'Tawny Owl Square', key: 'tawnyowl-demo', centre: [-678, -1480],
+    id: 'tawnyowl', name: 'Tawny Owl Square', town: 'Bracknell', key: 'tawnyowl-demo', centre: [-678, -1480],
     words: 'owlet falcon merlin plover siskin linnet wagtail swallow swift dunnock warbler lapwing kestrel puffin goshawk nuthatch jackdaw magpie curlew wren finch starling bullfinch goldcrest',
     sides: [1, 2, 1, 2, 2, 2, 2], ends: ['E', 'W'], calm: true,
     tracks: 'M-664 -1553.5L-660.4 -1556.1L-650.5 -1546.2L-620.9 -1533L-603.5 -1522.5L-590.2 -1517.3L-576 -1511.5L-571.7 -1490.1L-569.8 -1473.8L-565.5 -1434M-590.2 -1517.3L-593.5 -1512.6', stream: '',

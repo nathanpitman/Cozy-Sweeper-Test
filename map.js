@@ -6,7 +6,7 @@ import * as holbeck from './holbeck/streets.js';
 import * as tawnyowl from './tawnyowl/streets.js';
 import { place } from './places.js';
 export { place };
-export const streets = { quintilis, holbeck, tawnyowl }[place.id];
+export const shapes = { quintilis, holbeck, tawnyowl }, streets = shapes[place.id];
 export const SCALE = 0.7, [OX, OY] = place.centre;
 export const X0 = -128, Z0 = -192, SX = 256, SZ = 384;      // world bounds covered by the ground maps
 export const toW = (x, y) => [(x - OX) * SCALE, (y - OY) * SCALE];
