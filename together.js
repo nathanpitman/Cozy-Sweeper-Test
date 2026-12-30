@@ -3,6 +3,7 @@
 //   swept leaves only ever grow, so the phones simply combine them. The newest go in every message, and the whole list goes round a page at a time, which heals anything missed
 //   loads, waves and leaves in the van are counted per player and added up. Lost property, litter and cats are combined like the leaves
 //   the first player's phone decides what the neighbours and the passing car do
+import { place } from './places.js';
 import { online } from './online.js';
 const AB = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_', AT = Object.fromEntries([...AB].map((c, i) => [c, i]));
 const WORDS = ['acorn', 'birch', 'conker', 'maple', 'hazel', 'robin', 'badger', 'bramble', 'willow', 'pippin', 'crumble', 'teapot', 'biscuit', 'mitten', 'puddle', 'hedgehog', 'rowan', 'beech', 'custard', 'bobble', 'bonfire', 'toffee', 'wellie', 'pumpkin'];
@@ -59,7 +60,7 @@ export function together(g) {
   $('palForm').onsubmit = e => { e.preventDefault(); $('palCode').blur(); joinCode(); };
   $('palBack').onclick = () => busyWith(async () => { g.tap(); const s = team.stored(); if (s) await open(s.team.code, s.team.slot, s); });
   $('palAlone').onclick = () => { g.tap(); start(); }; $('palStop').onclick = () => team.leave(); $('palLeave').onclick = $('endLeave').onclick = () => team.leave();
-  $('pal').hidden = !meta('game-link') || !(web || window.claude && window.claude.use); if (web) { $('palHint').hidden = true; $('palCode').placeholder = 'maple2749'; } $('pal').onclick = () => { g.tap(); openSheet(); };
+  $('pal').hidden = !place.friends || !meta('game-link') || !(web || window.claude && window.claude.use); if (web) { $('palHint').hidden = true; $('palCode').placeholder = 'maple2749'; } $('pal').onclick = () => { g.tap(); openSheet(); };
   $('palShut').onclick = () => { if (busy) return; g.tap(); if (team.on) team.leave(); $('pals').hidden = true; };
   team.leave = () => { if (!team.on) return; g.save(); team.on = false; Q.here = false; off.forEach(f => f && f()); off = []; const r = room; room = null; if (r) r.leave().catch(() => {}); for (const id of ['pals', 'palGo']) $(id).hidden = true; g.leave(); };
   // ------------------------------------------------ inviting: a text with a link that fills the code in. The page can't send anything itself, so it opens the phone's own messages, or copies the words

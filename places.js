@@ -1,0 +1,61 @@
+// Everything that belongs to one street and not to the game: where it is, what stands there and what it is called.
+// To add a street, add an entry here, put its data in data/<id>/ and site/<id>/, and see "Adding a street" in the README.
+// Roads and paths (c) OpenStreetMap contributors, ODbL. Tree canopy: National Trees Outside Woodland Map v1 (c) Forestry Commission 2025, OGL v3.
+// All positions are in metres (x east, y south). Lines are "M x y L x y ..." and outlines "x,y x,y ...".
+// ways are named E and W (the main road's first and second part), r2, p0, t1 (road, path or track by number)
+export const places = {
+  quintilis: {
+    id: 'quintilis', name: 'Quintilis', key: 'quintilis-demo', centre: [235, 290], friends: true,
+    sides: [1, 2, 1, 1, 2],                                    // which round each road belongs to, in the order of streets.js
+    tracks: "M299 452L279 434L259 401L256 399L246 392L242 389L239 366L246 325L249 307L241 287L249 248L254 230M256 399L256 389L261 369L264 363L270 359M246 392L241 399L240 403L237 404L233 406L224 405L212 405.8L200 405.6L194.5 407.5L191.3 412.5L187.4 423.5L184.6 432L185.4 436L188 438",
+    outer: [["M81 407L94 375L107 342L125 297L151 243L178 184L214 108L233 72L250 42", 3.6], ["M96 517L127 512L180 502L192 500L258 488L308 480L365 469L420 458", 3.2], ["M215 12L261 41L293 62L321 79L336 89L365 109L410 140", 3.0]],
+    stream: "M291 464L287 461L274 452L260 443L250 433L241 418L235 405L233 375L233 339L238 298L243 259L246 249L245 240",
+    woods: ["214,473 221,455 228,436 214,418 194,401 211,343 201,294 215,264 231,256 239,238 256,237 253,247 252,251 245,284 252,312 277,299 264,340 264,357 273,385 286,405 283,417 298,438 332,424 365,425 365,464 334,470 207,493", "252,42 226,91 100,378 76,480 85,471 103,439 143,308 221,148 260,70 267,59 269,54", "77,495 85,471 97,476 150,496 164,481 214,473 207,493 147,503 119,506 91,502"],
+    playArea: "250,367 246,388 253,394 255,385 259,369",
+    // larger canopy patches, outlines simplified on the sweeping plan
+    canopies: "M325 411L318 405L318 402L324 398L325 393L334 394L335 412L325 413ZM182 478L185 470L194 473L202 471L214 458L207 476ZM216 429L207 421L187 415L182 410L182 405L185 403L189 407L218 419L221 424L219 431ZM347 475L342 472L338 477L317 481L315 475L349 468L350 475ZM306 436L312 429L311 425L315 422L324 426L325 413L329 412L335 412L334 417L343 418L354 413L356 420L361 417L369 417L371 414L378 415L381 412L384 419L390 417L399 420L330 422L305 442L300 435ZM205 341L201 341L200 327L196 324L196 319L192 315L193 310L197 307L203 319L208 345ZM192 291L190 283L195 278L195 269L199 272L205 270L195 295L195 303L191 300ZM180 249L177 261L171 265L168 285L161 292L184 228L188 237ZM170 214L170 208L180 191L173 208L183 213L181 223L166 216L155 241L155 230L162 223L165 215ZM224 248L223 241L233 235L241 234L246 238L249 249L248 251L246 241L241 237L232 242L221 255ZM277 330L283 331L285 336L279 346L275 344L274 339ZM256 214L260 208L265 209L268 214L274 216L274 224L263 231ZM338 105L344 101L350 102L349 108L353 111L351 117L344 120L338 114ZM147 443L155 438L162 439L165 443L165 450L158 462L157 473L151 472L146 465L144 458ZM301 323L316 312L313 308L308 313L304 312L305 306L309 303L307 299L314 292L313 276L309 270L315 264L322 266L324 272L330 270L327 264L335 265L339 277L351 278L350 281L338 284L337 298L327 291L329 286L325 286L320 294L319 302L324 314L321 321L325 325L322 333L322 351L324 353L331 350L344 351L347 344L351 347L361 345L368 347L373 335L381 337L384 333L386 337L385 349L382 354L376 353L374 349L367 354L356 352L353 357L344 354L331 361L330 370L336 380L331 382L332 386L328 388L326 373L320 366L316 365L317 362L322 361L321 355L314 352L310 355L312 351L305 342L305 334L301 332ZM306 208L318 205L321 213L318 222L321 227L317 231L319 233L318 250L315 254L308 248L315 242L312 238L312 224L307 216ZM283 204L286 197L289 197L295 207L289 205L286 208L289 216L281 220L278 207ZM326 191L325 184L329 178L326 174L326 168L328 168L330 175L333 175L334 167L342 164L339 156L341 153L340 149L343 148L349 158L348 164L342 166L342 171L336 181L338 186L342 186L345 191L352 187L354 204L350 207L342 205L337 210L335 219L327 215L325 209L327 201L323 201L322 196Z",
+    singleTrees: [[189,385,5.1],[125,386,5.7],[203,365,5],[289,420,5.7],[269,365,4.3],[267,336,2.5],[278,302,3.6],[138,344,2.3],[147,316,4.8],[159,300,2.3],[157,221,2],[185,179,2.6],[192,163,3.1],[205,136,2.3],[201,125,2],[213,119,2],[217,90,4.2],[179,438,3.7],[157,426,2.1],[160,404,2.1],[161,363,2.8],[302,400,2.8],[299,393,4.4],[170,338,2],[170,290,3.9],[180,266,2.3],[236,180,3],[316,259,2.9],[255,241,3.7],[265,238,2.5],[306,236,2.2],[246,227,3.9],[249,201,3],[294,145,2.3],[278,144,2.2],[273,139,2.4],[261,134,2.1],[297,109,3.9],[289,103,2.4],[187,249,4.1],[346,87,5.5]],
+    // deepest leaves, lettered as on the plan (plan pixels -> metres), and how deep
+    spots: [[337, 396, 5], [367, 577, 5], [194, 454, 9], [361, 368, 6], [145, 780, 6]].map(([px, py, a]) => [(px + 107.25) / 1.75, (py + 6) / 1.75, a]),
+    view: 2.65,                                                // which way round the camera stands: north-east, where Quintilis meets the main road
+    vanAt: [269, 352], parkedFrom: [287, 188], bridgeAt: [235, 405],
+    drives: true, tallest: 7.6,
+    route: [[410, 140], [365, 109], [340, 93]],                // where passing cars come from, before they turn in
+    folk: [['E', 60, 1, 3.4], ['E', 150, -1, -3.4], ['W', 60, 1, 3.4], ['W', 150, -1, -3.4], ['W', 205, -1, 3.4], ['t0', 40, 1, .3], ['t0', 120, -1, -.3], ['t2', 20, 1, .2], ['p2', 20, -1, .4], ['E', 215, -1, 3.4]],
+    cats: [['W', 128, .5], ['r2', 20, -.4]],
+    finds: [['A red woolly glove', 'E', 40, 1.2], ['A shiny conker', 'W', 38, -1.5], ['A toy car', 'E', 128, -1.2], ['A lucky penny', 'p2', 22, .1], ['A blue marble', 'W', 142, 1.4], ['Somebody’s door key', 'W', 222, -.8]],
+    map: { x: [-100, 86], z: [-152, 152], turn: 2 },           // the menu map: how much to show, and quarter turns that put the way in at the bottom
+    outro: { x: -8, z: 0, across: 190, up: 262, yaw: Math.PI },
+    rounds: ['East side', 'West side'], next: 'East side’s looking good. Next, the west side, over the top of the loop.',
+    done: 'Both sides swept and the van’s nicely full.', fact: 'Quintilis is the old Roman name for July.', legend: 'Leaves still to sweep. Dashed paths aren’t tarmac, so they stay leafy.', sticker: 'Sweep both sides of Quintilis',
+  },
+  holbeck: {
+    id: 'holbeck', name: 'Holbeck', key: 'holbeck-demo', centre: [222, -515], friends: false,
+    sides: [1, 2, 1, 1, 1, 1, 2, 2, 2, 2],
+    tracks: '', stream: '',
+    outer: [['M232.7 -734.7L245.7 -727.8L264.1 -712.9L277.3 -693.3L286.8 -672.8L298.2 -646.6L307.1 -620.2L311.6 -606.9L315.9 -593.6L330.1 -549.9L340.4 -529.7L348 -509.1L353.2 -498.9L357.9 -489.6L364 -479.6L375.7 -464.2L390.9 -450L426.1 -432.9L469.2 -432.5', 3.2]],
+    woods: ["22,-242.2 30,-218.5 46.9,-192.4 78.8,-176.9 91.6,-173.5 98.6,-175.4 113.1,-193.1 150.7,-247.7 170.7,-279.1 167.8,-285.5 143.6,-285.6 98.2,-262.3 77.8,-266.7 64.9,-271 19.8,-263.4 17.9,-261.7 14.9,-259.2", "262,31.3 271.4,40.1 347.9,-72.9 363.1,-85.4 367.9,-114.9 375.9,-131.6 385,-144.7 395.9,-151.1 403.8,-172 427.5,-173 462.5,-253.5 497.3,-307 528.2,-329.2 583.7,-374.8 677.1,-481.5 701.2,-456.7 704.7,-463.7 686.1,-487.5 692.9,-488.5 742.6,-430 751.5,-442.8 763,-453.7 751.9,-476 754.3,-493.5 749.4,-513.3 703.2,-513 682.8,-508.9 657.2,-496.6 533.2,-362.2 481.6,-300.5 338.8,-94.8 291,-19.7", "234,-275.7 217.2,-278.7 198.6,-258 216,-229.7 225.7,-227.4 264.5,-189.1 271.5,-184.9 264.4,-176.7 272.4,-149.7 294.1,-129.9 294.1,-110.9 299.7,-119.3 302.1,-123.1 328,-162.4", "302.1,-123.1 314.5,-102.6 325.4,-98.2 490.5,-333.1 574,-438.1 624.8,-493.3 659.1,-516.5 639.6,-536.7 592.5,-508.5 590.1,-480.5 547.4,-451.3 514.1,-432.8 498.7,-394.3 489,-362.7 328,-162.4"],
+    playArea: '214,-290.1 211.5,-304.4 197.4,-300.9 200,-287.8 207,-288.9',
+    canopies: '', singleTrees: [],
+    spots: [[305, -541, 5], [262, -576, 6], [280, -470, 7], [196, -462, 6], [160, -548, 7]],
+    view: 2.05,                                                // from the east, where Holbeck leaves Great Hollands Road
+    vanAt: [292, -537], parkedFrom: [252, -527.5], bridgeAt: null,
+    drives: false, tallest: 10.5, drawn: [134, 150],                    // homes on footpaths, flats among them. Homes further out than this are left off
+    route: [[277.3, -693.3], [298.2, -646.6], [311.6, -606.9], [319, -581], [321.5, -562]],
+    folk: [['p0', 20, 1, .4], ['p0', 60, -1, -.4], ['p2', 30, 1, .3], ['p2', 70, -1, -.3], ['p4', 25, 1, .4], ['p4', 60, -1, -.4], ['p7', 20, 1, .3], ['p7', 45, -1, -.3], ['s0', 12, 1, .2], ['s1', 20, -1, .3]],
+    strolls: 'M241.4 -466.3L231 -513M215 -577.5L207 -530L212 -520M262 -594L255 -622',   // paths neighbours use, but the sweeper does not
+    cats: [['r4', 22, .5], ['p7', 34, -.4]],
+    finds: [['A stripy scarf', 'E', 62, 1.2], ['A golden acorn button', 'r3', 12, -1], ['A tiny wooden boat', 'p4', 40, .2], ['A marble with a star in it', 'W', 28, -1.2], ['Somebody’s bus pass', 'p2', 55, .1], ['A red yo-yo', 'r9', 24, .9]],
+    map: { x: [-98, 92], z: [-72, 58], turn: 1 },
+    outro: { x: 6, z: -4, across: 150, up: 225, yaw: Math.PI / 2 },
+    rounds: ['East end', 'West end'], next: 'East end’s looking good. Next, the west end, further along the main road.',
+    done: 'Both ends swept and the van’s nicely full.', fact: 'Holbeck is a street of terraces on footpaths, with the cars and garages kept round the back.', legend: 'Leaves still to sweep.', sticker: 'Sweep both ends of Holbeck',
+  },
+};
+// which street is being played. The page remembers the choice and loads again to change it; the tools read STREET, for example STREET=holbeck
+const CHOICE = 'cozy-street-demo';
+// an invitation to sweep with a friend (#maple27) always opens a street that two can share
+const invited = () => typeof location !== 'undefined' && /^#[a-z]+\d\d(\d\d)?$/i.test(location.hash || '');
+const wanted = () => { if (invited()) return 'quintilis'; try { if (typeof localStorage !== 'undefined') return localStorage.getItem(CHOICE); } catch {} return globalThis.process?.env?.STREET; };
+export const place = places[wanted()] || places.quintilis;
+export const choose = id => { try { localStorage.setItem(CHOICE, id); } catch { return; } try { if (location.hash) history.replaceState(null, '', location.pathname + location.search); } catch {} location.reload(); };

@@ -1,13 +1,17 @@
 import * as T from './lib/three.js';
 import * as M from './map.js';
-import { homes, parts, plots, fences, drives } from './houses.js';
-import * as green from './green.js';
-import * as tall from './heights.js';
-import * as streets from './streets.js';
-import { drains, covers, salt } from './drains.js';
+import * as homesQ from './houses.js';
+import * as homesH from './holbeck/houses.js';
+import * as greenQ from './green.js';
+import * as greenH from './holbeck/green.js';
+import * as tallQ from './heights.js';
+import * as tallH from './holbeck/heights.js';
+import * as drainsQ from './drains.js';
+import * as drainsH from './holbeck/drains.js';
 import { rise as up, drape, sheet } from './ground.js';
 import { Batch, G, TR, U, mats, ribbon, canopyGeo } from './gfx.js';
-const { near, inWood, inside, rng } = M;
+const { near, inWood, inside, rng, place, streets } = M;
+const [{ homes, parts, plots, fences, drives, garages = [] }, green, tall, { drains, covers, salt }] = { quintilis: [homesQ, greenQ, tallQ, drainsQ], holbeck: [homesH, greenH, tallH, drainsH] }[place.id];
 
 export const paint = ['#c8452f', '#3f6f8f', '#e9e4d6', '#4b4f55', '#7d9a76', '#d9a441', '#8a2f3c', '#9fb7c4', '#2f4858'];
 export function car(b, m, col, key) {
@@ -20,7 +24,7 @@ export function car(b, m, col, key) {
 const label = (text, w, h, draw) => { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h, text); const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; return t; };
 export function nameplate(x, z, ry) {
   const g = new T.Group(), b = new Batch(); b.add(G.box, TR(-1.05, .5, -.06, 0, .1, 1, .1), '#3a3733'); b.add(G.box, TR(1.05, .5, -.06, 0, .1, 1, .1), '#3a3733'); g.add(b.mesh());
-  const tx = label('QUINTILIS', 512, 128, (c, w, h, t) => { c.fillStyle = '#f7f4ea'; c.fillRect(0, 0, w, h); c.strokeStyle = '#1b1b1b'; c.lineWidth = 8; c.strokeRect(9, 9, w - 18, h - 18); c.fillStyle = '#1b1b1b'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = '700 74px Overpass, "Arial Narrow", Arial, sans-serif'; c.fillText(t, w / 2, h / 2 + 5, w - 60); });
+  const tx = label(place.name.toUpperCase(), 512, 128, (c, w, h, t) => { c.fillStyle = '#f7f4ea'; c.fillRect(0, 0, w, h); c.strokeStyle = '#1b1b1b'; c.lineWidth = 8; c.strokeRect(9, 9, w - 18, h - 18); c.fillStyle = '#1b1b1b'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = '700 74px Overpass, "Arial Narrow", Arial, sans-serif'; c.fillText(t, w / 2, h / 2 + 5, w - 60); });
   const p = new T.Mesh(new T.PlaneGeometry(2.7, .675), new T.MeshLambertMaterial({ map: tx, side: T.DoubleSide })); p.position.y = .82; p.castShadow = true; g.add(p); g.position.set(x, up(x, z), z); g.rotation.y = ry; return g;
 }
 
@@ -46,7 +50,8 @@ export function build(scene) {
   const inHome = (h, x, z, m) => { const a = x - h.x, b = z - h.z; return Math.abs(a * h.dx + b * h.dz) < h.d / 2 + m && Math.abs(a * h.dz - b * h.dx) < h.w / 2 + m; };
   const houses = homes.map(([x, z, dx, dz, w, d, b, k, row, ridge, pl]) => ({ x, z, dx, dz, w, d, b, k, row, ridge, pl })), hBins = new Map();
   houses.forEach(h => h.parts = []); parts.forEach(([i, x, z, w, d, big], k) => { const h = houses[i], a = x - h.x, b = z - h.z; h.parts.push({ of: h, x, z, w, d, dx: h.dx, dz: h.dz, big, a: a * h.dz - b * h.dx, b: a * h.dx + b * h.dz, top: tall.partTops[k] }); });
-  houses.flatMap(h => [h, ...h.parts]).forEach(h => { for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) { const k = (Math.floor(h.x / 12) + i) * 1000 + Math.floor(h.z / 12) + j; hBins.has(k) || hBins.set(k, []); hBins.get(k).push(h); } });
+  const sheds = garages.map(([x, z, dx, dz, w, d, m]) => ({ x, z, dx, dz, w, d, top: Math.max(1.9, m * .86) }));
+  [...houses.flatMap(h => [h, ...h.parts]), ...sheds].forEach(h => { for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) { const k = (Math.floor(h.x / 12) + i) * 1000 + Math.floor(h.z / 12) + j; hBins.has(k) || hBins.set(k, []); hBins.get(k).push(h); } });
   const homeAt = (x, z, m, skip) => (hBins.get(Math.floor(x / 12) * 1000 + Math.floor(z / 12)) || []).some(h => h !== skip && !(skip && h.of === skip) && inHome(h, x, z, m));
   const clear = (x, z, h) => { const n = near(x, z); return n.d > (n.w && n.w.kind === 'road' ? .3 : n.w && n.w.kind === 'outer' ? 1.45 : .45) && !homeAt(x, z, .12, h) && !isPlay(x, z) && !within(paved, x, z) && !M.stream.pts.some(p => Math.abs(p[0] - x) < 1.2 && Math.abs(p[1] - z) < 1.2); };
   const land = plots.map(p => { const o = []; for (let i = 0; i < p.length; i += 2) o.push([p[i], p[i + 1]]); return o; }), own = (h, x, z) => h.pl < 0 || inside(land[h.pl], x, z), foreign = (h, x, z) => land.some((p, i) => i !== h.pl && Math.abs(p[0][0] - x) < 40 && Math.abs(p[0][1] - z) < 40 && inside(p, x, z));
@@ -71,7 +76,7 @@ export function build(scene) {
     const base = up(...at(0, f + .3)), dig = [h, ...h.parts].map(p => { const [a, b] = p === h ? [0, 0] : [p.a, p.b]; return base + .15 - Math.min(...[-1, 1].flatMap(u => [-1, 1].map(v => up(...at(a + u * p.w / 2, b + v * p.d / 2))))); }); solid.flat = win.flat = base; info.bases.push([base, Math.max(...dig) - .15, Math.max(...[-1, 0, 1].map(u => up(...at(u * w / 2, -f - .2)))) - base]);
     const O = (g, t, c) => { solid.flat = null; A(g, t, c); solid.flat = base; };   // garden things follow the hill
     [h, ...h.parts].forEach((p, k) => { if (dig[k] > .16) A(G.box, TR(k ? p.a : 0, -dig[k] / 2, k ? p.b : 0, 0, p.w - .01, dig[k], p.d - .01), '#8b7566'); });
-    const top = tall.homeTops[i] ? Math.max(garage ? 2.4 : 5.4, Math.min(garage ? 4.4 : 7.6, tall.homeTops[i])) * .86 : garage ? 2.7 : 5.5, rise = Math.min(garage ? .9 : 2.3, top - (garage ? 1.95 : 3.3), (h.ridge ? h.d : w) * (garage ? .22 : .33)), hh = top - rise;   // measured to the ridge
+    const top = tall.homeTops[i] ? Math.max(garage ? 2.4 : 5.4, Math.min(garage ? 4.4 : place.tallest, tall.homeTops[i])) * .86 : garage ? 2.7 : 5.5, rise = Math.min(garage ? .9 : 2.3, top - (garage ? 1.95 : 3.3), (h.ridge ? h.d : w) * (garage ? .22 : .33)), hh = top - rise;   // measured to the ridge
     A(G.box, TR(0, hh / 2, 0, 0, w, hh, h.d), wall);
     if (h.ridge) A(G.gable, TR(0, hh, 0, 0, w + (h.row > 1 ? .04 : .3), rise, h.d + .5), roof); else A(G.gable, TR(0, hh, 0, Math.PI / 2, h.d + .3, rise, w + .5), roof);
     if (h.ridge) { A(G.box, TR(0, hh + rise - .01, 0, 0, w + .04, .1, .2), '#4a3631'); for (const q of [f + .24, -f - .24]) A(G.box, TR(0, hh, q, 0, w + .04, .12, .08), '#efe9dc'); }
@@ -92,7 +97,7 @@ export function build(scene) {
     if (ga > .55) A(G.box, TR(dx, 1.95, ff + .3, 0, 1.3, .1, .6), roof);
     // paving always starts at the front face of the house, running in alongside a garage or porch that stands forward of it
     const toFace = v => { const c = v.dx * h.dx + v.dz * h.dz; return c < .5 ? 0 : Math.max(0, (v.x0 - h.x) * h.dx + (v.z0 - h.z) * h.dz - f) / c + .25; };
-    const pad = !drv && ga > 3.4; if (drv) { const e = Math.max(drv.l, paveTo(drv.x0, drv.z0, drv.dx, drv.dz, drv.hw, drv.l + 3, () => false)); const b = toFace(drv); strip(drv.x0 - drv.dx * b, drv.z0 - drv.dz * b, drv.x0 + drv.dx * e, drv.z0 + drv.dz * e, drv.hw, '#8f8378', .026); let own = 0; while (own < drv.l && ![-.8, .8].some(k => { const x = drv.x0 + drv.dx * own + drv.dz * k, z = drv.z0 + drv.dz * own - drv.dx * k, n = near(x, z); return n.d < .2 || within(paved, x, z); })) own += .2; if (own > 4 && r() < .62) parked.push({ m: TR(drv.x0 + drv.dx * 2.15, 0, drv.z0 + drv.dz * 2.15, Math.atan2(drv.dx, drv.dz) + (r() < .5 ? 0 : Math.PI), .92), c: paint[(i * 5) % 9] }); }
+    const pad = place.drives && !drv && ga > 3.4; if (drv) { const e = Math.max(drv.l, paveTo(drv.x0, drv.z0, drv.dx, drv.dz, drv.hw, drv.l + 3, () => false)); const b = toFace(drv); strip(drv.x0 - drv.dx * b, drv.z0 - drv.dz * b, drv.x0 + drv.dx * e, drv.z0 + drv.dz * e, drv.hw, '#8f8378', .026); let own = 0; while (own < drv.l && ![-.8, .8].some(k => { const x = drv.x0 + drv.dx * own + drv.dz * k, z = drv.z0 + drv.dz * own - drv.dx * k, n = near(x, z); return n.d < .2 || within(paved, x, z); })) own += .2; if (own > 4 && r() < .62) parked.push({ m: TR(drv.x0 + drv.dx * 2.15, 0, drv.z0 + drv.dz * 2.15, Math.atan2(drv.dx, drv.dz) + (r() < .5 ? 0 : Math.PI), .92), c: paint[(i * 5) % 9] }); }
     { const [x, z] = at(dx, ff), no = far => (a, b) => homeAt(a, b, .05, h) || isPlay(a, b) || (!far && foreign(h, a, b)) || M.stream.pts.some(p => Math.hypot(p[0] - a, p[1] - b) < 1.2), go = (t, how) => { const wide = pad && t > 3.6 ? .95 : .5; strip(x, z, x + h.dx * t, z + h.dz * t, wide, '#a08d7d', .028); if (wide > .6 && ga > 4 && r() < .6) parked.push({ m: m.clone().multiply(TR(dx, 0, ff + ga - 1.75, r() < .5 ? 0 : Math.PI, .92)), c: paint[(i * 5) % 9] }); plot.push([dx, ff + Math.min(t, ga)]); info.fronts.push({ i, x, z, t, how }); };
       // the path runs right beside the drive, as one piece of paving, with a short link to the door
       const beside = () => { if (!drv) return 0; const [px, pz] = at(dx, ff + .45), D = (t, u) => [drv.x0 + drv.dx * t + drv.dz * u, drv.z0 + drv.dz * t - drv.dx * u], tD = (px - drv.x0) * drv.dx + (pz - drv.z0) * drv.dz, uD = (px - drv.x0) * drv.dz - (pz - drv.z0) * drv.dx;
@@ -113,7 +118,14 @@ export function build(scene) {
       else if (back > 2.6 && r() < .4) { for (const x of [-w * .32, w * .32]) O(G.pole, TR(x, .8, -fb - back * .5, 0, .06, 1.6, .06), '#ddd'); for (let k = 0; k < 3; k++) O(G.box, TR((k - 1) * w * .19, 1.2, -fb - back * .5, 0, .5, .6, .03), pick(['#f3ead8', '#d9775a', '#7fa3b5', '#e8c46a'])); } }
     info.plots.push(plot.map(([a, b]) => at(a, b)));
   });
-  solid.flat = win.flat = null; parked.forEach(p => car(solid, p.m, p.c));
+  // ---------- garage rows round the back, and cars in the parking bays
+  for (const g of sheds) { const m = TR(g.x, 0, g.z, Math.atan2(g.dx, g.dz)), at = (a, b) => up(g.x + g.dz * a + g.dx * b, g.z - g.dx * a + g.dz * b), n = Math.max(1, Math.round(g.w / 1.95)), A = (geo, t, c) => solid.add(geo, m.clone().multiply(t), c), hs = [-1, 0, 1].flatMap(a => [-1, 1].map(b => at(a * g.w / 2, b * g.d / 2))), lo = Math.min(...hs);
+    solid.flat = Math.max(...[-1, 0, 1].map(a => at(a * g.w / 2, g.d / 2))); const dig = solid.flat - lo + .1;
+    A(G.box, TR(0, (g.top - dig) / 2, 0, 0, g.w, g.top + dig, g.d), '#a3705a'); A(G.box, TR(0, g.top + .05, 0, 0, g.w + .16, .14, g.d + .16), '#5f5a57'); A(G.box, TR(0, g.top - .1, g.d / 2 + .05, 0, g.w + .16, .2, .1), '#e8dfcd');
+    for (let i = 0; i < n; i++) A(G.box, TR((i + .5) / n * g.w - g.w / 2, .78, g.d / 2 + .03, 0, g.w / n - .28, 1.5, .08), ['#5f7d8c', '#e9e4d6', '#7b8f72', '#8d4a3c', '#e9e4d6', '#48606b'][r() * 6 | 0]); }
+  solid.flat = win.flat = null; info.bays = [];   // every car left in a bay is something to steer round; none right by the van
+  for (const [x, z, dx, dz, deep, w, d] of streets.bays || []) { if (r() < .45 && Math.hypot(x - M.vanAt[0], z - M.vanAt[1]) > 9) info.bays.push({ x: x + (deep ? dx * .12 : 0), z: z + (deep ? dz * .12 : 0), dx, dz, l: (deep ? d : w) / 2 + .1, w: (deep ? w : d) / 2 + .04, k: deep ? Math.min(.9, (d + .1) / 3.55) : .9 }) && parked.push({ m: TR(x + (deep ? dx * .12 : 0), 0, z + (deep ? dz * .12 : 0), Math.atan2(dx, dz) + (r() < .7 ? Math.PI : 0) + (r() - .5) * .05, deep ? Math.min(.9, (d + .1) / 3.55) : .9), c: paint[r() * 9 | 0], bay: 1 }); }
+  parked.forEach(p => car(solid, p.m, p.c));
   // garden fences along the real plot edges, open at the front
   info.fences = []; for (const q of fences) for (let i = 0; i + 3 < q.length; i += 2) { const dx = q[i + 2] - q[i], dz = q[i + 3] - q[i + 1], l = Math.hypot(dx, dz); if (l < .1) continue; const ry = Math.atan2(dx, dz), n = Math.ceil(l / 2); for (let k = 0; k < n; k++) { const x = q[i] + dx * (k + .5) / n, z = q[i + 1] + dz * (k + .5) / n; solid.add(G.box, TR(x, .46, z, ry, .08, 1, l / n + .06), (i >> 1) % 2 ? '#7c5b41' : '#84634a'); solid.add(G.box, TR(x, .98, z, ry, .13, .05, l / n + .06), '#6a4c36'); } info.fences.push([q[i], q[i + 1], q[i + 2], q[i + 3]]); }
 
@@ -137,16 +149,18 @@ export function build(scene) {
 
   // ---------- roads and paths, painted in thin layers
   const put = (g, m) => { const o = new T.Mesh(drape(g), m); o.receiveShadow = true; scene.add(o); return o; };
-  M.tracks.forEach(w => put(ribbon(w, w.hw + .15, .012), mats.track)); put(ribbon(M.stream, .75, .016), mats.water);
+  M.tracks.forEach(w => put(ribbon(w, w.hw + .15, .012), mats.track)); if (M.stream.pts.length) put(ribbon(M.stream, .75, .016), mats.water);
   paving.meshes(mats.paving, false).forEach(o => { o.geometry = drape(o.geometry); scene.add(o); });
   // the council's own outlines: pavements, kerbs and the roads around the estate (see streets.js)
   const flat = ([p, idx], y, col) => { const n = p.length / 2, v = new Float32Array(n * 3), c = new Float32Array(n * 3), u = new Float32Array(n * 3), k = new T.Color(col || '#fff'); for (let i = 0; i < n; i++) { v.set([p[i * 2], y, p[i * 2 + 1]], i * 3); u[i * 3 + 1] = 1; c.set([k.r, k.g, k.b], i * 3); } const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(v, 3)); g.setAttribute('normal', new T.BufferAttribute(u, 3)); g.setAttribute('color', new T.BufferAttribute(c, 3)); g.setIndex(idx); return g; }, shape = streets.meshes;
+  if (shape.yards) { put(flat(shape.yards, .022), mats.asphalt); put(flat(shape.bays, .058), mats.asphalt); }
   put(flat(shape.foot, .034, '#a59c90'), mats.paving); put(flat(shape.okerb, .046, '#cbc2b3'), mats.paving); put(flat(shape.kerb, .046, '#cbc2b3'), mats.paving); put(flat(shape.others, .055, '#6a625c'), mats.paving); put(flat(shape.islands, .066, '#a59c90'), mats.paving);
   M.paths.forEach(w => { put(ribbon(w, w.hw + .1, .05, '#8d8375'), mats.paving); put(ribbon(w, w.hw, .056), mats.tarpath); });
   put(flat(shape.road, .062), mats.asphalt);
   const marks = new Batch(); for (const w of M.outer) for (let s = 2; s < w.len; s += 5) { const p = w.at(s); marks.add(G.box, TR(p.x, .062, p.z, Math.atan2(p.dx, p.dz), .14, .008, 2.2), '#e9e2d2'); }
   // give way: two broken lines across the lane that leaves, one across the lane that comes in, and the sign on the verge beside it
   { const g = M.gates[0], a = Math.atan2(g.dx, g.dz), P_ = (s, u) => [g.x + g.dx * s + g.dz * u, g.z + g.dz * s - g.dx * u]; for (const [s, l] of [[-.15, [-2.4, -1.45, -.5, .5, 1.45, 2.4]], [.2, [-2.4, -1.45, -.5]]]) for (const u of l) { const [x, z] = P_(s, u); marks.add(G.box, TR(x, .07, z, a, .62, .008, .16), '#f1ebdc'); } }
+  for (const [x, z, dx, dz, deep, w, d] of streets.bays || []) { const a = Math.atan2(dx, dz), l = deep ? d : w, u = deep ? w : d; for (const k of deep ? [-1, 1] : []) marks.add(G.box, TR(x + dz * k * u / 2, .064, z - dx * k * u / 2, a, .07, .006, l * .94), '#e9e2d2'); if (!deep) for (const k of [-1, 1]) marks.add(G.box, TR(x + dx * k * l / 2, .064, z + dz * k * l / 2, a, u * .9, .006, .07), '#e9e2d2'); }
   { const o = marks.mesh(mats.toy, false); o.geometry = drape(o.geometry); scene.add(o); }
 
   // ---------- street drains and manhole covers, made up here. Each drain starts out clogged, with a puddle round it
@@ -162,6 +176,7 @@ export function build(scene) {
   // ---------- lamp posts, post box, bench, footbridge, play area
   const lampG = new Batch(60, false, true); for (const [lx, lz] of green.lights) {
     let n = near(lx, lz), x = lx, z = lz; const gap = n.w && n.w.kind === 'road' ? .32 : .4; if (n.w && n.d < gap) { const l = Math.hypot(x - n.px, z - n.pz) || 1; x = n.px + (x - n.px) / l * (n.w.hw + gap); z = n.pz + (z - n.pz) / l * (n.w.hw + gap); }   // roads are drawn a little wide, so step the post back to the pavement
+    if (near(x, z).d < .3) find: for (let r = .4; r < 5; r += .3) for (let k = 0; k < 16; k++) { const a = lx + Math.cos(k * .393) * r, b = lz + Math.sin(k * .393) * r; if (near(a, b).d > .31 && !homeAt(a, b, .15) && !isPlay(a, b)) { x = a; z = b; break find; } }   // a yard lies behind that strip: take the nearest spot clear of both
     if (homeAt(x, z, .12) || isPlay(x, z) || (Math.hypot(x - M.vanAt[0], z - M.vanAt[1]) < 3 && n.d < 0)) continue;
     n = near(x, z); const by = n.w && n.d < 5, l = Math.hypot(n.px - x, n.pz - z) || 1, arm = by ? Math.min(1.1, n.d + .3) : 0, ax = x + (n.px - x) / l * arm, az = z + (n.pz - z) / l * arm, ry = Math.atan2(n.px - x, n.pz - z); lampAt.push([x, z]);
     solid.add(G.pole, TR(x, 2, z, 0, .13, 4, .13), '#5d6660'); if (by) solid.add(G.box, TR((x + ax) / 2, 4, (z + az) / 2, ry, .1, .08, arm), '#5d6660'); lampG.add(G.round, TR(ax, 3.96, az, by ? ry : 0, .3, .13, .6), '#ffd9a0'); if (by) info.lamps.push([ax, az]);
@@ -174,7 +189,7 @@ export function build(scene) {
   // yellow salt bins
   for (const [x, z, ry] of salt) { const A = (a, b, c, w, h, d, col, rx = 0) => S(G.box, TR(x, 0, z, ry).multiply(TR(a, b, c, 0, w, h, d, rx)), col); A(0, .3, 0, .92, .56, .5, '#e6b012'); A(0, .05, 0, .8, .1, .4, '#b98a08'); A(0, .63, .01, 1, .1, .58, '#f2c21f', .14); A(0, .6, .3, .3, .05, .05, '#2b2a28');
     const p = new T.Mesh(new T.PlaneGeometry(.6, .22), new T.MeshLambertMaterial({ map: label('SALT', 256, 96, (c, w, h, s) => { c.fillStyle = '#e6b012'; c.fillRect(0, 0, w, h); c.fillStyle = '#1b1b1b'; c.font = '800 74px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(s, w / 2, h / 2 + 4); }) })); p.position.set(x + Math.sin(ry) * .256, up(x, z) + .32, z + Math.cos(ry) * .256); p.rotation.y = ry; scene.add(p); }
-  { const [bx, bz] = M.bridgeAt, t = near(bx, bz, w => w.kind === 'track'), a = Math.atan2(t.dx, t.dz), m = TR(t.px, 0, t.pz, a); info.bridge = { x: t.px, z: t.pz }; for (let k = -5; k <= 5; k++) S(G.box, m.clone().multiply(TR(0, .3 - k * k * .009, k * .37, 0, 2.7, .1, .32)), k % 2 ? '#8b6547' : '#9a7252'); for (const x of [-1.32, 1.32]) { for (const z of [-1.9, 0, 1.9]) S(G.box, m.clone().multiply(TR(x, .75, z, 0, .12, 1.1, .12)), '#6f4f38'); S(G.box, m.clone().multiply(TR(x, 1.24, 0, 0, .12, .1, 4)), '#7c5a40'); S(G.box, m.clone().multiply(TR(x, .8, 0, 0, .06, .1, 4)), '#7c5a40'); } }
+  info.bridge = { x: 1e4, z: 1e4 }; if (M.bridgeAt) { const [bx, bz] = M.bridgeAt, t = near(bx, bz, w => w.kind === 'track'), a = Math.atan2(t.dx, t.dz), m = TR(t.px, 0, t.pz, a); info.bridge = { x: t.px, z: t.pz }; for (let k = -5; k <= 5; k++) S(G.box, m.clone().multiply(TR(0, .3 - k * k * .009, k * .37, 0, 2.7, .1, .32)), k % 2 ? '#8b6547' : '#9a7252'); for (const x of [-1.32, 1.32]) { for (const z of [-1.9, 0, 1.9]) S(G.box, m.clone().multiply(TR(x, .75, z, 0, .12, 1.1, .12)), '#6f4f38'); S(G.box, m.clone().multiply(TR(x, 1.24, 0, 0, .12, .1, 4)), '#7c5a40'); S(G.box, m.clone().multiply(TR(x, .8, 0, 0, .06, .1, 4)), '#7c5a40'); } }
   { const c = M.playArea.reduce((a, p) => [a[0] + p[0] / 5, a[1] + p[1] / 5], [0, 0]), pts = M.playArea; info.play = c;
     const sh = new T.BufferGeometry(), v = []; pts.forEach((p, i) => { const q = pts[(i + 1) % 5]; v.push(c[0], .018, c[1], q[0], .018, q[1], p[0], .018, p[1]); }); const fl = v.slice(); for (let i = 0; i < fl.length; i += 9) { const t = fl.slice(i + 3, i + 6); fl.splice(i + 3, 6, ...fl.slice(i + 6, i + 9), ...t); } sh.setAttribute('position', new T.Float32BufferAttribute([...v, ...fl], 3)); sh.setAttribute('normal', new T.Float32BufferAttribute([...v, ...fl].map((_, i) => i % 3 === 1 ? 1 : 0), 3)); sh.setAttribute('color', new T.Float32BufferAttribute([...v, ...fl].map((_, i) => [.52, .3, .16][i % 3]), 3)); put(sh, mats.paving);
     pts.forEach((p, i) => { const q = pts[(i + 1) % 5], l = Math.hypot(q[0] - p[0], q[1] - p[1]), a = Math.atan2(q[0] - p[0], q[1] - p[1]); for (let s = 0; s < l; s += .55) { if (i === 4 && s < 2.2) continue; S(G.box, TR(p[0] + (q[0] - p[0]) * s / l, .4, p[1] + (q[1] - p[1]) * s / l, a, .05, .8, .07), '#4f7d5c'); } S(G.box, TR((p[0] + q[0]) / 2, .74, (p[1] + q[1]) / 2, a, .05, .06, i === 4 ? l * .7 : l), '#4f7d5c'); });
@@ -216,7 +231,7 @@ export function build(scene) {
 // ---------- the leaves you sweep. Deepest under the real tree canopy and at the lettered spots on the plan.
 export function makeLeaves(info) {
   const r = rng(77), L = { x: [], z: [], y: [], side: [], tar: [] };
-  const lump = (x, z) => { let d = 0; for (const [k, a] of [['A', 5], ['B', 5], ['E', 9], ['F', 6], ['G', 6]]) { const [sx, sz] = M.spots[k]; d += a * Math.exp(-((x - sx) ** 2 + (z - sz) ** 2) / 75); } return d; };
+  const lump = (x, z) => { let d = 0; for (const [sx, sz, a] of M.spots) { d += a * Math.exp(-((x - sx) ** 2 + (z - sz) ** 2) / 75); } return d; };
   const push = (x, z, y, sd, tar) => { L.x.push(x); L.z.push(z); L.y.push(y); L.side.push(sd); L.tar.push(tar && M.held(x, z) > 0 ? 1 : 0); };
   const hid = (x, z) => info.standing.some(o => { const a = x - o.x, b = z - o.z, f = a * o.dx + b * o.dz, q = a * o.dz - b * o.dx; return Math.abs(f) < o.l && Math.abs(q) < o.w; });   // under a parked car or the van
   const lay = (w, x, z, side, m) => {   // side: 0 in the middle, 1 at the edge. m scales the chance of a leaf here

@@ -1,7 +1,10 @@
 // The lie of the land. The ground is one sheet of triangles over a square grid; everything flat is cut along the same grid before it is
 // laid on top, so thin layers (grass, pavement, kerb, tarmac) follow the hill together and never poke through each other.
 import * as T from './lib/three.js';
-import { step as C, x0, z0, nx, nz, changes } from './hills.js';
+import * as quintilis from './hills.js';
+import * as holbeck from './holbeck/hills.js';
+import { place } from './places.js';
+const { step: C, x0, z0, nx, nz, changes } = { quintilis, holbeck }[place.id];
 const h = new Float32Array(nx * nz); { let v = 0; changes.forEach((d, i) => { v += d; h[i] = v / 100; }); }
 const lim = (v, n) => v < 0 ? 0 : v > n ? n : v;
 // height of the ground at a place. Past the edge of the survey it carries on level
