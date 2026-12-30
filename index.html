@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en-GB"><head><meta charset="utf-8"><title>Cozy Sweeper Public Demo</title><meta name="author" content="Nathan Pitman">
+<meta name="claude:search" content="A cozy street sweeper game played on a phone. The player drives a small council sweeper around Quintilis, a real street in Bracknell, clearing autumn leaves and tipping them into a van. It looks like a tilt-shift model village in golden light, with neighbours, cats and dogs. Also: relaxing driving game, leaf sweeping game, no timer.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Overpass:wght@500;700;800&display=swap">
+<style>
+:root{--sign:#fbf8ee;--ink:#231f1a;--soft:#675d50;--green:#3f7f33;--sun:#f0b41c;--leaf:#d9621f}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;touch-action:none}
+body{color-scheme:light;background:#d9ae78;color:var(--ink);font:500 16px/1.45 Overpass,"Helvetica Neue",Arial,sans-serif;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+[hidden]{display:none!important}
+#view{position:fixed;inset:0;width:100%;height:100%;touch-action:none;opacity:0;transition:opacity 1.4s}.ready #view{opacity:1}
+button{font:inherit;color:inherit;border:0;cursor:pointer;touch-action:manipulation}
+button:focus-visible,input:focus-visible+i{outline:3px solid var(--sun);outline-offset:3px}
+.main{background:var(--green);color:#fff;font-weight:700;font-size:18px;min-height:54px;padding:4px 28px 0;border-radius:27px;box-shadow:0 4px 0 #2b5a22,0 10px 24px #2a160055}.main:active{transform:translateY(3px);box-shadow:0 1px 0 #2b5a22}.main:disabled{opacity:.75}
+.quiet{background:none;min-height:48px;padding:2px 18px 0;font-weight:700;color:var(--soft)}
+.plate{background:var(--sign);box-shadow:inset 0 0 0 4px var(--sign),inset 0 0 0 7px var(--ink),0 10px 34px #2a160066;border-radius:7px}
+#title{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:9vh 20px 7vh;pointer-events:none}#title>*{pointer-events:auto}
+#title .plate{padding:14px 20px 10px;text-align:center;max-width:100%}
+h1{margin:0;font-weight:800;font-size:clamp(24px,8vw,34px);line-height:1;text-transform:uppercase;white-space:nowrap}
+#title p{margin:0;font-size:23px;font-weight:600}#title .sub{display:flex;justify-content:center;align-items:baseline;gap:4px}#title .sub p{font-size:17px}#title .by{display:inline-block;margin:-7px -10px -10px 0;padding:13px 10px;font-size:15px;color:var(--ink);text-underline-offset:3px}#title div:last-child{text-align:center}
+.demo{display:block;margin:2px auto 4px;width:max-content;background:var(--green);color:#fff;font-weight:700;font-size:15px;line-height:1;padding:7px 14px;border-radius:20px}
+.credit{font-size:13px!important;color:#fff;text-shadow:0 1px 5px #3a1c00,0 0 2px #3a1c00;margin-top:18px!important}
+#hud{position:fixed;inset:0;pointer-events:none}#hud button{pointer-events:auto}
+#card{position:absolute;left:12px;top:12px;width:min(236px,calc(100vw - 92px));padding:14px 16px 11px}
+#card b{display:block;font-weight:800;font-size:19px;line-height:1;text-transform:uppercase}
+.row{display:grid;grid-template-columns:62px 1fr 40px;gap:8px;align-items:center;font-size:14px;line-height:1.1;margin-top:8px}.row span:last-child{text-align:right;font-weight:700;font-variant-numeric:tabular-nums}
+#where{font-size:14px;color:var(--soft);line-height:1.2;margin-top:3px}
+.bar{height:9px;border-radius:5px;background:#e2d9c3;overflow:hidden}.bar i{display:block;height:100%;width:0;border-radius:5px;background:var(--green);transition:width .3s}#hopBar{background:var(--leaf)}
+#hop.full{color:#a63e0c}#hop.full .bar{animation:nudge 1.2s infinite}@keyframes nudge{50%{opacity:.45}}
+.rd{position:absolute;display:grid;place-items:center;border-radius:50%;background:var(--sign);box-shadow:0 6px 20px #2a160055}.rd svg{display:block}
+#menuBtn{right:12px;top:12px;width:52px;height:52px}
+#beep{left:22px;bottom:56px;width:84px;height:84px;background:var(--sun);box-shadow:0 5px 0 #b27f07,0 12px 26px #2a160066;touch-action:none}
+#hud.left #beep{left:auto;right:22px}
+#pad{position:absolute;left:0;top:0;width:0;height:0;opacity:.78;transition:opacity .25s}#pad.on{opacity:1}
+#pad::before{content:"";position:absolute;left:-68px;top:-68px;width:136px;height:136px;border-radius:50%;background:#2b211a4d;box-shadow:inset 0 0 0 3px #fbf8eecc}
+#pad svg{position:absolute;left:-68px;top:-68px}
+#knob{position:absolute;left:-31px;top:-31px;width:62px;height:62px;border-radius:50%;background:var(--sign);box-shadow:0 4px 0 #b9ae93,0 8px 18px #2a160066}
+#toast{position:fixed;left:50%;bottom:186px;width:max-content;max-width:min(330px,calc(100vw - 40px));background:#2b211af0;color:#fff7e6;padding:12px 18px 10px;border-radius:16px;text-align:center;pointer-events:none;opacity:0;transform:translate(-50%,10px);transition:.45s}#toast.on{opacity:1;transform:translate(-50%,0)}
+#toast.won{display:flex;align-items:center;gap:12px;font-weight:700;padding:9px 20px 9px 10px;border-radius:40px}#toast.won canvas{width:54px;height:54px;flex:none}
+.bubble{position:fixed;left:0;top:0;background:#fffdf6;padding:7px 13px 5px;border-radius:16px;font-weight:700;font-size:15px;white-space:nowrap;pointer-events:none;opacity:0;transition:opacity .25s;box-shadow:0 4px 14px #2a160044}.bubble.on{opacity:1}.bubble::after{content:"";position:absolute;left:50%;bottom:-6px;margin-left:-6px;border:6px solid transparent;border-top-color:#fffdf6;border-bottom:0}
+.sheet{position:fixed;inset:0;background:#2b160a73;display:flex;align-items:flex-end;justify-content:center;touch-action:pan-y}
+.sheet>div{background:#f4ebd3;width:min(520px,100%);max-height:94%;overflow-y:auto;border-radius:24px 24px 0 0;padding:20px 20px 24px;touch-action:pan-y;overscroll-behavior:contain}
+.sheet h2{margin:0;font-size:24px;line-height:1.1;font-weight:800}.top{display:flex;justify-content:space-between;align-items:center;gap:12px}.top button{width:48px;height:48px;border-radius:50%;background:#e4d8b8;font-size:26px;line-height:1;display:grid;place-items:center;flex:none}
+#map{display:block;width:100%;height:min(46vh,400px);margin:10px 0 4px;background:#e9dfc3;border-radius:14px}
+.key{font-size:14px;color:var(--soft);margin:4px 0 16px}.key i{display:inline-block;width:11px;height:11px;border-radius:50%;background:var(--leaf);margin-right:6px}
+h3{font-size:17px;margin:18px 0 6px;font-weight:800}p{margin:0 0 8px}
+#finds{list-style:none;margin:0;padding:0;display:grid;gap:4px;color:#8b7f69}#finds .got{color:var(--ink);font-weight:700}
+#stCount{color:var(--soft);font-weight:600;margin-left:6px}#stickers{list-style:none;margin:10px 0 0;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:16px 10px}#stickers li{display:grid;justify-items:center;text-align:center;gap:2px;font-size:14px;line-height:1.25;color:var(--soft)}#stickers canvas{width:76px;height:76px;filter:grayscale(1) opacity(.32);margin-bottom:4px}#stickers .got canvas{filter:drop-shadow(0 3px 4px #2a160055);transform:rotate(-4deg)}#stickers li:nth-child(3n) canvas{transform:rotate(5deg)}#stickers b{font-size:15px;color:var(--ink)}
+.sw{display:flex;align-items:center;justify-content:space-between;min-height:48px;border-top:1px solid #dccfae;cursor:pointer}.sw input{position:absolute;opacity:0}.sw i{width:52px;height:30px;border-radius:15px;background:#c9bc9c;position:relative;transition:.2s}.sw i::after{content:"";position:absolute;left:3px;top:3px;width:24px;height:24px;border-radius:50%;background:#fff;transition:.2s}.sw input:checked+i{background:var(--green)}.sw input:checked+i::after{left:25px}
+.mid{text-align:center}.mid .main{margin-top:14px;width:100%}.mid .quiet{width:100%}
+#menu .main{width:100%;margin-top:14px}
+dl{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:18px 0 8px;text-align:left}dl div{display:flex;flex-direction:column-reverse;justify-content:flex-end}dd{margin:0;font-size:30px;line-height:1.1;font-weight:800;color:var(--leaf)}dt{font-size:15px;color:var(--soft)}
+@media(min-width:760px){.sheet{align-items:center}.sheet>div{border-radius:24px}}
+@media(max-height:480px){#title{padding:14px 20px}#toast{bottom:20px;max-width:calc(100vw - 340px)}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+.credit summary{cursor:pointer;list-style:none}.credit summary::-webkit-details-marker{display:none}.credit[open] summary{margin-bottom:6px}</style></head><body>
+<canvas id="view" aria-label="The street, seen from above"></canvas>
+<section id="title"><div class="plate"><h1>Cozy Sweeper</h1><div class="sub"><p>Quintilis</p><a class="by" href="https://nathanpitman.com" target="_blank" rel="noopener author">By Nathan Pitman</a></div><div class="demo">Public Demo</div></div>
+<div><button id="go" class="main" disabled>Raking up the street…</button><details class="credit"><summary>Map © OpenStreetMap contributors, Crown copyright, HM Land Registry, Ordnance Survey 100026316, Forestry Commission, Environment Agency, Bracknell Forest Council. <u>Full credits</u></summary>Road, pavement and verge shapes: © Bracknell Forest Council, 2026. Drains and manholes are made up. <br>Heights of homes and trees: © Environment Agency copyright and/or database right 2022. All rights reserved. <br>Paths and street layout: © OpenStreetMap contributors. <br>Houses: contains OS data © Crown copyright and database right 2026. <br>Plots: This information is subject to Crown copyright and database rights 2026 and is reproduced with the permission of HM Land Registry. The polygons (including the associated geometry, namely x, y co-ordinates) are subject to Crown copyright and database rights 2026 Ordnance Survey 100026316 (<a href="https://use-land-property-data.service.gov.uk/datasets/inspire/#conditions" target="_blank" rel="noopener" style="color:inherit">conditions</a>). <br>Woods: © Forestry Commission. Street lights: © Bracknell Forest Council, 2026. Contains public sector information licensed under the Open Government Licence v3.0.</details></div></section>
+<section id="hud" hidden><div id="card" class="plate"><b>Quintilis</b><div id="where">East side</div>
+<div class="row"><span>Swept</span><div class="bar"><i id="swBar"></i></div><span id="swNum">0%</span></div>
+<div class="row" id="hop"><span>Hopper</span><div class="bar"><i id="hopBar"></i></div><span id="hopNum">0%</span></div></div>
+<div id="pad" aria-hidden="true"><svg width="136" height="136" viewBox="-68 -68 136 136" fill="#fbf8ee"><path id="tick" d="M0-59l7 9h-14zM0 59l7-9h-14zM-59 0l9 7v-14zM59 0l-9 7v-14z"/></svg><div id="knob"></div></div>
+<button id="menuBtn" class="rd" aria-label="Map and settings"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 6l6-2.5 6 2.5 6-2.5v14.500l-6 2.500-6-2.500-6 2.500zM9 3.500v14.500M15 6v14.500"/></svg></button>
+<button id="beep" class="rd" aria-label="Friendly beep"><svg width="42" height="42" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10v4h3l8 4.500V5.500L6 10z" fill="currentColor"/><path d="M17.500 9.500a4 4 0 010 5M20 7a7.500 7.500 0 010 10"/></svg></button></section>
+<div class="bubble"></div><div class="bubble"></div><div class="bubble"></div><div id="toast" role="status"></div>
+<section id="menu" class="sheet" hidden><div><div class="top"><h2>Your street</h2><button id="close" aria-label="Close">×</button></div>
+<canvas id="map" aria-label="Map of Quintilis showing the leaves still to sweep"></canvas><p class="key"><i></i>Leaves still to sweep. Dashed paths aren’t tarmac, so they stay leafy.</p>
+<h3>Logbook</h3><p>Quintilis is the old Roman name for July.</p><p id="tally"></p><ul id="finds"></ul>
+<h3>Stickers <span id="stCount"></span></h3><p>Each one goes on the side of your sweeper too.</p><ul id="stickers"></ul>
+<h3>Settings</h3><label class="sw">Steer with my left thumb<input type="checkbox" id="left"><i></i></label><label class="sw">Model village blur<input type="checkbox" id="blur"><i></i></label><label class="sw">Sounds<input type="checkbox" id="sound"><i></i></label><label class="sw">Music<input type="checkbox" id="music"><i></i></label>
+<button id="home" class="main">Finish for today</button></div></section>
+<section id="ready" class="sheet" hidden><div class="mid"><h2>That’s Quintilis done</h2><p>Both sides swept and the van’s nicely full.</p><button id="load" class="main">Load up and head home</button><button id="stay" class="quiet">Potter about a bit longer</button></div></section>
+<section id="end" class="sheet" style="background:none" hidden><div class="mid"><h2>Quintilis, swept</h2><p id="endLine"></p><dl id="endStats"></dl><button id="again" class="main">Let the leaves fall again</button><button id="keep" class="quiet">Back to the street</button></div></section>
+<script type="module" src="./main.js"></script></body></html>
