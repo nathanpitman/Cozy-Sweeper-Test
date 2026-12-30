@@ -2,6 +2,7 @@
 // The street is painted once on a canvas of its own and only patched where leaves have gone, so each turn of the map is one picture drawn at an angle
 import * as M from './map.js';
 import { STICKERS, picture } from './stickers.js';
+import { TEAM } from './machines.js';
 const PX = 4, REACH = 40, LOW = .62, TAU = Math.PI * 2, wrap = a => Math.atan2(Math.sin(a), Math.cos(a));   // dots to the metre, metres from the sweeper to the top of the map, how far down the map the sweeper sits
 export const roomy = matchMedia('(min-width:700px) and (min-height:600px)');
 
@@ -44,7 +45,7 @@ export function minimap({ L, N, S, P, swept, team, vanP, calm }) {
     const at = (x, z) => { const u = (x - P.x) * k, v = (z - P.z) * k; return [cx + u * c - v * n, cy + u * n + v * c]; }, rim = w / 2 - 15;
     const mark = (o, col, label) => { let [x, y] = at(o.x, o.z); const u = x - w / 2, v = y - w / 2, l = Math.hypot(u, v), off = l > rim; if (off) { x = w / 2 + u / l * rim; y = w / 2 + v / l * rim; } pin(x, y, 8, col); if (label) { g.font = '800 11px Overpass, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#fff'; g.fillText(label, x, y + .8); } };
     { const x = w / 2 + n * rim, y = w / 2 - c * rim; g.font = '800 14px Overpass, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round'; g.lineWidth = 4; g.strokeStyle = '#fbf8ee'; g.strokeText('N', x, y); g.fillStyle = '#6b5a3c'; g.fillText('N', x, y); }
-    mark(vanP, '#3f7f33', 'V'); if (Q) mark(Q, '#2f7fc4', 'F');
+    mark(vanP, '#3f7f33', 'V'); if (Q) mark(Q, TEAM[team().slot === 'A' ? 'B' : 'A'], 'F');
     g.save(); g.translate(cx, cy); g.rotate(Math.PI - P.a + a); g.beginPath(); g.moveTo(0, -12); g.lineTo(9, 9); g.lineTo(0, 4.5); g.lineTo(-9, 9); g.closePath(); g.lineJoin = 'round'; g.lineWidth = 5; g.strokeStyle = '#fff'; g.stroke(); g.fillStyle = '#231f1a'; g.fill(); g.restore();
   };
   const fresh = () => { scanT -= 1; if (street && scanT > 0) return false; scanT = 12; return scan(); };

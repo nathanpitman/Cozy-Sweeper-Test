@@ -1,7 +1,7 @@
 // Picking a street: a card on the title screen shows the one you're on, and tapping it slides a clipboard up with all of them, grouped by town
 import { places, place } from './places.js';
 import { shapes } from './map.js';
-import { swipe } from './swipe.js';
+import { away, swipe } from './swipe.js';
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
 
 // the street's own road shape, turned the way the menu map turns it
@@ -15,8 +15,8 @@ const pictures = {}, picture = p => {
 };
 const DONE = 90, says = at => at === undefined ? 'Not started yet' : `${at}% swept`;   // the game calls a street finished once nine tenths of each side is clear
 
-export function clipboard({ swept, go, tap, calm }) {
-  const $ = id => document.getElementById(id), here = $('here'), sheet = $('board'), board = sheet.firstElementChild, list = $('streets'); let leaving = 0;
+export function clipboard({ swept, go, tap }) {
+  const $ = id => document.getElementById(id), here = $('here'), sheet = $('board'), list = $('streets');
   const words = p => { const t = el('span', 'tx'); t.append(el('b', '', p.name), el('span', '', says(swept(p)))); return t; };
   const row = p => {
     const b = el('button'), at = swept(p), t = words(p), bar = el('span', 'bar'), i = el('i'); i.style.width = (at || 0) + '%'; bar.append(i); t.append(bar); b.append(picture(p), t); if (at >= DONE) b.append(el('span', 'stamp', 'Done'));
@@ -27,8 +27,8 @@ export function clipboard({ swept, go, tap, calm }) {
     here.replaceChildren(picture(place), words(place), el('span', 'chg', 'Change')); here.setAttribute('aria-label', `${place.name}, ${says(swept(place))}. Change street`);
     list.replaceChildren(...[...new Set(Object.values(places).map(p => p.town))].flatMap(town => [el('h3', '', town), ...Object.values(places).filter(p => p.town === town).map(row)]));
   };
-  const open = () => { draw(); clearTimeout(leaving); leaving = 0; board.style.transform = ''; sheet.classList.remove('going'); sheet.hidden = false; list.parentElement.scrollTop = 0; $('boardShut').focus({ preventScroll: true }); };
-  const shut = () => { if (sheet.hidden || leaving) return; sheet.classList.add('going'); board.style.transform = 'translateY(105%)'; leaving = setTimeout(() => { leaving = 0; sheet.hidden = true; sheet.classList.remove('going'); board.style.transform = ''; here.focus({ preventScroll: true }); }, calm ? 0 : 260); };
+  const open = () => { draw(); sheet.hidden = false; list.parentElement.scrollTop = 0; $('boardShut').focus({ preventScroll: true }); };
+  const shut = () => away(sheet, () => here.focus({ preventScroll: true }));
   here.onclick = () => { tap(); open(); }; $('boardShut').onclick = () => { tap(); shut(); }; sheet.onclick = e => { if (e.target === sheet) shut(); }; sheet.onkeydown = e => { if (e.key === 'Escape') shut(); };
   swipe(sheet, shut, $('grip'));
   return { draw, open, shut };

@@ -6,13 +6,14 @@ export const lampM = new T.MeshBasicMaterial({ color: '#fff3cf' }), beaconM = ne
 const wheel = (b, x, z, r = .34, w = .28) => { b.add(G.cyl, TR(x, r, z, 0, r * 2, w, r * 2, 0, Math.PI / 2), '#1e1d1f'); b.add(G.cyl, TR(x + Math.sign(x) * w * .45, r, z, 0, r * 1.15, .06, r * 1.15, 0, Math.PI / 2), '#c9c7c0'); };
 
 // The sweeper: round headlight eyes, mirror ears, two yellow brushes. Faces +z.
-// The friend's one is the same machine with a blue stripe, hat and beacon.
-export function makeSweeper(second) {
-  const STRIPE = second ? '#2f7fc4' : GREEN, HAT = second ? '#2f7fc4' : '#b3352c';
+// With two playing, the first player's has a red roof, stripe and hat and the second's has blue ones, with a blue beacon. Alone, it's white and green.
+export const TEAM = { A: '#d3302b', B: '#2f7fc4' };
+export function makeSweeper(slot) {
+  const second = slot === 'B', STRIPE = TEAM[slot] || GREEN, HAT = TEAM[slot] || '#b3352c';
   const g = new T.Group(), body = new T.Group(), b = new Batch(), A = (q, m, c) => b.add(q, m, c); g.add(body);
   A(G.round, TR(0, .55, -.35, 0, 1.36, .5, 2.5), DARK); wheel(b, -.62, -.95); wheel(b, .62, -.95); wheel(b, -.62, .55); wheel(b, .62, .55);
   A(G.round, TR(0, .82, .82, 0, 1.44, .5, .7), WHITE);                                             // nose
-  A(G.round, TR(0, 2.13, .35, 0, 1.42, .16, 1.36), second ? STRIPE : WHITE);                                          // roof
+  A(G.round, TR(0, 2.13, .35, 0, 1.42, .16, 1.36), TEAM[slot] || WHITE);                                          // roof
   for (const x of [-.64, .64]) { A(G.box, TR(x, 1.55, .98, 0, .1, 1.15, .1, -.1), WHITE); A(G.box, TR(x, 1.5, -.25, 0, .1, 1.25, .12), WHITE); A(G.box, TR(x, 1.0, .35, 0, .09, .22, 1.2), WHITE); }
   A(G.box, TR(0, 1.1, -.3, 0, 1.3, 1.9, .1), WHITE); A(G.box, TR(0, .98, 1.17, 0, .5, .3, .06), DARK); A(G.cyl, TR(0, .98, 1.22, 0, .34, .2, .34, 0, Math.PI / 2), '#3a3d40');
   for (const x of [-.5, .5]) { A(G.cyl, TR(x, .9, 1.14, 0, .46, .14, .46, Math.PI / 2), '#dcd9d0'); A(G.ball, TR(x, 1.17, 1.13, 0, .15, .13, .1), '#ef7f1a'); }
