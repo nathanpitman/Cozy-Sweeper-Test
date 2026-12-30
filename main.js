@@ -278,11 +278,18 @@ function start(hot, old) {
 
   // ------------------------------------------------ camera
   const base = () => { const t = Math.tan(13 * Math.PI / 180) * 2, a = innerWidth / innerHeight; return Math.max(15.5 / (t * a), 23 / t); };
-  function titleAt() { const c = E.at(vs + 3.5, -1.2); return { x: c.x - Math.cos(YAW) * 3, z: c.z + Math.sin(YAW) * 3 }; }   // with the street sign in shot
+  // on the title screen the sweeper waits at the kerb, where the picture is sharp
+  const parkAt = (s, off, back) => { const p = pose(E, vs + s, off), k = M.kerb(p.x, p.z), nx = -k.tz, nz = k.tx, n = M.kerb(k.bx + nx * .3, k.bz + nz * .3).d < 0 ? 1.02 : -1.02, on = k.tx * p.dx + k.tz * p.dz > 0 !== !!back ? 1 : -1; return { x: k.bx + nx * n, z: k.bz + nz * n, a: Math.atan2(k.tx * on, k.tz * on) }; }, waits = parkAt(...M.place.waits);
+  // the title picture is framed so the parked sweeper sits in the gap between the sign and the buttons, whatever the screen's shape
+  let gap = .08, gapAt = -1; function titleAt(yaw = YAW, d = base()) {
+    if (now - gapAt > .4 || now < gapAt || gapAt < 0) { gapAt = now; const [a, b] = $('title').children; if (innerHeight && b) gap = clamp(.5 - (a.getBoundingClientRect().bottom + b.getBoundingClientRect().top) / 2 / innerHeight, -.1, .22); }
+    const c = E.at(vs + 3.5, -1.2), x = c.x - Math.cos(YAW) * 3, z = c.z + Math.sin(YAW) * 3, sx = Math.sin(yaw), sz = Math.cos(yaw);
+    const up = gap * 2 * d * Math.tan(13 * Math.PI / 180) / Math.sin(.74) + (waits.x - x) * sx + (waits.z - z) * sz; return { x: x + sx * up, z: z + sz * up };
+  }
   const snapCam = () => { cam.x = P.x; cam.z = P.z; cam.y = rise(P.x, P.z); };
   function look(dt) {
     let tx, tz, d = base(), yaw = YAW, pitch = .9, k = 3;
-    if (S.mode === 'title') { const c = titleAt(); tx = c.x; tz = c.z; yaw = YAW + (calm ? 0 : Math.sin(now * .12) * .22); d *= 1.0; pitch = .74; k = 9; }
+    if (S.mode === 'title') { yaw = YAW + (calm ? 0 : Math.sin(now * .12) * .22); const c = titleAt(yaw, d); tx = c.x; tz = c.z; pitch = .74; k = 9; }
     else if (S.mode === 'arrive') { const o = team.on ? van.tr.position : van.van.position; tx = o.x - Math.sin(YAW) * 1.7; tz = o.z - Math.cos(YAW) * 1.7; pitch = .8; k = 2.6; d *= team.on ? 1.12 : .95; }
     else if (S.mode === 'outro' || S.mode === 'end') { const q = clamp((out - lag() - 4) / (calm ? .1 : 9)), e = ease(q); const { across: w, up: tall } = place.outro, t = Math.tan(13 * Math.PI / 180) * 2, a = innerWidth / innerHeight; tx = lerp(P.x, place.outro.x, e); tz = lerp(P.z, place.outro.z, e); d = lerp(base(), Math.max(w / (t * a) * .92, tall / t), e * e * .55 + e * .45); d = Math.min(d, 900); pitch = lerp(.9, 1.12, e); yaw = lerp(YAW, place.outro.yaw, e); k = 4; if (S.mode === 'end' && innerWidth < 760) { const D = d * t * .27; tx += Math.sin(yaw) * D; tz += Math.cos(yaw) * D; k = 1.1; } }
     else { cam.lx = damp(cam.lx, P.vx * .75, 1.3, dt); cam.lz = damp(cam.lz, P.vz * .85, 1.3, dt); tx = P.x + cam.lx * (1 + cam.z_); tz = P.z + cam.lz * (1 + cam.z_); // pull back when travelling faster than sweeping pace, and further with a full hopper on the way to the van
@@ -293,14 +300,14 @@ function start(hot, old) {
 
   // ------------------------------------------------ one tick
   const machine = (sw, P, hop, dt) => {
-    const run = S.mode === 'title' ? 0 : 1, load = hop / CAP; seat(sw.g, P.x, .06 + P.y, P.z, P.a); sw.body.position.y = Math.sin(now * 31) * .006 * run - load * .05; sw.body.rotation.z = P.steer * P.v * .009; sw.body.rotation.x = -load * .02 + Math.sin(now * 5) * .004 * P.v;
+    const run = S.mode === 'title' ? 0 : 1, load = hop / CAP; if (S.mode === 'title') seat(sw.g, waits.x, .06, waits.z, waits.a); else seat(sw.g, P.x, .06 + P.y, P.z, P.a); sw.beam.visible = S.mode !== 'title'; sw.body.position.y = Math.sin(now * 31) * .006 * run - load * .05; sw.body.rotation.z = P.steer * P.v * .009; sw.body.rotation.x = -load * .02 + Math.sin(now * 5) * .004 * P.v;
     P.w += dt * (P.brush * 9); const cur = M.near(P.x, P.z, M.drivable); for (const b of sw.brushes) { b.sp.rotation.y = P.w * -b.s; const reach = cur.w && cur.w.kind === 'road' && cur.d > -1.5 ? .22 : 0; b.piv.position.x = damp(b.piv.position.x, b.s * (.68 + reach * P.brush), 6, dt); b.piv.position.y = damp(b.piv.position.y, .02 + (1 - P.brush) * .34, 6, dt); }
   };
   const lag = () => team.on ? 1.8 : 0;   // the second sweeper needs time to get up the ramp too
   const M4 = new T.Matrix4(); let saveT = 0;
   function update(dt) {
     now += dt; U.uTime.value = now; if (toastT > 0 && (toastT -= dt) <= 0) $('toast').classList.remove('on');
-    if (S.mode === 'title') { P.x = 999; P.y = 0; van.van.visible = van.tr.visible = sw.g.visible = false; } else van.van.visible = van.tr.visible = sw.g.visible = true; if (team.on) team.tick(dt);
+    if (S.mode === 'title') { P.x = 999; P.y = 0; van.van.visible = van.tr.visible = false; sw.g.visible = true; } else van.van.visible = van.tr.visible = sw.g.visible = true; if (team.on) team.tick(dt);
     if (S.mode === 'arrive') { const two = team.on, [tA, tR, dR, tO, dO] = two ? [.39, .43, .095, .76, .24] : [.5, .54, .12, .7, .3]; arr += dt / (two ? 14 : 11); const a = clamp(arr / tA); parkVan(58 * (1 - a) ** 2); const r = clamp((arr - tR) / dR); van.ramp.rotation.x = lerp(1.35, -.26, ease(r)); if (r >= 1 && !clunk) { clunk = 1; audio.do('clunk'); }
       const front = ease(clamp((arr - tO) / dO)), back = ease(clamp((arr - .55) / .22)), A = team.slot === 'A'; if (two) { onTrailer(A ? back : front); onTrailer(A ? front : back, team.Q, !A); } else onTrailer(front); if (arr >= 1) { parkVan(0); onTrailer(1); van.ramp.rotation.x = -.26; enter(); } }
     else if (S.mode === 'play' && !paused()) { drive(dt); leafT -= dt; if (leafT < 0) { leafT = 1.6; refield(); } hudT -= dt; if (hudT < 0) { hudT = .15; hud(); } saveT += dt; if (saveT > 6) { saveT = 0; save(); } }
@@ -360,7 +367,7 @@ function start(hot, old) {
   let last = 0, resize = false; const loop = t => { requestAnimationFrame(loop); if (window.__hold) return; if (resize || innerWidth !== vw || innerHeight !== vh) { resize = false; size(); } if (!vw) return; const raw = (t - last) / 1000 || .016; last = t; let dt = Math.min(.05, raw); update(dt); draw();
     if (raw < .2) { slow += raw; if (++cnt === 80) { const avg = slow / cnt; cnt = slow = 0; if (avg > .0235 && pr > 1) { pr = Math.max(1, pr * .82); resize = true; } } } }; requestAnimationFrame(loop);
   document.body.classList.add('ready');
-  return { S, P, L, vanG: van.van, solids, tot, CAP, stick, cam, update, draw, begin, again, home, along, get vanF() { return vanF; }, get leafF() { return leafF; }, frac, both, town, renderer, ring, mover, folk, camera, cats, post, sun, N, swept, FINDS, litter, get badges() { return badges; }, have, goal, team, spread, get sw() { return sw; }, green, get blue() { return blue; }, van, get arr() { return arr; }, set arr(v) { arr = v; } };
+  return { S, P, L, vanG: van.van, solids, tot, CAP, stick, cam, update, draw, begin, again, home, along, get vanF() { return vanF; }, get leafF() { return leafF; }, frac, both, town, renderer, ring, mover, folk, camera, cats, waits, parkAt, post, sun, N, swept, FINDS, litter, get badges() { return badges; }, have, goal, team, spread, get sw() { return sw; }, green, get blue() { return blue; }, van, get arr() { return arr; }, set arr(v) { arr = v; } };
 }
 const boot = async d => { let old = null; try { const s = d && d.v ? d : JSON.parse(localStorage.getItem(place.key)); if (place.id === 'quintilis' && s && !s.c && s.n === 14422) old = await (await fetch('./old-leaves.json')).json(); } catch {} try { window.quintilis = start(d, old); } catch (e) { console.error(e); document.getElementById('go').textContent = 'This device can’t show the street'; } };
 if (window.claude?.hot?.ready) window.claude.hot.ready(boot); else boot(window.claude?.hot?.data);

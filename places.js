@@ -2,6 +2,7 @@
 // To add a street, add an entry here, put its data in data/<id>/ and site/<id>/, and see "Adding a street" in the README.
 // Roads and paths (c) OpenStreetMap contributors, ODbL. Tree canopy: National Trees Outside Woodland Map v1 (c) Forestry Commission 2025, OGL v3.
 // All positions are in metres (x east, y south). Lines are "M x y L x y ..." and outlines "x,y x,y ...".
+// waits: where the sweeper is parked on the title screen: metres past the van, how far across the road to look for the nearest kerb, 1 to face back the way it came
 // ways are named E and W (the main road's first and second part), r2, p0, t1 (road, path or track by number)
 export const places = {
   quintilis: {
@@ -18,7 +19,7 @@ export const places = {
     // deepest leaves, lettered as on the plan (plan pixels -> metres), and how deep
     spots: [[337, 396, 5], [367, 577, 5], [194, 454, 9], [361, 368, 6], [145, 780, 6]].map(([px, py, a]) => [(px + 107.25) / 1.75, (py + 6) / 1.75, a]),
     view: 2.65,                                                // which way round the camera stands: north-east, where Quintilis meets the main road
-    vanAt: [269, 352], parkedFrom: [287, 188], bridgeAt: [235, 405],
+    vanAt: [269, 352], waits: [4, 2, 1], parkedFrom: [287, 188], bridgeAt: [235, 405],
     drives: true, tallest: 7.6,
     route: [[410, 140], [365, 109], [340, 93]],                // where passing cars come from, before they turn in
     folk: [['E', 60, 1, 3.4], ['E', 150, -1, -3.4], ['W', 60, 1, 3.4], ['W', 150, -1, -3.4], ['W', 205, -1, 3.4], ['t0', 40, 1, .3], ['t0', 120, -1, -.3], ['t2', 20, 1, .2], ['p2', 20, -1, .4], ['E', 215, -1, 3.4]],
@@ -39,7 +40,7 @@ export const places = {
     canopies: '', singleTrees: [],
     spots: [[305, -541, 5], [262, -576, 6], [280, -470, 7], [196, -462, 6], [160, -548, 7]],
     view: 2.05,                                                // from the east, where Holbeck leaves Great Hollands Road
-    vanAt: [292, -537], parkedFrom: [252, -527.5], bridgeAt: null,
+    vanAt: [292, -537], waits: [2, -2, 1], parkedFrom: [252, -527.5], bridgeAt: null,
     drives: false, tallest: 10.5, drawn: [134, 150],                    // homes on footpaths, flats among them. Homes further out than this are left off
     route: [[277.3, -693.3], [298.2, -646.6], [311.6, -606.9], [319, -581], [321.5, -562]],
     folk: [['p0', 20, 1, .4], ['p0', 60, -1, -.4], ['p2', 30, 1, .3], ['p2', 70, -1, -.3], ['p4', 25, 1, .4], ['p4', 60, -1, -.4], ['p7', 20, 1, .3], ['p7', 45, -1, -.3], ['s0', 12, 1, .2], ['s1', 20, -1, .3]],
