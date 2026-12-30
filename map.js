@@ -3,9 +3,10 @@
 // Source units are metres (x east, y south). The game shrinks everything evenly by SCALE.
 import * as quintilis from './streets.js';
 import * as holbeck from './holbeck/streets.js';
+import * as tawnyowl from './tawnyowl/streets.js';
 import { place } from './places.js';
 export { place };
-export const streets = { quintilis, holbeck }[place.id];
+export const streets = { quintilis, holbeck, tawnyowl }[place.id];
 export const SCALE = 0.7, [OX, OY] = place.centre;
 export const X0 = -128, Z0 = -192, SX = 256, SZ = 384;      // world bounds covered by the ground maps
 export const toW = (x, y) => [(x - OX) * SCALE, (y - OY) * SCALE];
@@ -104,6 +105,7 @@ export const rim = (w, s, sd) => { if (w.kind !== 'road') return w.hw; for (let 
 // where the sweeper must stop: the give way line at the end of Quintilis, and the end of any path that comes out on another road. d points back into the estate
 export const gates = (() => {
   const g = roads[0].at(3.6), out = [{ x: g.x, z: g.z, dx: g.dx, dz: g.dz, w: 9, way: roads[0] }];
+  for (const n of place.ends || []) { const w = named(n), p = w.at(w.len - 3.6); out.push({ x: p.x, z: p.z, dx: -p.dx, dz: -p.dz, w: 9, way: w }); }   // a road that carries on out of the map at its far end too
   for (const w of paths) for (const e of [0, 1]) { let s = 0, hit = -1; for (; s < 8 && s < w.len / 2; s += .1) { const p = w.at(e ? w.len - s : s), o = near(p.x, p.z, q => q.kind === 'outer'); if (o.w && o.d < 0) hit = s; } if (hit >= 0) { const p = w.at(e ? w.len - hit - .3 : hit + .3), k = e ? -1 : 1; out.push({ x: p.x, z: p.z, dx: p.dx * k, dz: p.dz * k, w: 2.2, way: w }); } }
   return out;
 })();

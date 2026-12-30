@@ -26,29 +26,49 @@ const FADE = `
  float k=max(smoothstep(17.,7.,ds)*smoothstep(.25,.7,rd),smoothstep(5.,2.6,ds))*smoothstep(.7,1.6,vH)*uFadeOn;
  if(k*1.04>bay(gl_FragCoord.xy))discard;}}
 `;
-export function hook(mat, { fade, sway, ground } = {}) {
+export function hook(mat, { fade, sway, ground, det } = {}) {
   mat.onBeforeCompile = s => {
     Object.assign(s.uniforms, U);
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float uTime;varying vec3 vW;varying float vH;' + (fade || sway ? RISE : ''))
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float uTime;varying vec3 vW;varying float vH;' + (fade || sway ? RISE : '') + (det ? 'attribute vec3 det;varying vec3 vD;varying vec3 vN;' : ''))
       .replace('#include <project_vertex>', `
 vec4 wq=vec4(transformed,1.);
 #ifdef USE_INSTANCING
 wq=instanceMatrix*wq;
 #endif
-wq=modelMatrix*wq;vW=wq.xyz;vH=${fade || sway ? 'wq.y-lie(wq.xz)' : '0.'};
+${det ? 'vD=vec3(det.x,det.yz/256.);vN=mat3(modelMatrix)*normal;' : ''}wq=modelMatrix*wq;vW=wq.xyz;vH=${fade || sway ? 'wq.y-lie(wq.xz)' : '0.'};
 ${sway ? 'float sw=smoothstep(.8,6.,vH)*.16;vec2 wv=vec2(sin(uTime*.9+vW.x*.35+vW.z*.2),cos(uTime*.7+vW.z*.3))*sw+sin(uTime*2.7+vW.xz*2.1)*sw*.25;transformed.xz+=wv*.35;' : ''}
 #include <project_vertex>`);
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + NOISE)
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + NOISE + (det ? 'varying vec3 vD;varying vec3 vN;' : ''))
       .replace('#include <color_fragment>', '#include <color_fragment>\n' + (fade ? FADE : '') + (ground || ''));
   };
-  mat.customProgramCacheKey = () => [fade, sway, ground].join('|');
+  mat.customProgramCacheKey = () => [fade, sway, ground, det].join('|');
   return mat;
 }
 const L = (o, h) => hook(new T.MeshLambertMaterial(o), h);
 export const mats = {
   solid: L({ vertexColors: true }, { fade: true }),
+  // houses built by detail.js. vD is what the surface is, the height above the house's floor, and how far below the eaves it is
+  house: L({ vertexColors: true }, { fade: true, det: true, ground: `
+{vec3 n=normalize(vN);float hl=max(length(n.xz),.05),K=vD.x;vec2 q=vec2(dot(vW.xz,vec2(n.z,-n.x)/hl),vD.y),w=vec2(fwidth(q.x),fwidth(vW.y));vec3 c=diffuseColor.rgb;   // w: size of a pixel on the wall, so a pattern fades out before it gets too fine to draw
+ if(K>6.5)c*=(.78+.3*vn(vW.xz*.7)+.14*vn(vW.xz*6.))*(1.-.16*smoothstep(.6,.75,vn(vW.xz*.35+9.)));
+ else if(K<1.5||K>5.5){vec2 s=K>5.5?vec2(.1,.4):vec2(.3,.115),a=1.-smoothstep(s*.25,s*.8,w);float row=K>5.5?0.:floor(q.y/s.y);vec2 g=vec2(q.x/s.x+mod(row,2.)*.5,q.y/s.y),f=abs(fract(g)-.5)*s,r=h2(floor(g)+7.),e=s*.5-.013,m=smoothstep(e-w,e+w*.3,f)*a;
+  vec3 b=c*(.76+.42*r.x);b=mix(b,c*vec3(.68,.62,.68),step(.9,r.y)*.7);b=mix(b,c*vec3(1.22,1.02,.86),step(r.y,.12)*.7);
+  c=mix(mix(c,b,a.x*a.y),c*.55+vec3(.2,.17,.13),max(m.x,K>5.5?0.:m.y)*.62);c*=.9+.2*vn(vec2(q.x,q.y*1.4)*.8);}
+ else if(K<3.5){float up=K<2.5?vW.y/hl:q.y;if(K<2.5)w.y/=hl;vec2 s=K<2.5?vec2(.25,.27):vec2(.17,.2),a=1.-smoothstep(s*.25,s*.8,w);float row=floor(up/s.y);vec2 g=vec2(q.x/s.x+mod(row,2.)*.5,up/s.y),f=fract(g),r=h2(floor(g)+3.);
+  float lip=smoothstep(.62,1.,f.y),j=smoothstep(.45-w.x/s.x*.5,.5,abs(f.x-.5));
+  c*=mix(1.,.8+.34*r.x,a.x*a.y)*mix(1.,1.08-.5*lip,a.y)*(1.-.32*j*a.x);c=mix(c,c*vec3(1.25,1.,.82),step(.86,r.y)*.6*a.x*a.y);c*=.84+.32*vn(vW.xz*.9+vW.y);}
+ else if(K<4.5){float f=fract(q.y/.2);c*=mix(1.,(1.05-.38*smoothstep(.8,1.,f))*(.95+.1*h1(vec2(floor(q.y/.2),3.))),1.-smoothstep(.05,.16,w.y));}
+ if((K>2.5||K<1.5)&&K<6.5){c*=(.52+.48*smoothstep(-.15,.9,vD.y))*(.5+.5*smoothstep(.0,.85,vD.z));}
+ diffuseColor.rgb=c;}` }),
   toy: L({ vertexColors: true }),                                                     // things that never dissolve
   window: L({ vertexColors: true, emissive: 0xffffff }, { fade: true }),
+  // house windows: dark glass that catches the sky, and a warm light behind the ones with someone in, each coming on at its own moment as it gets dark. vD is that moment (1 to 100), then height, then how far below the top of the pane
+  glass: L({ vertexColors: true, emissive: 0xffffff }, { fade: true, det: true, ground: `
+float gOn=step(.3,vColor.r)*smoothstep(-.05,.05,uGlow-.1-.0072*vD.x);vec3 gWarm;
+{vec2 t=vec2(vN.z,-vN.x);float u=dot(vW.xz,t),c=dot(cameraPosition.xz,t)*.06,s=vn(vec2((u+vW.y*.7)*1.1+c,vD.x))*.65+vn(vec2((u+vW.y*.7)*3.1+c*2.,vD.x+7.))*.35,lip=smoothstep(-.02,.32,vD.z);
+ vec3 glass=mix(vec3(.022,.032,.045),vec3(.17,.235,.3),smoothstep(.38,.72,s)*(.45+.55*smoothstep(1.1,.0,vD.z)))*(.45+.55*lip);
+ gWarm=mix(vec3(1.,.5,.17),vec3(1.,.62,.28),fract(vD.x*.37))*(.62+.3*vn(vec2(u*1.7,vW.y*1.3+vD.x)))*(.7+.3*lip);
+ diffuseColor.rgb=mix(glass,gWarm*.3,gOn);}` }),
   canopy: null, trunk: L({ vertexColors: true }, { fade: true, sway: true }),
   leaf: L({ side: T.DoubleSide }, {}),
   asphalt: L({}, { ground: `
@@ -61,6 +81,11 @@ export const mats = {
 {vec2 p=vW.xz;float sw=smoothstep(.15,.8,texture2D(uTrail,wuv(p)).r+(vn(p*5.)-.5)*.35);float g=vn(p*22.)*.5+vn(p*57.)*.5;
  vec3 dirty=leafy(vec3(.27,.235,.21)*(.82+.32*g),p,.24,5.);
  diffuseColor.rgb=mix(dirty,vec3(.17,.172,.19)*(.8+.35*g),sw);}` }),
+  // pale paving slabs you can sweep: the middle of Tawny Owl Square
+  slabs: L({}, { ground: `
+{vec2 p=vW.xz;float sw=smoothstep(.15,.8,texture2D(uTrail,wuv(p)).r+(vn(p*5.)-.5)*.35);vec2 q=mat2(.958,-.287,.287,.958)*p*1.15;q.x+=.5*mod(floor(q.y),2.);vec2 f=abs(fract(q)-.5);float j=smoothstep(.455,.49,max(f.x,f.y)),g=vn(p*22.)*.5+vn(p*57.)*.5;
+ vec3 slab=mix(vec3(.52,.45,.37),vec3(.46,.37,.3),h1(floor(q)))*(.84+.3*g);slab=mix(slab,slab*.62,j);
+ vec3 dirty=leafy(leafy(slab*.72,p,.2,4.6),p+3.7,.14,6.5);diffuseColor.rgb=mix(dirty,slab*1.06,sw);}` }),
   track: L({}, { ground: `
 {vec2 p=vW.xz;float g=vn(p*9.)*.5+vn(p*31.)*.5;diffuseColor.rgb=leafy(leafy(vec3(.47,.35,.235)*(.72+.45*g),p,.34,4.),p+9.1,.3,5.5);}` }),
   paving: L({ vertexColors: true }, { ground: `
@@ -81,6 +106,8 @@ export const mats = {
 };
 mats.window.onBeforeCompile = (base => s => { base(s); s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance=vColor.rgb*uGlow*1.9;'); })(mats.window.onBeforeCompile);
 mats.window.customProgramCacheKey = () => 'window';
+mats.glass.onBeforeCompile = (base => s => { base(s); s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance=gWarm*gOn*(.35+.75*uGlow);'); })(mats.glass.onBeforeCompile);
+mats.glass.customProgramCacheKey = () => 'glass';
 
 // ---- one leaf-cluster texture drives every canopy, hedge top and fern
 function clusterTexture() {
@@ -128,23 +155,31 @@ export const G = {
 function RBG() { return new T.RoundedBoxGeometry(1, 1, 1, 2, .14); }
 const _m = new T.Matrix4(), _q = new T.Quaternion(), _e = new T.Euler(), _p = new T.Vector3(), _s = new T.Vector3(), _c = new T.Color(), _n = new T.Vector3();
 export const TR = (x, y, z, ry = 0, sx = 1, sy = sx, sz = sx, rx = 0, rz = 0) => new T.Matrix4().compose(_p.set(x, y, z), _q.setFromEuler(_e.set(rx, ry, rz, 'YXZ')), _s.set(sx, sy, sz));
+const welded = new WeakMap(), weld = g => { let o = welded.get(g); if (o) return o; const p = g.attributes.position, n = g.attributes.normal, at = new Map(), P = [], N = [], I = [];   // each corner once, where neighbouring triangles face the same way
+  for (let k = 0; k < (g.index ? g.index.count : p.count); k++) { const i = g.index ? g.index.getX(k) : k, v = [p.getX(i), p.getY(i), p.getZ(i), n.getX(i), n.getY(i), n.getZ(i)], key = v.map(x => Math.round(x * 1e4)).join(); let j = at.get(key); if (j === undefined) { at.set(key, j = P.length / 3); P.push(v[0], v[1], v[2]); N.push(v[3], v[4], v[5]); } I.push(j); }
+  o = new T.BufferGeometry(); o.setAttribute('position', new T.Float32BufferAttribute(P, 3)); o.setAttribute('normal', new T.Float32BufferAttribute(N, 3)); o.setIndex(I); welded.set(g, o); return o; };
 export class Batch {
-  constructor(cell = 0, ao = false, hill = false) { this.cell = cell; this.ao = ao; this.hill = hill; this.flat = null;   // hill: stands on the ground, each corner following it, or all at one height when flat is set
+  // tight: corners shared and numbers packed small, for the big sets of houses. A set must stick to one or the other per material
+  constructor(cell = 0, ao = false, hill = false, tight = false) { this.tight = tight; this.cell = cell; this.ao = ao; this.hill = hill; this.flat = null;   // hill: stands on the ground, each corner following it, or all at one height when flat is set
     this.m = new Map(); }
   add(geo, mat, col, key) {
-    const P = geo.attributes.position, N = geo.attributes.normal, e = mat.elements;
+    if (this.tight) geo = weld(geo); const P = geo.attributes.position, N = geo.attributes.normal, e = mat.elements;
     key ??= this.cell ? Math.floor(e[12] / this.cell) + ',' + Math.floor(e[14] / this.cell) : '0';
-    let b = this.m.get(key); if (!b) this.m.set(key, b = { p: [], n: [], c: [] });
+    let b = this.m.get(key); if (!b) this.m.set(key, b = { p: [], n: [], c: [], d: [], i: [] });
+    if (this.tight) { const o = b.p.length / 3; for (const k of geo.index.array) b.i.push(o + k); }
     _m.copy(mat).invert().transpose(); _c.set(col);
     for (let i = 0; i < P.count; i++) {
       _p.fromBufferAttribute(P, i).applyMatrix4(mat); _n.fromBufferAttribute(N, i).transformDirection(_m);
       b.p.push(_p.x, _p.y + (this.hill ? this.flat ?? rise(_p.x, _p.z) : 0), _p.z); b.n.push(_n.x, _n.y, _n.z);
       const k = this.ao ? .62 + .38 * Math.min(1, Math.max(0, _p.y / .9)) : 1; b.c.push(_c.r * k, _c.g * k, _c.b * k);
+      if (this.det) b.d.push(this.det[0], _p.y, this.det[2] && Math.abs(_n.x * this.det[2][0] + _n.z * this.det[2][1]) < .5 ? 99 : this.det[1] - _p.y);                    // what it is made of, height, distance below the eaves (see detail.js)
     }
   }
   meshes(mat, cast = true, recv = true) {
     return [...this.m.values()].map(b => { const g = new T.BufferGeometry();
-      g.setAttribute('position', new T.Float32BufferAttribute(b.p, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(b.n, 3)); g.setAttribute('color', new T.Float32BufferAttribute(b.c, 3));
+      if (this.tight) { const n = b.p.length / 3, pack = (Kind, src, k, top) => { const o = new Kind(n * 4); for (let i = 0; i < n; i++) { for (let j = 0; j < 3; j++) o[i * 4 + j] = Math.round(src[i * 3 + j] * (k[j] ?? k)); o[i * 4 + 3] = top; } return new T.BufferAttribute(o, 4, top > 0); };
+        g.setIndex(n > 65535 ? new T.BufferAttribute(new Uint32Array(b.i), 1) : new T.BufferAttribute(new Uint16Array(b.i), 1)); g.setAttribute('normal', pack(Int8Array, b.n, 127, 127)); g.setAttribute('color', pack(Uint16Array, b.c, 65535, 65535)); if (b.d.length) g.setAttribute('det', pack(Int16Array, b.d, [1, 256, 256], 0)); }
+      g.setAttribute('position', new T.Float32BufferAttribute(b.p, 3)); if (!this.tight) { g.setAttribute('normal', new T.Float32BufferAttribute(b.n, 3)); g.setAttribute('color', new T.Float32BufferAttribute(b.c, 3)); }
       const o = new T.Mesh(g, mat); o.castShadow = cast; o.receiveShadow = recv; return o; });
   }
   mesh(mat = mats.toy, cast, recv) { return this.meshes(mat, cast, recv)[0]; }

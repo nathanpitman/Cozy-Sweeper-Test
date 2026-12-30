@@ -2,26 +2,25 @@ import * as T from './lib/three.js';
 import * as M from './map.js';
 import * as homesQ from './houses.js';
 import * as homesH from './holbeck/houses.js';
+import * as homesT from './tawnyowl/houses.js';
 import * as greenQ from './green.js';
 import * as greenH from './holbeck/green.js';
+import * as greenT from './tawnyowl/green.js';
 import * as tallQ from './heights.js';
 import * as tallH from './holbeck/heights.js';
+import * as tallT from './tawnyowl/heights.js';
 import * as drainsQ from './drains.js';
 import * as drainsH from './holbeck/drains.js';
+import * as drainsT from './tawnyowl/drains.js';
 import { sheltered, flows, dips } from './life.js';
 import { rise as up, drape, sheet } from './ground.js';
+import { Builder, BRICK, TILE, FELT } from './detail.js';
 import { Batch, G, TR, U, mats, ribbon, canopyGeo } from './gfx.js';
+import { car, paint, shade, looks } from './cars.js';
 const { near, inWood, inside, rng, place, streets } = M;
-const [{ homes, parts, plots, fences, drives, garages = [] }, green, tall, { drains, covers, salt }] = { quintilis: [homesQ, greenQ, tallQ, drainsQ], holbeck: [homesH, greenH, tallH, drainsH] }[place.id];
+const [{ homes, parts, plots, fences, drives, garages = [], landmarks = [], props = [] }, green, tall, { drains, covers, salt }] = { quintilis: [homesQ, greenQ, tallQ, drainsQ], holbeck: [homesH, greenH, tallH, drainsH], tawnyowl: [homesT, greenT, tallT, drainsT] }[place.id];
 
-export const paint = ['#c8452f', '#3f6f8f', '#e9e4d6', '#4b4f55', '#7d9a76', '#d9a441', '#8a2f3c', '#9fb7c4', '#2f4858'];
-export function car(b, m, col, key) {
-  const A = (g, t, c) => b.add(g, m.clone().multiply(t), c, key);
-  A(G.round, TR(0, .5, 0, 0, 1.55, .52, 3.5), col); A(G.cab, TR(0, 1.0, -.12, 0, 1.4, .56, 2.1), '#27333c'); A(G.round, TR(0, 1.27, -.12, 0, 1.12, .1, 1.3), col);
-  for (const [x, z] of [[-.7, 1.08], [.7, 1.08], [-.7, -1.08], [.7, -1.08]]) { A(G.cyl, TR(x, .3, z, 0, .6, .24, .6, 0, 1.5708), '#1d1c1e'); A(G.cyl, TR(x * 1.16, .3, z, 0, .32, .06, .32, 0, 1.5708), '#b9b6ae'); }
-  A(G.box, TR(0, .42, 1.74, 0, 1.3, .12, .08), '#22252a'); A(G.box, TR(0, .42, -1.74, 0, 1.3, .12, .08), '#22252a');
-  for (const x of [-.55, .55]) { A(G.ball, TR(x, .6, 1.66, 0, .3, .2, .16), '#fff2cf'); A(G.box, TR(x, .62, -1.73, 0, .28, .14, .06), '#b3261e'); }
-}
+export { car, paint, shade, looks };
 const label = (text, w, h, draw) => { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h, text); const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; return t; };
 export function nameplate(x, z, ry) {
   const g = new T.Group(), b = new Batch(); b.add(G.box, TR(-1.05, .5, -.06, 0, .1, 1, .1), '#3a3733'); b.add(G.box, TR(1.05, .5, -.06, 0, .1, 1, .1), '#3a3733'); g.add(b.mesh());
@@ -30,7 +29,7 @@ export function nameplate(x, z, ry) {
 }
 
 export function build(scene) {
-  const r = rng(1859), pick = a => a[r() * a.length | 0], solid = new Batch(44, true, true), win = new Batch(44, false, true), info = { chimneys: [], lamps: [], swing: null };
+  const r = rng(1859), pick = a => a[r() * a.length | 0], solid = new Batch(44, true, true, true), win = new Batch(44, false, true, true), info = { chimneys: [], lamps: [], swing: null };
   // ---------- trees: surveyed ones first, then fill woodland and the edges of the map
   const rings = l => l.map(rs => { const o = rs.map(a => { const p = []; for (let i = 0; i < a.length; i += 2) p.push([a[i], a[i + 1]]); return p; }); const xs = o[0].map(p => p[0]), zs = o[0].map(p => p[1]); return { o, x0: Math.min(...xs), x1: Math.max(...xs), z0: Math.min(...zs), z1: Math.max(...zs) }; }), within = (l, x, z) => l.some(g => x > g.x0 && x < g.x1 && z > g.z0 && z < g.z1 && g.o.reduce((a, p) => a !== inside(p, x, z), false)), lawns = rings([...green.grass, ...streets.verges]), paved = rings(streets.paved), copses = rings(green.copses), borders = rings(green.shrubs), hedges = rings(green.hedges), mown = (x, z) => within(lawns, x, z) && !within(copses, x, z), lampAt = [];
   const trees = [], add = (x, z, rad, kind) => { if (Math.abs(x) > 250 || near(x, z).d < .75 || within(paved, x, z)) return; for (const t of trees) if ((t.x - x) ** 2 + (t.z - z) ** 2 < (kind ? 6 : (t.r + rad) * .8)) return; trees.push({ x, z, r: rad, k: kind || 0 }); };
@@ -47,13 +46,18 @@ export function build(scene) {
   const isPlay = (x, z) => inside(M.playArea, x, z);
   for (let i = trees.length - 1; i >= 0; i--) if (isPlay(trees[i].x, trees[i].z)) trees.splice(i, 1);
 
+  // every pane carries the moment its light comes on, the same for all the panes of a window (see mats.glass)
+  let room = 0, rooms = 0; { const put = win.add.bind(win); win.add = (g, m, c) => { const e = m.elements, n = room || Math.round(e[12] * 13 + e[13] * 37 + e[14] * 29); win.det = [1 + (Math.imul(n, 7919) >>> 3) % 100, e[13] + e[5] / 2]; put(g, m, c); }; }
   // ---------- houses, standing on their real outlines and plots (see houses.js). Colours, windows and planting are made up.
   const inHome = (h, x, z, m) => { const a = x - h.x, b = z - h.z; return Math.abs(a * h.dx + b * h.dz) < h.d / 2 + m && Math.abs(a * h.dz - b * h.dx) < h.w / 2 + m; };
   const houses = homes.map(([x, z, dx, dz, w, d, b, k, row, ridge, pl]) => ({ x, z, dx, dz, w, d, b, k, row, ridge, pl })), hBins = new Map();
   houses.forEach(h => h.parts = []); parts.forEach(([i, x, z, w, d, big], k) => { const h = houses[i], a = x - h.x, b = z - h.z; h.parts.push({ of: h, x, z, w, d, dx: h.dx, dz: h.dz, big, a: a * h.dz - b * h.dx, b: a * h.dx + b * h.dz, top: tall.partTops[k] }); });
   const sheds = garages.map(([x, z, dx, dz, w, d, m]) => ({ x, z, dx, dz, w, d, top: Math.max(1.9, m * .86) })); info.sheds = sheds;
   [...houses.flatMap(h => [h, ...h.parts]), ...sheds].forEach(h => { for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) { const k = (Math.floor(h.x / 12) + i) * 1000 + Math.floor(h.z / 12) + j; hBins.has(k) || hBins.set(k, []); hBins.get(k).push(h); } });
-  const homeAt = (x, z, m, skip) => (hBins.get(Math.floor(x / 12) * 1000 + Math.floor(z / 12)) || []).some(h => h !== skip && !(skip && h.of === skip) && inHome(h, x, z, m));
+  // the school, the community centre and the shop (see landmarks in houses.js)
+  const blocks = landmarks.map(([kind, top, p, tri]) => { const P = []; for (let i = 0; i < p.length; i += 2) P.push([p[i], p[i + 1]]); const xs = P.map(q => q[0]), zs = P.map(q => q[1]); return { kind, top: top * .86, P, tri, x0: Math.min(...xs), x1: Math.max(...xs), z0: Math.min(...zs), z1: Math.max(...zs) }; }); info.blocks = blocks;
+  const inBlock = (x, z, m) => blocks.some(b => x > b.x0 - m && x < b.x1 + m && z > b.z0 - m && z < b.z1 + m && (inside(b.P, x, z) || (m > 0 && [0, 1, 2, 3, 4, 5, 6, 7].some(k => inside(b.P, x + Math.cos(k * .785) * m, z + Math.sin(k * .785) * m)))));
+  const homeAt = (x, z, m, skip) => inBlock(x, z, m) || (hBins.get(Math.floor(x / 12) * 1000 + Math.floor(z / 12)) || []).some(h => h !== skip && !(skip && h.of === skip) && inHome(h, x, z, m));
   const clear = (x, z, h) => { const n = near(x, z); return n.d > (n.w && n.w.kind === 'road' ? .3 : n.w && n.w.kind === 'outer' ? 1.45 : .45) && !homeAt(x, z, .12, h) && !isPlay(x, z) && !within(paved, x, z) && !M.stream.pts.some(p => Math.abs(p[0] - x) < 1.2 && Math.abs(p[1] - z) < 1.2); };
   const land = plots.map(p => { const o = []; for (let i = 0; i < p.length; i += 2) o.push([p[i], p[i + 1]]); return o; }), own = (h, x, z) => h.pl < 0 || inside(land[h.pl], x, z), foreign = (h, x, z) => land.some((p, i) => i !== h.pl && Math.abs(p[0][0] - x) < 40 && Math.abs(p[0][1] - z) < 40 && inside(p, x, z));
   const styles = [{ wall: '#a3705a', trim: '#e8dfcd', roof: '#6b5046' }, { wall: '#b58a68', trim: '#f0e8d8', roof: '#5c4640' }, { wall: '#c6a681', trim: '#efe7d6', roof: '#7b5747' }, { wall: '#96685a', trim: '#dfe3dc', roof: '#54484a' }];
@@ -67,8 +71,9 @@ export function build(scene) {
   const strip = (x0, z0, x1, z1, hw, c, y) => { const l = Math.hypot(x1 - x0, z1 - z0); if (l < .1) return; const dx = (x1 - x0) / l, dz = (z1 - z0) / l; paving.add(G.box, TR((x0 + x1) / 2, y, (z0 + z1) / 2, Math.atan2(dx, dz), hw * 2, .012, l), c); strips.push({ x0, z0, l, hw, dx, dz, y }); };
   const paveTo = (x, z, dx, dz, hw, max, stop) => { for (let t = .2; t < max; t += .15) { let n = 0; for (const k of [-1, 0, 1]) { const a = x + dx * t + dz * k * hw, b = z + dz * t - dx * k * hw; if (hard(a, b)) n++; else if (stop(a, b)) return 0; } if (n === 3) return t + .1; } return 0; };
   const paving = new Batch(60), parked = [], yard = []; info.plots = []; info.fronts = []; info.bases = [];
+  const X = new Builder(44);                                    // walls, roofs, windows and doors (see detail.js)
   houses.forEach((h, i) => {
-    const m = TR(h.x, 0, h.z, Math.atan2(h.dx, h.dz)), A = (g, t, c) => solid.add(g, m.clone().multiply(t), c), W = (t, c) => win.add(G.box, m.clone().multiply(t), c), { wall, trim, roof } = styles[(h.b * 7) % 4], w = h.w, f = h.d / 2, garage = w < 3.3 || h.d < 2.6 || w * h.d < 13;
+    const m = TR(h.x, 0, h.z, Math.atan2(h.dx, h.dz)), A = (g, t, c) => solid.add(g, m.clone().multiply(t), c), W = (t, c) => win.add(G.box, m.clone().multiply(t), c), { wall, trim, roof } = styles[(h.b * 7) % 4], w = h.w, f = h.d / 2, garage = w < (place.narrow || 3.3) || h.d < 2.6 || w * h.d < 13;
     const at = (a, b) => [h.x + h.dz * a + h.dx * b, h.z - h.dx * a + h.dz * b];                                                     // house-relative to map
     // how far the walls come forward (dir 1) or back (dir -1) anywhere between two places across the house, extensions included
     const wallAt = (a0, a1, dir) => h.parts.reduce((m, p) => p.a - p.w / 2 < Math.max(a0, a1) && p.a + p.w / 2 > Math.min(a0, a1) ? Math.max(m, dir * p.b + p.d / 2) : m, f);
@@ -78,24 +83,23 @@ export function build(scene) {
     const O = (g, t, c) => { solid.flat = null; A(g, t, c); solid.flat = base; };   // garden things follow the hill
     [h, ...h.parts].forEach((p, k) => { if (dig[k] > .16) A(G.box, TR(k ? p.a : 0, -dig[k] / 2, k ? p.b : 0, 0, p.w - .01, dig[k], p.d - .01), '#8b7566'); });
     const top = tall.homeTops[i] ? Math.max(garage ? 2.4 : 5.4, Math.min(garage ? 4.4 : place.tallest, tall.homeTops[i])) * .86 : garage ? 2.7 : 5.5, rise = Math.min(garage ? .9 : 2.3, top - (garage ? 1.95 : 3.3), (h.ridge ? h.d : w) * (garage ? .22 : .33)), hh = top - rise;   // measured to the ridge
-    A(G.box, TR(0, hh / 2, 0, 0, w, hh, h.d), wall);
-    if (h.ridge) A(G.gable, TR(0, hh, 0, 0, w + (h.row > 1 ? .04 : .3), rise, h.d + .5), roof); else A(G.gable, TR(0, hh, 0, Math.PI / 2, h.d + .3, rise, w + .5), roof);
-    if (h.ridge) { A(G.box, TR(0, hh + rise - .01, 0, 0, w + .04, .1, .2), '#4a3631'); for (const q of [f + .24, -f - .24]) A(G.box, TR(0, hh, q, 0, w + .04, .12, .08), '#efe9dc'); }
-    if (garage) { A(G.box, TR(0, .92, f + .03, 0, Math.min(2.3, w * .8), 1.75, .1), ['#e9e4d6', '#5f7d8c', '#7b8f72'][h.b % 3]); return; }
+    const shut = ['#e9e4d6', '#5f7d8c', '#7b8f72'][h.b % 3]; X.start(h, i, m, base, styles[(h.b * 7) % 4], (a, b) => homeAt(...at(a, b), 0));
+    if (garage) { X.lone(hh, rise, Math.min(2.3, w * .8), shut); return; }
+    X.body(top, rise, h.b % 3 !== 1 && (h.b % 2 ? 'boards' : 'tiles'));
     // extensions and second wings, measured like the rest: tall ones get a house roof, low ones a shallow one, and a low one facing the front is a garage
-    let door = 0; for (const p of h.parts) { const tp = p.big ? Math.max(4.6, Math.min(top - .05, (p.top || 6) * .86)) : Math.max(1.95, Math.min(3.1, (p.top || 2.7) * .86)), rs = p.big ? Math.min(1.9, Math.min(p.w, p.d) * .33) : Math.min(.55, Math.min(p.w, p.d) * .16), e = tp - rs, long = p.w >= p.d;
-      A(G.box, TR(p.a, e / 2, p.b, 0, p.w, e, p.d), wall); A(G.gable, TR(p.a, e, p.b, long ? 0 : Math.PI / 2, (long ? p.w : p.d) + .2, rs, (long ? p.d : p.w) + .3), roof);
-      if (!p.big && !door && p.w > 1.7 && p.b + p.d / 2 > f + .5 && Math.abs(p.a) > w * .12) { door = 1; A(G.box, TR(p.a, .8, p.b + p.d / 2 + .03, 0, Math.min(2.1, p.w * .78), 1.5, .1), ['#e9e4d6', '#5f7d8c', '#7b8f72'][h.b % 3]); } else if (p.b < 0 && p.d > .8) { W(TR(p.a, 1.15, p.b - p.d / 2 - .03, 0, p.w * .5, 1, .08), '#ffc56e'); } }
-    if (h.b % 3 !== 1) A(G.box, TR(0, 2.62, f + .03, 0, w - .1, 1.5, .1), h.b % 2 ? trim : roof);
-    const cx = (h.k % 2 ? 1 : -1) * w * .3; if (h.ridge) { A(G.box, TR(cx, hh + rise * .8, -.4, 0, .55, 1.4, .55), wall); A(G.pole, TR(cx, hh + rise * .8 + .87, -.4, 0, .28, .35, .28), '#c06a45'); if (i % 4 === 0) info.chimneys.push(new T.Vector3(cx, base + hh + rise * .8 + 1.1, -.4).applyMatrix4(m)); }
-    const lit = r() < .85, gl = () => r() < .72 && lit ? pick(['#ffc56e', '#ffb65a', '#ffd48c']) : '#2b3440', ww = Math.min(1.35, w * .27), wx = w * .26;
-    for (const zz of [f + .08, -f - .05]) for (const x of [-wx, wx]) { A(G.box, TR(x, 2.6, zz, 0, ww, 1.05, .08), '#f4efe4'); W(TR(x, 2.6, zz + Math.sign(zz) * .03, 0, ww - .23, .84, .08), gl()); A(G.box, TR(x, 2.6, zz + Math.sign(zz) * .075, 0, .06, .84, .02), '#f4efe4'); }
-    const drv = driveOf.get(i), lw = Math.min(2.05, w * .4), sx = wallAt(w * .3 - .5, w * .3 + .5, 1) > f + .1 && wallAt(-w * .3 - .5, -w * .3 + .5, 1) < f + .1 ? -1 : wallAt(-w * .3 - .5, -w * .3 + .5, 1) > f + .1 || !drv || drv.dx * h.dx + drv.dz * h.dz < .7 ? 1 : ((drv.x0 - h.x) * h.dz - (drv.z0 - h.z) * h.dx) > 0 === Math.abs((drv.x0 - h.x) * h.dz - (drv.z0 - h.z) * h.dx) - w * .3 > drv.hw * .6 ? 1 : -1, lx = -w * .22 * sx, dx = w * .3 * sx, ff = wallAt(dx - .5, dx + .5, 1); if (wallAt(lx - lw / 2, lx + lw / 2, 1) < f + .1) { A(G.box, TR(lx, 1.15, f + .05, 0, lw, 1.2, .1), '#f4efe4'); W(TR(lx, 1.15, f + .08, 0, lw - .25, .98, .1), gl()); A(G.box, TR(lx, 1.15, f + .135, 0, .06, .98, .02), '#f4efe4'); }
-    if (wallAt(-w * .25, w * .25, -1) < f + .1) A(G.box, TR(0, 1.1, -f - .05, 0, w * .5, 1.5, .08), '#f4efe4'), W(TR(0, 1.1, -f - .08, 0, w * .5 - .25, 1.3, .08), gl());
-    A(G.box, TR(dx, .85, ff + .05, 0, 1.0, 1.75, .12), '#f4efe4'); A(G.box, TR(dx, .82, ff + .1, 0, .82, 1.62, .1), doors[(i * 5) % 6]); W(TR(dx, 1.32, ff + .15, 0, .4, .32, .04), gl());
+    let door = 0; for (const p of h.parts) { const tp = p.big ? Math.max(4.6, Math.min(top - .05, (p.top || 6) * .86)) : Math.max(1.95, Math.min(3.1, (p.top || 2.7) * .86)), rs = p.big ? Math.min(1.9, Math.min(p.w, p.d) * .33) : Math.min(.55, Math.min(p.w, p.d) * .16), e = tp - rs, garageHere = !p.big && !door && p.w > 1.7 && p.b + p.d / 2 > f + .5 && Math.abs(p.a) > w * .12;
+      X.wing(p, e, rs, garageHere && Math.min(2.1, p.w * .78), shut); if (garageHere) door = 1; else if (p.b < 0 && p.d > .8) { W(TR(p.a, 1.15, p.b - p.d / 2 - .03, 0, p.w * .5, 1, .08), '#ffc56e'); } }
+    const cx = (h.k % 2 ? 1 : -1) * w * .3; if (h.ridge) { X.chimney(cx, hh + rise * .8, -.4); if (i % 4 === 0) info.chimneys.push(new T.Vector3(cx, base + hh + rise * .8 + 1.1, -.4).applyMatrix4(m)); }
+    const lit = r() < .85, gl = () => r() < .72 && lit ? pick(['#ffc56e', '#ffb65a', '#ffd48c']) : '#2b3440', ww = Math.min(1.35, w * .27), wx = w * .26, pane = () => { const c = gl(), n = i * 7 + ++rooms; return t => { room = n; W(t, c); room = 0; }; };
+    // blocks of flats and three-storey homes have more of them, on every floor
+    const nw = place.anyDrive && w > 7 ? Math.round(w / 2.6) : 0, xs = nw ? Array.from({ length: nw }, (_, k) => ((k + .5) / nw - .5) * w) : [-wx, wx];
+    for (const y of place.anyDrive && hh > 5 ? [2.6, 4.3] : [2.6]) for (const side of [1, -1]) for (const x of xs) X.window(side, x, y, ww, 1.05, pane());
+    const drv = driveOf.get(i), lw = Math.min(2.05, w * .4), sx = wallAt(w * .3 - .5, w * .3 + .5, 1) > f + .1 && wallAt(-w * .3 - .5, -w * .3 + .5, 1) < f + .1 ? -1 : wallAt(-w * .3 - .5, -w * .3 + .5, 1) > f + .1 || !drv || drv.dx * h.dx + drv.dz * h.dz < .7 ? 1 : ((drv.x0 - h.x) * h.dz - (drv.z0 - h.z) * h.dx) > 0 === Math.abs((drv.x0 - h.x) * h.dz - (drv.z0 - h.z) * h.dx) - w * .3 > drv.hw * .6 ? 1 : -1, lx = -w * .22 * sx, dx = w * .3 * sx, ff = wallAt(dx - .5, dx + .5, 1); if (wallAt(lx - lw / 2, lx + lw / 2, 1) < f + .1) X.window(1, lx, 1.15, lw, 1.2, pane(), lw > 1.5 ? 2 : 1);
+    if (wallAt(-w * .25, w * .25, -1) < f + .1) X.window(-1, 0, 1.1, w * .5, 1.5, pane(), 2);
+    X.door(dx, 1.0, 1.75, doors[(i * 5) % 6], pane(), ff); X.finish();
     // the front only gets what fits before the pavement; the back garden stops short of any path
     const ga = reach(dx - .95, dx + .95, 1, 9), q0 = sx * (-w / 2 + .1), q1 = dx - sx * 1.1, gb = reach(Math.min(q0, q1), Math.max(q0, q1), 1, 9), fg = wallAt(q0, q1, 1), plot = [];
-    if (ga > .55) A(G.box, TR(dx, 1.95, ff + .3, 0, 1.3, .1, .6), roof);
+    if (ga > .55) { A(G.box, TR(dx, 1.95, ff + .3, 0, 1.3, .1, .6), roof); A(G.box, TR(dx, 1.87, ff + .28, 0, 1.22, .1, .54), '#efe9dc'); }
     // paving always starts at the front face of the house, running in alongside a garage or porch that stands forward of it
     const toFace = v => { const c = v.dx * h.dx + v.dz * h.dz; return c < .5 ? 0 : Math.max(0, (v.x0 - h.x) * h.dx + (v.z0 - h.z) * h.dz - f) / c + .25; };
     const pad = place.drives && !drv && ga > 3.4; if (drv) { const e = Math.max(drv.l, paveTo(drv.x0, drv.z0, drv.dx, drv.dz, drv.hw, drv.l + 3, () => false)); const b = toFace(drv); strip(drv.x0 - drv.dx * b, drv.z0 - drv.dz * b, drv.x0 + drv.dx * e, drv.z0 + drv.dz * e, drv.hw, '#8f8378', .026); let own = 0; while (own < drv.l && ![-.8, .8].some(k => { const x = drv.x0 + drv.dx * own + drv.dz * k, z = drv.z0 + drv.dz * own - drv.dx * k, n = near(x, z); return n.d < .2 || within(paved, x, z); })) own += .2; if (own > 4 && r() < .62) parked.push({ m: TR(drv.x0 + drv.dx * 2.15, 0, drv.z0 + drv.dz * 2.15, Math.atan2(drv.dx, drv.dz) + (r() < .5 ? 0 : Math.PI), .92), c: paint[(i * 5) % 9] }); }
@@ -119,14 +123,36 @@ export function build(scene) {
       else if (back > 2.6 && r() < .4) { for (const q of [-.32, -.16, 0, .16, .32]) yard.push([...at(w * q, -fb - back * .5), .65]); for (const x of [-w * .32, w * .32]) O(G.pole, TR(x, .8, -fb - back * .5, 0, .06, 1.6, .06), '#ddd'); for (let k = 0; k < 3; k++) O(G.box, TR((k - 1) * w * .19, 1.2, -fb - back * .5, 0, .5, .6, .03), pick(['#f3ead8', '#d9775a', '#7fa3b5', '#e8c46a'])); } }
     info.plots.push(plot.map(([a, b]) => at(a, b)));
   });
+  // ---------- the big buildings: brick walls on their real outline, rows of windows, and a sign over the door
+  for (const b of blocks) {
+    const cx = (b.x0 + b.x1) / 2, cz = (b.z0 + b.z1) / 2, at = TR(cx, 0, cz), hs = b.P.map(p => up(...p)), base = Math.max(...hs), dig = base - Math.min(...hs) + .2, school = b.kind === 'school', small = b.x1 - b.x0 < 8, wall = school ? '#b98d6a' : b.kind === 'community' ? '#a86e54' : '#b07a5c', H = Math.max(small ? 2.2 : 3.6, b.top);
+    solid.flat = win.flat = base;
+    const prism = (y0, y1, grow, lid) => { const P = b.P.map((p, i) => { if (!grow) return [p[0] - cx, p[1] - cz]; const a = b.P[(i + b.P.length - 1) % b.P.length], c = b.P[(i + 1) % b.P.length], n = (u, v) => { const l = Math.hypot(v[0] - u[0], v[1] - u[1]) || 1; return [(v[1] - u[1]) / l, -(v[0] - u[0]) / l]; }, [e, f] = n(a, p), [g, h] = n(p, c), k = grow / Math.max(.4, 1 + e * g + f * h); return [p[0] - cx + (e + g) * k, p[1] - cz + (f + h) * k]; }), v = [], g = new T.BufferGeometry();
+      P.forEach((p, i) => { const q = P[(i + 1) % P.length]; v.push(p[0], y0, p[1], p[0], y1, p[1], q[0], y1, q[1], p[0], y0, p[1], q[0], y1, q[1], q[0], y0, q[1]); });
+      if (lid) for (let i = 0; i < b.tri.length; i += 3) for (const k of [0, 2, 1]) v.push(P[b.tri[i + k]][0], y1, P[b.tri[i + k]][1]);
+      g.setAttribute('position', new T.Float32BufferAttribute(v, 3)); g.computeVertexNormals(); return g; };
+    const eaves = small ? H : b.P.length === 4 ? H - 1.7 : H - .1; X.at(at, base); X.add(prism(-dig, eaves, 0, false), TR(0, 0, 0), wall, BRICK, eaves); X.add(prism(eaves, eaves + .22, .22, true), TR(0, 0, 0), school ? '#6d747a' : '#5f5a57', FELT); if (small) continue;
+    // a plain block has a pitched roof along its length
+    const sides = b.P.map((p, i) => { const q = b.P[(i + 1) % b.P.length], l = Math.hypot(q[0] - p[0], q[1] - p[1]); return { p, l, ux: (q[0] - p[0]) / l, uz: (q[1] - p[1]) / l, nx: (q[1] - p[1]) / l, nz: -(q[0] - p[0]) / l }; });
+    if (b.P.length === 4) { const long = sides[0].l > sides[1].l ? sides[0] : sides[1], other = long === sides[0] ? sides[1] : sides[0]; X.at(TR(0, 0, 0), base); X.add(G.gable, TR(b.P.reduce((a, p) => a + p[0], 0) / 4, eaves + .2, b.P.reduce((a, p) => a + p[1], 0) / 4, Math.atan2(-long.uz, long.ux), long.l + .5, 1.6, other.l + .5), '#5c4640', TILE); }
+    const floors = Math.max(1, Math.round((eaves - .4) / 2.35)), fh = eaves / floors;
+    // the sign goes on the wall that looks on to the square or the nearest road
+    const front = sides.filter(s => s.l > 5).map(s => { const x = s.p[0] + s.ux * s.l / 2, z = s.p[1] + s.uz * s.l / 2, n = near(x + s.nx * 3, z + s.nz * 3); return { s, x, z, d: n.d + (school ? 0 : b.kind === 'community' ? (s.nz < -.5 ? -9 : 0) : (s.nx < -.5 ? -9 : 0)) }; }).reduce((a, q) => q.d < a.d ? q : a);
+    for (const s of sides) { const n = Math.floor(s.l / 2.3), ry = Math.atan2(s.nx, s.nz), P_ = (u, out) => [s.p[0] + s.ux * u + s.nx * out, s.p[1] + s.uz * u + s.nz * out]; if (n < 1) continue;
+      for (let f = 0; f < floors; f++) { const shopfront = f === 0 && (b.kind === 'shops' ? s === front.s : b.kind === 'community' && s === front.s), w = shopfront ? s.l / n - .3 : 1.25, h = shopfront ? 1.6 : school ? 1.2 : 1.1, y = f * fh + (shopfront ? 1.05 : Math.min(1.45, fh * .58));
+        for (let i = 0; i < n; i++) { const u = (i + .5) * s.l / n, [x, z] = P_(u, .02), [a, c] = P_(u, .06); solid.add(G.box, TR(x, y, z, ry, w + .2, h + .2, .08), '#f1ece0'); win.add(G.box, TR(a, y, c, ry, w, h, .06), shopfront || r() < .55 ? pick(['#ffc56e', '#ffd48c', '#ffb65a']) : '#2b3440'); const [e, g] = P_(u, .1); solid.add(G.box, TR(e, y, g, ry, .06, h, .03), '#f1ece0'); } } }
+    { const { s, x, z } = front, ry = Math.atan2(s.nx, s.nz), w = Math.min(7.5, s.l * .7), text = school ? 'SCHOOL' : b.kind === 'community' ? 'COMMUNITY CENTRE' : b.top > 5 && b.z1 > 20 && b.z0 < 30 ? 'SHOP' : '', col = school ? '#2f5f93' : b.kind === 'community' ? '#7a3f5e' : '#3f7f33';
+      if (text) { const tx = label(text, 1024, 128, (c, w, h, t) => { c.fillStyle = col; c.fillRect(0, 0, w, h); c.fillStyle = '#fbf8ee'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = '700 84px Overpass, "Arial Narrow", Arial, sans-serif'; c.fillText(t, w / 2, h / 2 + 6, w - 60); }), p = new T.Mesh(new T.PlaneGeometry(w, w / 8), new T.MeshLambertMaterial({ map: tx })); p.position.set(x + s.nx * .2, base + 2.18, z + s.nz * .2); p.rotation.y = ry; scene.add(p); info.signs = [...info.signs || [], text]; } }
+  }
+  solid.flat = win.flat = null;
   // ---------- garage rows round the back, and cars in the parking bays
   for (const g of sheds) { const m = TR(g.x, 0, g.z, Math.atan2(g.dx, g.dz)), at = (a, b) => up(g.x + g.dz * a + g.dx * b, g.z - g.dx * a + g.dz * b), n = Math.max(1, Math.round(g.w / 1.95)), A = (geo, t, c) => solid.add(geo, m.clone().multiply(t), c), hs = [-1, 0, 1].flatMap(a => [-1, 1].map(b => at(a * g.w / 2, b * g.d / 2))), lo = Math.min(...hs);
     solid.flat = Math.max(...[-1, 0, 1].map(a => at(a * g.w / 2, g.d / 2))); const dig = solid.flat - lo + .1;
-    A(G.box, TR(0, (g.top - dig) / 2, 0, 0, g.w, g.top + dig, g.d), '#a3705a'); A(G.box, TR(0, g.top + .05, 0, 0, g.w + .16, .14, g.d + .16), '#5f5a57'); A(G.box, TR(0, g.top - .1, g.d / 2 + .05, 0, g.w + .16, .2, .1), '#e8dfcd');
-    for (let i = 0; i < n; i++) A(G.box, TR((i + .5) / n * g.w - g.w / 2, .78, g.d / 2 + .03, 0, g.w / n - .28, 1.5, .08), ['#5f7d8c', '#e9e4d6', '#7b8f72', '#8d4a3c', '#e9e4d6', '#48606b'][r() * 6 | 0]); }
+    X.row(m, solid.flat, g, n, dig);  A(G.box, TR(0, g.top - .1, g.d / 2 + .05, 0, g.w + .16, .2, .1), '#e8dfcd');
+    for (let i = 0; i < n; i++) X.shutter((i + .5) / n * g.w - g.w / 2, g, n, ['#5f7d8c', '#e9e4d6', '#7b8f72', '#8d4a3c', '#e9e4d6', '#48606b'][r() * 6 | 0]); }
   solid.flat = win.flat = null; info.bays = [];   // every car left in a bay is something to steer round; none right by the van
   for (const [x, z, dx, dz, deep, w, d] of streets.bays || []) { if (r() < .45 && Math.hypot(x - M.vanAt[0], z - M.vanAt[1]) > 9) info.bays.push({ x: x + (deep ? dx * .12 : 0), z: z + (deep ? dz * .12 : 0), dx, dz, l: (deep ? d : w) / 2 + .1, w: (deep ? w : d) / 2 + .04, k: deep ? Math.min(.9, (d + .1) / 3.55) : .9 }) && parked.push({ m: TR(x + (deep ? dx * .12 : 0), 0, z + (deep ? dz * .12 : 0), Math.atan2(dx, dz) + (r() < .7 ? Math.PI : 0) + (r() - .5) * .05, deep ? Math.min(.9, (d + .1) / 3.55) : .9), c: paint[r() * 9 | 0], bay: 1 }); }
-  parked.forEach(p => car(solid, p.m, p.c));
+  parked.forEach(p => car(solid, p.m, p.c, looks(p.m.elements[12], p.m.elements[14]))); if (parked.length) scene.add(shade(parked.map(p => p.m)));
   // garden fences along the real plot edges, open at the front
   info.fences = []; for (const q of fences) for (let i = 0; i + 3 < q.length; i += 2) { const dx = q[i + 2] - q[i], dz = q[i + 3] - q[i + 1], l = Math.hypot(dx, dz); if (l < .1) continue; const ry = Math.atan2(dx, dz), n = Math.ceil(l / 2); for (let k = 0; k < n; k++) { const x = q[i] + dx * (k + .5) / n, z = q[i + 1] + dz * (k + .5) / n; solid.add(G.box, TR(x, .46, z, ry, .08, 1, l / n + .06), (i >> 1) % 2 ? '#7c5b41' : '#84634a'); solid.add(G.box, TR(x, .98, z, ry, .13, .05, l / n + .06), '#6a4c36'); } info.fences.push([q[i], q[i + 1], q[i + 2], q[i + 3]]); }
 
@@ -141,7 +167,7 @@ export function build(scene) {
   for (let i = bushes.length - 1; i >= 0; i--) if (onDrive(bushes[i].x, bushes[i].z, .3) || onStrip(bushes[i].x, bushes[i].z, .3)) bushes.splice(i, 1);
   // ---------- round trampolines, in about one in six of the back gardens with room for one. Made up: no data says who has one
   { const q = M.rng(613), net = new Batch(44, false, true), wall = new T.CylinderGeometry(.5, .5, 1, 20, 1, true).toNonIndexed(), drum = new T.CylinderGeometry(.5, .5, 1, 24).toNonIndexed(), hoop = new T.TorusGeometry(.5, .012, 5, 24).toNonIndexed(), edge = (o, x, z) => { let d = 99; for (let i = 0; i < o.length; i++) { const [a, b] = o[i], [c, e] = o[(i + 1) % o.length], u = c - a, v = e - b, t = Math.max(0, Math.min(1, ((x - a) * u + (z - b) * v) / (u * u + v * v || 1))); d = Math.min(d, Math.hypot(a + u * t - x, b + v * t - z)); } return d; }, back = []; info.trampolines = [];
-    houses.forEach(h => { if (h.pl < 0 || h.w < 3.3 || h.d < 2.6 || h.w * h.d < 13) return; const R = .88 + q() * .3, mx = houses.some(o => o !== h && o.pl === h.pl && o.w * o.d >= 13); let best = null; if (mx) return;
+    houses.forEach(h => { if (h.pl < 0 || h.w < (place.narrow || 3.3) || h.d < 2.6 || h.w * h.d < 13) return; const R = .88 + q() * .3, mx = houses.some(o => o !== h && o.pl === h.pl && o.w * o.d >= 13); let best = null; if (mx) return;
       for (let b = h.d / 2 + R + .5; b < h.d / 2 + 13; b += .4) for (let a = -9; a <= 9; a += .4) { const x = h.x + h.dz * a - h.dx * b, z = h.z - h.dx * a - h.dz * b; if (!inside(land[h.pl], x, z) || homeAt(x, z, R + .35) || near(x, z).d < R + .5 || edge(land[h.pl], x, z) < R + .3 || onDrive(x, z, R + .2) || onStrip(x, z, R + .2) || within(paved, x, z) || [0, 1, 2, 3, 4, 5, 6, 7].some(k => within(tarred, x + Math.cos(k * .785) * (R + .1), z + Math.sin(k * .785) * (R + .1))) || isPlay(x, z) || yard.some(p => Math.hypot(p[0] - x, p[1] - z) < p[2] + R)) continue;
         if (info.fences.some(([a, b, c, d]) => Math.abs(a - x) < 30 && Math.abs(b - z) < 30 && edge([[a, b], [c, d]], x, z) < R + .25)) continue; let gap = 9; for (const t of trees) gap = Math.min(gap, Math.hypot(t.x - x, t.z - z) - t.r); if (gap < R * .75) continue;   // out from under the trees
         const s = Math.min(gap, 3) - Math.abs(a) * .12 - Math.abs(b - h.d / 2 - 3.2) * .25; if (!best || s > best.s) best = { x, z, R, s, h }; }
@@ -171,13 +197,16 @@ export function build(scene) {
   paving.meshes(mats.paving, false).forEach(o => { o.geometry = drape(o.geometry); scene.add(o); });
   // the council's own outlines: pavements, kerbs and the roads around the estate (see streets.js)
   const flat = ([p, idx], y, col) => { const n = p.length / 2, v = new Float32Array(n * 3), c = new Float32Array(n * 3), u = new Float32Array(n * 3), k = new T.Color(col || '#fff'); for (let i = 0; i < n; i++) { v.set([p[i * 2], y, p[i * 2 + 1]], i * 3); u[i * 3 + 1] = 1; c.set([k.r, k.g, k.b], i * 3); } const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(v, 3)); g.setAttribute('normal', new T.BufferAttribute(u, 3)); g.setAttribute('color', new T.BufferAttribute(c, 3)); g.setIndex(idx); return g; }, shape = streets.meshes;
+  if (shape.square) put(flat(shape.square, .054), mats.slabs);
   if (shape.yards) { put(flat(shape.yards, .022), mats.asphalt); put(flat(shape.bays, .058), mats.asphalt); }
   put(flat(shape.foot, .034, '#a59c90'), mats.paving); put(flat(shape.okerb, .046, '#cbc2b3'), mats.paving); put(flat(shape.kerb, .046, '#cbc2b3'), mats.paving); put(flat(shape.others, .055, '#6a625c'), mats.paving); put(flat(shape.islands, .066, '#a59c90'), mats.paving);
   M.paths.forEach(w => { put(ribbon(w, w.hw + .1, .05, '#8d8375'), mats.paving); put(ribbon(w, w.hw, .056), mats.tarpath); });
   put(flat(shape.road, .062), mats.asphalt);
-  const marks = new Batch(); for (const w of M.outer) for (let s = 2; s < w.len; s += 5) { const p = w.at(s); marks.add(G.box, TR(p.x, .062, p.z, Math.atan2(p.dx, p.dz), .14, .008, 2.2), '#e9e2d2'); }
+  const marks = new Batch(); for (const w of place.calm ? [] : M.outer) for (let s = 2; s < w.len; s += 5) { const p = w.at(s); marks.add(G.box, TR(p.x, .062, p.z, Math.atan2(p.dx, p.dz), .14, .008, 2.2), '#e9e2d2'); }
   // give way: two broken lines across the lane that leaves, one across the lane that comes in, and the sign on the verge beside it
-  { const g = M.gates[0], a = Math.atan2(g.dx, g.dz), P_ = (s, u) => [g.x + g.dx * s + g.dz * u, g.z + g.dz * s - g.dx * u]; for (const [s, l] of [[-.15, [-2.4, -1.45, -.5, .5, 1.45, 2.4]], [.2, [-2.4, -1.45, -.5]]]) for (const u of l) { const [x, z] = P_(s, u); marks.add(G.box, TR(x, .07, z, a, .62, .008, .16), '#f1ebdc'); } }
+  if (!place.turnBack) { const g = M.gates[0], a = Math.atan2(g.dx, g.dz), P_ = (s, u) => [g.x + g.dx * s + g.dz * u, g.z + g.dz * s - g.dx * u]; for (const [s, l] of [[-.15, [-2.4, -1.45, -.5, .5, 1.45, 2.4]], [.2, [-2.4, -1.45, -.5]]]) for (const u of l) { const [x, z] = P_(s, u); marks.add(G.box, TR(x, .07, z, a, .62, .008, .16), '#f1ebdc'); } }
+  // where the patch simply stops and the road goes on: a broken line across, and a cone on each kerb
+  if (place.turnBack) for (const g of M.gates.filter(g => g.way.kind === 'road')) { const a = Math.atan2(g.dx, g.dz), P_ = (s, u) => [g.x + g.dx * s + g.dz * u, g.z + g.dz * s - g.dx * u]; for (const u of [-1.8, -.9, 0, .9, 1.8]) { const [x, z] = P_(-.1, u); marks.add(G.box, TR(x, .07, z, a, .6, .008, .16), '#f1ebdc'); } for (const u of [-2.75, 2.75]) { const [x, z] = P_(-.3, u); solid.add(G.box, TR(x, .1, z, a, .42, .07, .42), '#d9541f'); solid.add(G.cone, TR(x, .42, z, a, .34, .66, .34), '#ea6a24'); solid.add(G.cyl, TR(x, .4, z, a, .21, .13, .21), '#f7f4ea'); } }
   for (const [x, z, dx, dz, deep, w, d] of streets.bays || []) { const a = Math.atan2(dx, dz), l = deep ? d : w, u = deep ? w : d; for (const k of deep ? [-1, 1] : []) marks.add(G.box, TR(x + dz * k * u / 2, .064, z - dx * k * u / 2, a, .07, .006, l * .94), '#e9e2d2'); if (!deep) for (const k of [-1, 1]) marks.add(G.box, TR(x + dx * k * l / 2, .064, z + dz * k * l / 2, a, u * .9, .006, .07), '#e9e2d2'); }
   { const o = marks.mesh(mats.toy, false); o.geometry = drape(o.geometry); scene.add(o); }
 
@@ -204,7 +233,7 @@ export function build(scene) {
   const S = (g, t, c) => solid.add(g, t, c), va = M.eastMain.nearS(...M.vanAt);
   // the nearest free bit of verge to a place along a road, on one side: clear of every road, path, pavement, drive, home and tree
   const spot = (w, s, sd, gap, wide = .8) => { for (let k = 0; k < 60; k++) for (const e of k ? [1, -1] : [1]) for (let o = w.hw; o < w.hw + 6; o += .2) { const p = w.at(s + e * k * .3, sd * o); if ([[0, 0], [wide, 0], [-wide, 0], [0, wide], [0, -wide]].every(([a, b]) => { const x = p.x + a, z = p.z + b; return near(x, z).d > gap - .45 && !within(paved, x, z) && !homeAt(x, z, .3) && !onDrive(x, z, .1) && !isPlay(x, z); }) && near(p.x, p.z).d > gap && !trees.some(t => Math.hypot(t.x - p.x, t.z - p.z) < 1.3) && !lampAt.some(t => Math.hypot(t[0] - p.x, t[1] - p.z) < 1)) return [p.x, p.z]; } const p = w.at(s, sd * (w.hw + 3)); return [p.x, p.z]; };
-  { const [x, z] = spot(M.eastMain, 13, 1, .6), p = { x, z }; info.box = [x, z]; S(G.cyl, TR(p.x, .75, p.z, 0, .62, 1.5, .62), '#c4281f'); S(G.ball, TR(p.x, 1.5, p.z, 0, .7, .3, .7), '#c4281f'); S(G.cyl, TR(p.x, .08, p.z, 0, .68, .16, .68), '#201d1d'); }
+  { const [x, z] = place.box ? M.toW(...place.box) : spot(M.eastMain, 13, 1, .6), p = { x, z }; info.box = [x, z]; S(G.cyl, TR(p.x, .75, p.z, 0, .62, 1.5, .62), '#c4281f'); S(G.ball, TR(p.x, 1.5, p.z, 0, .7, .3, .7), '#c4281f'); S(G.cyl, TR(p.x, .08, p.z, 0, .68, .16, .68), '#201d1d'); }
   // yellow salt bins
   for (const [x, z, ry] of salt) { const A = (a, b, c, w, h, d, col, rx = 0) => S(G.box, TR(x, 0, z, ry).multiply(TR(a, b, c, 0, w, h, d, rx)), col); A(0, .3, 0, .92, .56, .5, '#e6b012'); A(0, .05, 0, .8, .1, .4, '#b98a08'); A(0, .63, .01, 1, .1, .58, '#f2c21f', .14); A(0, .6, .3, .3, .05, .05, '#2b2a28');
     const p = new T.Mesh(new T.PlaneGeometry(.6, .22), new T.MeshLambertMaterial({ map: label('SALT', 256, 96, (c, w, h, s) => { c.fillStyle = '#e6b012'; c.fillRect(0, 0, w, h); c.fillStyle = '#1b1b1b'; c.font = '800 74px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(s, w / 2, h / 2 + 4); }) })); p.position.set(x + Math.sin(ry) * .256, up(x, z) + .32, z + Math.cos(ry) * .256); p.rotation.y = ry; scene.add(p); }
@@ -214,10 +243,16 @@ export function build(scene) {
     pts.forEach((p, i) => { const q = pts[(i + 1) % 5], l = Math.hypot(q[0] - p[0], q[1] - p[1]), a = Math.atan2(q[0] - p[0], q[1] - p[1]); for (let s = 0; s < l; s += .55) { if (i === 4 && s < 2.2) continue; S(G.box, TR(p[0] + (q[0] - p[0]) * s / l, .4, p[1] + (q[1] - p[1]) * s / l, a, .05, .8, .07), '#4f7d5c'); } S(G.box, TR((p[0] + q[0]) / 2, .74, (p[1] + q[1]) / 2, a, .05, .06, i === 4 ? l * .7 : l), '#4f7d5c'); });
     const sx = c[0] + .3, sz = c[1] - 1.6; for (const k of [-1.5, 1.5]) for (const q of [-1, 1]) S(G.pole, TR(sx + k, 1.1, sz + q * .5, 0, .1, 2.3, .1, q * -.42), '#c8452f'); S(G.box, TR(sx, 2.12, sz, 0, 3.1, .1, .1), '#c8452f'); info.swing = [sx, 2.1 + up(sx, sz), sz];
     const lx = c[0] - .6, lz = c[1] + 3.6; S(G.box, TR(lx, 1.05, lz + 1.3, 0, .8, .08, .8), '#e0a93a'); for (const k of [-.35, .35]) for (const q of [-.35, .35]) S(G.pole, TR(lx + k, .75, lz + 1.3 + q, 0, .08, 1.5, .08), '#e0a93a'); S(G.gable, TR(lx, 1.5, lz + 1.3, 0, 1, .6, 1), '#3f6f8f'); S(G.box, TR(lx, .58, lz + .1, 0, .6, .06, 2.0, .52 * -1), '#d9dcd8'); 
-    const [bx, bz] = spot(M.eastMain, va + 5.6, -1, .9), k0 = near(bx, bz, w => w.kind === 'road'), m = TR(bx, 0, bz, Math.atan2(k0.px - bx, k0.pz - bz)); info.bench = [bx, bz]; for (const k of [0, .17, .34]) S(G.box, m.clone().multiply(TR(0, .45, k - .1, 0, 1.6, .05, .14)), '#8b6547'); for (const k of [.68, .88]) S(G.box, m.clone().multiply(TR(0, k, -.2, 0, 1.6, .14, .05)), '#8b6547'); for (const k of [-.65, .65]) S(G.box, m.clone().multiply(TR(k, .3, 0, 0, .08, .6, .5)), '#33383a'); }
-  solid.meshes(mats.solid).forEach(o => scene.add(o)); win.meshes(mats.window, false).forEach(o => scene.add(o));
-  { const [x, z] = spot(M.eastMain, 7, -1, .75, 1.1); info.sign = [x, z]; scene.add(nameplate(x, z, M.VIEW + .05)); }   // one sign, where you turn in
-  { const g = M.gates[0], [x, z] = spot(M.eastMain, 3.9, -1, .5, .5), o = new T.Group(), b = new Batch(); info.giveWay = [x, z]; b.add(G.box, TR(0, .85, 0, 0, .09, 1.7, .09), '#8d9092'); o.add(b.mesh());
+    const seats = props.filter(p => p[0] === 'bench'); if (seats.length) info.bench = [seats[0][1], seats[0][2]]; else { const [bx, bz] = spot(M.eastMain, va + 5.6, -1, .9), k0 = near(bx, bz, w => w.kind === 'road'), m = TR(bx, 0, bz, Math.atan2(k0.px - bx, k0.pz - bz)); info.bench = [bx, bz]; for (const k of [0, .17, .34]) S(G.box, m.clone().multiply(TR(0, .45, k - .1, 0, 1.6, .05, .14)), '#8b6547'); for (const k of [.68, .88]) S(G.box, m.clone().multiply(TR(0, k, -.2, 0, 1.6, .14, .05)), '#8b6547'); for (const k of [-.65, .65]) S(G.box, m.clone().multiply(TR(k, .3, 0, 0, .08, .6, .5)), '#33383a'); } }
+  // benches, bins, cycle stands and bottle banks, where OpenStreetMap has them
+  for (const [kind, x, z, fx, fz] of props) { const m = TR(x, 0, z, Math.atan2(fx, fz)), A = (g, t, c) => S(g, m.clone().multiply(t), c);
+    if (kind === 'bench') { for (const k of [-.18, 0, .18]) A(G.box, TR(0, .46, k, 0, 1.35, .06, .15), '#8b6547'); for (const k of [-.5, .5]) A(G.box, TR(k, .23, 0, 0, .12, .44, .46), '#8d8a84'); }
+    else if (kind === 'waste_basket') { A(G.cyl, TR(0, .42, 0, 0, .46, .84, .46), '#2f4a3c'); A(G.cyl, TR(0, .88, 0, 0, .52, .1, .52), '#22352b'); A(G.box, TR(0, .7, .2, 0, .26, .12, .1), '#141a17'); }
+    else if (kind === 'bicycle_parking') for (const k of [-.7, 0, .7]) { for (const q of [-.28, .28]) A(G.pole, TR(k, .3, q, 0, .06, .62, .06), '#b9bcbd'); A(G.box, TR(k, .62, 0, 0, .06, .06, .62), '#b9bcbd'); }
+    else if (kind === 'recycling') ['#3d7a3f', '#2f5f93', '#8a4a6b'].forEach((c, i) => { A(G.round, TR((i - 1) * 1.05, .55, 0, 0, .92, 1.1, .92), c); A(G.cyl, TR((i - 1) * 1.05, .75, .46, 0, .24, .06, .24, Math.PI / 2), '#141516'); }); }
+  solid.meshes(mats.solid).forEach(o => scene.add(o)); win.meshes(mats.glass, false).forEach(o => scene.add(o)); X.into(scene);
+  { const [x, z] = place.signAt ? spot(M.eastMain, M.eastMain.nearS(...M.toW(...place.signAt[0])), place.signAt[1], .75, 1.1) : spot(M.eastMain, 7, -1, .75, 1.1); info.sign = [x, z]; scene.add(nameplate(x, z, M.VIEW + .05)); }   // one sign, where you turn in
+  if (!place.turnBack) { const g = M.gates[0], [x, z] = spot(M.eastMain, 3.9, -1, .5, .5), o = new T.Group(), b = new Batch(); info.giveWay = [x, z]; b.add(G.box, TR(0, .85, 0, 0, .09, 1.7, .09), '#8d9092'); o.add(b.mesh());
     const tx = label('GIVE WAY', 256, 224, (c, w, h, s) => { c.clearRect(0, 0, w, h); c.lineJoin = 'round'; c.beginPath(); c.moveTo(20, 20); c.lineTo(w - 20, 20); c.lineTo(w / 2, h - 16); c.closePath(); c.fillStyle = '#f7f4ea'; c.fill(); c.lineWidth = 30; c.strokeStyle = '#c4281f'; c.stroke(); c.fillStyle = '#1b1b1b'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = '700 27px Overpass, "Arial Narrow", Arial, sans-serif'; c.fillText('GIVE', w / 2, 68); c.fillText('WAY', w / 2, 98); });
     for (const k of [1, -1]) { const p = new T.Mesh(new T.PlaneGeometry(1.15, 1), new T.MeshLambertMaterial({ map: tx, alphaTest: .5 })); p.position.set(0, 1.75, k * .06); p.rotation.y = k > 0 ? 0 : Math.PI; p.castShadow = k > 0; o.add(p); } o.position.set(x, up(x, z), z); o.rotation.y = Math.atan2(g.dx, g.dz); scene.add(o); }   // both faces are printed, so it reads from where the camera stands
 

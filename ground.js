@@ -3,8 +3,9 @@
 import * as T from './lib/three.js';
 import * as quintilis from './hills.js';
 import * as holbeck from './holbeck/hills.js';
+import * as tawnyowl from './tawnyowl/hills.js';
 import { place } from './places.js';
-const { step: C, x0, z0, nx, nz, changes } = { quintilis, holbeck }[place.id];
+const { step: C, x0, z0, nx, nz, changes } = { quintilis, holbeck, tawnyowl }[place.id];
 const h = new Float32Array(nx * nz); { let v = 0; changes.forEach((d, i) => { v += d; h[i] = v / 100; }); }
 const lim = (v, n) => v < 0 ? 0 : v > n ? n : v;
 // height of the ground at a place. Past the edge of the survey it carries on level

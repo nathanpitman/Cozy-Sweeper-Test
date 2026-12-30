@@ -1,8 +1,9 @@
 // What makes this street messy: where people walk, where it is out of the wind, and where the rain gathers. Worked out from open data by tools/make-mess.mjs
 import * as quintilis from './mess.js';
 import * as holbeck from './holbeck/mess.js';
+import * as tawnyowl from './tawnyowl/mess.js';
 import { place, X0, Z0, SX, SZ } from './map.js';
-const { every, walks, square: C, shelter, flows, dips } = { quintilis, holbeck }[place.id], nx = SX / C, nz = SZ / C;
+const { every, walks, square: C, shelter, flows, dips } = { quintilis, holbeck, tawnyowl }[place.id], nx = SX / C, nz = SZ / C;
 export { flows, dips };
 const along = (s, t) => { const k = Math.min(s.length - 1, t / every), i = Math.floor(k), j = Math.min(s.length - 1, i + 1); return (+s[i] + (s[j] - s[i]) * (k - i)) / 9; };
 // how busy a way is with people on foot (0 to 1) at distance t along it, and how many of them are off to a shop or pub. w counts the roads, then the paths

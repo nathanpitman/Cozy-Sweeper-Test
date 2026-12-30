@@ -54,6 +54,32 @@ export const places = {
     rounds: ['East end', 'West end'], next: 'East end’s looking good. Next, the west end, further along the main road.',
     done: 'Both ends swept and the van’s nicely full.', fact: 'Holbeck is a street of terraces on footpaths, with the cars and garages kept round the back.', legend: 'Leaves still to sweep.', sticker: 'Sweep both ends of Holbeck',
   },
+  // the square at the middle of Jennett's Park, and the lanes off it. ends: roads that carry on out of the map at their far end too. calm: no main road, so nothing drives by beyond the gates
+  tawnyowl: {
+    id: 'tawnyowl', name: 'Tawny Owl Square', key: 'tawnyowl-demo', centre: [-678, -1480],
+    words: 'owlet falcon merlin plover siskin linnet wagtail swallow swift dunnock warbler lapwing kestrel puffin goshawk nuthatch jackdaw magpie curlew wren finch starling bullfinch goldcrest',
+    sides: [1, 2, 1, 2, 2, 2, 2], ends: ['E', 'W'], calm: true,
+    tracks: 'M-664 -1553.5L-660.4 -1556.1L-650.5 -1546.2L-620.9 -1533L-603.5 -1522.5L-590.2 -1517.3L-576 -1511.5L-571.7 -1490.1L-569.8 -1473.8L-565.5 -1434M-590.2 -1517.3L-593.5 -1512.6', stream: '',
+    outer: [['M-753.6 -1357.5L-753.8 -1369.8L-752.3 -1379L-744.6 -1404', 2.2], ['M-743.6 -1562.5L-747.8 -1579.3L-752.5 -1600.5L-752.9 -1607.9L-753.7 -1615.1L-756.2 -1623L-759.4 -1629.1L-775.8 -1651.1L-782.2 -1661.6L-788.7 -1674.8', 2.2], ['M-551.4 -1433.2L-533.5 -1435.7L-506.4 -1438.4L-477.5 -1439.3L-450 -1435.7', 2.2]],
+    woods: ['-328.4,-1796.7 -413.3,-1828 -460.9,-1825 -574.1,-1783.3 -618.8,-1774.4 -669.4,-1743.1 -660.3,-1726.3 -646.3,-1700.9 -609.9,-1634.4 -663.5,-1606.1 -644.1,-1554 -516.1,-1518.2 -507.1,-1536.1 -416.3,-1570.3 -341.8,-1631.4 -358.2,-1732.7', '-628.1,-1281.1 -566.1,-1319.1 -680.3,-1342.8 -735.6,-1369.4 -739.5,-1355 -716.8,-1322.9', '-535.5,-1273.9 -546,-1269.1 -562.9,-1305 -559.1,-1317.3 -550.2,-1306'],
+    playArea: '-615.3,-1348.8 -627.8,-1370.9 -639.9,-1364.8 -634.1,-1353.7 -628.4,-1342.7',
+    canopies: '', singleTrees: [],
+    spots: [[-770, -1497, 6], [-779, -1466, 6], [-668, -1550, 7], [-596, -1511, 7], [-622, -1406, 6]],
+    view: -1.05,                                               // from the west-south-west, over the square towards the lanes
+    vanAt: [-736.1, -1431.6], waits: [4, 2, 1], parkedFrom: [-727.6, -1517.5], bridgeAt: null,
+    drives:true, anyDrive:true, narrow: 2.6, tallest: 10.5, drawn: [134, 150],
+    signAt: [[-737.6, -1441], -1], box: [-756.7, -1444.6],
+    route: [[-777.5, -1295.4], [-758.7, -1343], [-753.6, -1357.5], [-753.8, -1369.8], [-752.3, -1379], [-746.5, -1397.5]],
+    folk: [['E', 40, 1, 3.4], ['s0', 10, 1, .2], ['p0', 30, 1, .4], ['p0', 75, -1, -.4], ['W', 30, 1, 3.4], ['r3', 60, 1, 3.4], ['r3', 150, -1, -3.4], ['s1', 12, -1, .2], ['r4', 20, 1, 3.4], ['W', 80, -1, -3.4]],
+    strolls: 'M-803 -1485.2L-784.7 -1479.5L-767.8 -1474.3L-748 -1475L-737 -1466L-727 -1459.5M-716.8 -1461.4L-694.1 -1453.1L-671.8 -1446.2L-660.8 -1442.8L-649.3 -1434',   // from the school gate across the square, and along past the shop
+    cats: [['r3', 88, .5], ['r5', 9, -.4]],
+    finds: [['A tawny feather', 's0', 30, 1.2], ['A lost library card', 'p0', 48, .2], ['A tiny football boot', 'r2', 44, -1], ['A shiny whistle', 'W', 70, 1.2], ['A model owl', 'r3', 96, -1.1], ['Somebody’s reading glasses', 'r4', 30, .9]],
+    map: { x: [-82, 92], z: [-64, 60], turn: 3 },
+    outro: { x: 2, z: -2, across: 150, up: 225, yaw: -Math.PI / 2 },
+    rounds: ['The square', 'The lanes'], next: 'The square’s looking good. Next, the lanes: Falcon Way, Blackcap Lane and Flycatcher Keep.',
+    turnBack: 'This is as far as your patch goes, so turn round here.',
+    done: 'The square and the lanes are swept, and the van’s nicely full.', fact: 'Every street round here is named after a bird. A tawny owl’s “twit twoo” is usually two owls: one calls and the other answers.', legend: 'Leaves still to sweep. Dashed paths aren’t tarmac, so they stay leafy.', sticker: 'Sweep the square and the lanes',
+  },
 };
 // which street is being played. The page remembers the choice and loads again to change it; the tools read STREET, for example STREET=holbeck
 const CHOICE = 'cozy-street-demo';
