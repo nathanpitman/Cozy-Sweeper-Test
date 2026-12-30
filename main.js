@@ -380,5 +380,8 @@ function start(hot, old) {
   document.body.classList.add('ready');
   return { S, P, L, vanG: van.van, solids, tot, CAP, stick, cam, update, draw, begin, again, home, along, get vanF() { return vanF; }, get leafF() { return leafF; }, frac, both, town, renderer, ring, mover, folk, camera, cats, waits, parkAt, post, sun, N, swept, FINDS, litter, mini, get badges() { return badges; }, have, goal, team, spread, get sw() { return sw; }, green, get blue() { return blue; }, van, get arr() { return arr; }, set arr(v) { arr = v; } };
 }
-const boot = async d => { let old = null; try { const s = d && d.v ? d : JSON.parse(localStorage.getItem(place.key)); if (place.id === 'quintilis' && s && !s.c && s.n === 14422) old = await (await fetch('./old-leaves.json')).json(); } catch {} try { window.quintilis = start(d, old); } catch (e) { console.error(e); document.getElementById('go').textContent = 'This device can’t show the street'; } };
+const boot = async d => { let old = null; try { const s = d && d.v ? d : JSON.parse(localStorage.getItem(place.key)); if (place.id === 'quintilis' && s && !s.c && s.n === 14422) old = await (await fetch('./old-leaves.json')).json(); } catch {} 
+  // building the street holds the page up, so let the spinner reach the screen first: once it's turning, the phone keeps it going by itself. A hidden page never gets a frame, hence the timer
+  await new Promise(go => { requestAnimationFrame(() => requestAnimationFrame(go)); setTimeout(go, 200); });
+  try { window.quintilis = start(d, old); } catch (e) { console.error(e); document.getElementById('go').textContent = 'This device can’t show the street'; } };
 if (window.claude?.hot?.ready) window.claude.hot.ready(boot); else boot(window.claude?.hot?.data);
