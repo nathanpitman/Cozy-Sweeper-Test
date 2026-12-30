@@ -80,6 +80,28 @@ export const places = {
     turnBack: 'This is as far as your patch goes, so turn round here.',
     done: 'The square and the lanes are swept, and the van’s nicely full.', fact: 'Every street round here is named after a bird. A tawny owl’s “twit twoo” is usually two owls: one calls and the other answers.', legend: 'Leaves still to sweep. Dashed paths aren’t tarmac, so they stay leafy.', sticker: 'Sweep the square and lanes',
   },
+  // a village in the Peak District, three rounds long. Its lanes, walls, hedges, ponds and stream come from data/parwich/ by way of tools/make-village.py. Metres here are British National Grid, from 418750, 354434
+  parwich: {
+    id: 'parwich', name: 'Parwich', town: 'Derbyshire Dales', key: 'parwich-demo', centre: [0, 0], world: [-200, -192, 464, 384], village: true, mapped: true, loads: 7.5,
+    words: 'cottage steeple chapel smithy creamery limestone trough stile orchard shepherd fleece tractor barley hayloft dovecote milepost quarry dale beck cowslip tearoom bunting skittle heather',
+    sides: [], ends: ['W', 'r11'], calm: true, tracks: '', stream: '', outer: [], woods: [], canopies: '', singleTrees: [],
+    playArea: '-13,116.5 -19,121 -17,128 -8,129 -5,121',
+    spots: [[70, 47, 6], [-78, -80, 7], [40, -198, 7], [300, 150, 6], [-190, 5, 6], [200, 204, 5], [186, -95, 6], [-60, 5, 5]],
+    view: -.18,                                                // from the south, looking up the hill
+    vanAt: [33.5, 111], waits: [4, 2, 1], parkedFrom: [140, 184], bridgeAt: null,
+    drives: true, anyDrive: false, narrow: 2.6, tallest: 11.5, drawn: [330, 200],
+    signAt: [[294, 197], -1], box: [-13.8, 18.5],
+    route: [[400, 253], [373, 235.2], [346, 216]],
+    folk: [['E', 60, 1, 3.4], ['s0', 20, 1, .3], ['W', 30, 1, 3.4], ['r5', 60, 1, -.7], ['r9', 40, 1, .6], ['s1', 12, 1, .2], ['r11', 40, -1, -.7], ['r6', 90, 1, .6], ['r7', 30, 1, 3], ['r2', 90, -1, -2.6]],
+    strolls: 'M244.8 176.6L237.1 171.8L231.1 163.8L224.2 153L216.2 139.3L209 126.4L205.3 123L173.4 111.3L158.6 102.3L145.3 100.1L120.9 92.7L114.5 88.9L96.7 72.5L72.4 67.3L51.1 62.8M-113.8 67.8L-100.4 69.9L-86.1 68.7L-75.2 66.4L-59.6 66.3L-45.9 68.6L-30.4 75L-12 85',   // the path past the church, and the one along the stream
+    cats: [['r9', 60, .5], ['r5', 128, -.4]],
+    finds: [['A curly ram’s horn', 'r6', 70, .6], ['A bowls player’s hat', 'r3', 48, -.8], ['A lost walking boot', 'E', 120, 1.1], ['A tiny brass bell', 'r2', 60, .8], ['A stripy school scarf', 'r9', 34, -.5], ['Somebody’s raffle prize', 'r4', 36, .9]],
+    map: { x: [-168, 232], z: [-152, 156], turn: 0 },
+    outro: { x: 30, z: 0, across: 215, up: 290, yaw: 0 },
+    rounds: ['The green', 'The lanes', 'School and Memorial Hall'], next: ['The green’s looking lovely. Next, the lanes: Creamery Lane, Croft Avenue and Kiln Lane.', 'That’s the lanes done. Last round: the school, the Memorial Hall and Dam Lane.'],
+    turnBack: 'This is as far as your patch goes, so turn round here.',
+    done: 'The green, the lanes and the school are swept, and the van’s nicely full.', fact: 'Nearly everything in Parwich is built of limestone from the hills around it. Parwich Hall stands out, because its front is red brick.', legend: 'Leaves still to sweep.', sticker: 'Sweep all three rounds',
+  },
 };
 // which street is being played. The page remembers the choice and loads again to change it; the tools read STREET, for example STREET=holbeck
 const CHOICE = 'cozy-street-demo';

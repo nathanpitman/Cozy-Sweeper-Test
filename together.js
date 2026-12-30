@@ -8,12 +8,13 @@ import { online } from './online.js';
 import { away, swipe } from './swipe.js';
 const AB = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_', AT = Object.fromEntries([...AB].map((c, i) => [c, i]));
 const WORDS = place.words.split(' ');
+const FLAG_ = n => n > 32768 ? 131072 : 32768;   // marks a leaf as blown about, above any leaf's own number
 const PAGE = 1584, SEND = .1, GONE = 5, num = (v, a, b) => typeof v === 'number' && isFinite(v) ? Math.max(a, Math.min(b, v)) : a, int = (v, a, b) => Math.round(num(v, a, b)), wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), KEY = place.id + '-demo-together', JOIN = 'cozy-join';
 const packBits = (l, from, to) => { let s = ''; for (let i = from; i < to; i += 6) { let b = 0; for (let k = 0; k < 6 && i + k < to; k++) if (l[i + k]) b |= 1 << k; s += AB[b]; } return s; };
 export const tidyCode = s => String(s).toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 20);
 
 export function together(g) {
-  const { S, P, N, first, swept, spread } = g, $ = id => document.getElementById(id), blank = () => ({ A: [0, 0, 0], B: [0, 0, 0] });
+  const { S, P, N, first, swept, spread } = g, FLAG = FLAG_(N), $ = id => document.getElementById(id), blank = () => ({ A: [0, 0, 0], B: [0, 0, 0] });
   const Q = { x: 0, z: 0, y: 0, a: 0, v: 0, brush: 0, hop: 0, steer: 0, tip: 0, w: 0, vx: 0, vz: 0, here: false, size: 0 };   // the friend's sweeper
   const team = { on: false, slot: 'A', code: '', ep: 1, Q, mode: '' };
   const mine = new Map();   // leaves this phone swept in the last few seconds. Side by side, both sweepers can get the same leaf before either hears of it, so the second player's lets it go
@@ -24,7 +25,7 @@ export function together(g) {
   team.keep = s => { try { localStorage.setItem(KEY, JSON.stringify({ ...s, team: { code: team.code, slot: team.slot, ep: team.ep, count } })); } catch {} };
   team.leads = () => !team.on || team.slot === 'A' || !Q.here;
   team.swept = i => { if (team.on) { recent.push([g.now(), i]); mine.set(i, g.now()); } };
-  team.blown = i => { if (team.on) recent.push([g.now(), i | 32768]); };
+  team.blown = i => { if (team.on) recent.push([g.now(), i | FLAG]); };
   team.beep = () => { beeps++; };
   // your turn to tip, unless the friend is at it already
   team.waitTurn = () => team.on && Q.here && Q.tip > 0;
@@ -103,7 +104,7 @@ export function together(g) {
     if (e < team.ep) return; if (e > team.ep) { settle(); team.ep = e; count = blank(); last = [0, 0, 0]; recent = []; pages.clear(); go = 0; $('palGo').hidden = true; g.restart(begun); }
     settle(); for (const s of 'AB') if (Array.isArray(d.c?.[s])) for (let k = 0; k < 3; k++) count[s][k] = Math.max(count[s][k], int(d.c[s][k], 0, 1e6)); last = total(); [S.bed, S.loads, S.waves] = last;
     const inMask = (m, i) => Math.floor(num(m, 0, 2 ** 40) / 2 ** i) % 2 === 1; g.found(i => inMask(d.f, i), i => inMask(d.l, i), i => inMask(d.k, i)); if (d.left === 1 && !S.left) g.carLeaves();
-    if (typeof d.q === 'string' && d.q.length <= 960) for (let i = 0; i + 2 < d.q.length; i += 3) { const v = AT[d.q[i]] << 12 | AT[d.q[i + 1]] << 6 | AT[d.q[i + 2]], id = v & 32767; if (id >= N) continue; if (v & 32768) { if (id >= first) g.blow(id); } else if (!swept[id]) g.take(id, true); else if (mine.has(id)) { if (team.slot === 'B') g.shared(id); mine.delete(id); } }
+    if (typeof d.q === 'string' && d.q.length <= 960) for (let i = 0; i + 2 < d.q.length; i += 3) { const v = AT[d.q[i]] << 12 | AT[d.q[i + 1]] << 6 | AT[d.q[i + 2]], id = v & FLAG - 1; if (id >= N) continue; if (v & FLAG) { if (id >= first) g.blow(id); } else if (!swept[id]) g.take(id, true); else if (mine.has(id)) { if (team.slot === 'B') g.shared(id); mine.delete(id); } }
     if (Array.isArray(d.g) && typeof d.g[1] === 'string' && d.g[1].length <= 264) { const n = int(d.g[0], 0, nAll - 1), a = n < nS ? n * PAGE : first + (n - nS) * PAGE, end = Math.min(N, a + PAGE), s = d.g[1]; if (s.length === Math.ceil((end - a) / 6)) { pages.add(n); for (let j = 0; j < s.length; j++) { const b = AT[s[j]]; if (b) for (let k = 0; k < 6; k++) { const i = a + j * 6 + k; if (b >> k & 1 && i < end) { if (n >= nS) spread[i] || g.blow(i); else swept[i] || g.take(i, false); } } } } }
     if (d.w && !team.leads()) g.setWorld(d.w);
   }

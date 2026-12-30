@@ -44,13 +44,24 @@ ${sway ? 'float sw=smoothstep(.8,6.,vH)*.16;vec2 wv=vec2(sin(uTime*.9+vW.x*.35+v
   mat.customProgramCacheKey = () => [fade, sway, ground, det].join('|');
   return mat;
 }
+const GRASS = `
+{vec2 p=vW.xz;vec4 m=texture2D(uMap,wuv(p));float n=vn(p*.35),f=vn(p*7.)*.6+vn(p*19.)*.4;
+ vec3 lawn=mix(vec3(.26,.34,.115),vec3(.36,.4,.14),n)*(.72+.5*f);
+ float st=smoothstep(-.25,.25,sin((p.x*.55+p.y*.83)*2.4));lawn=mix(lawn,mix(vec3(.33,.43,.14),vec3(.42,.5,.19),st)*(.78+.38*f),m.g*.85);
+ vec3 floor_=mix(vec3(.3,.18,.085),vec3(.42,.24,.09),n)*(.7+.5*f);
+ vec3 c=mix(lawn,floor_,smoothstep(.35,.75,m.r+(f-.5)*.3));
+ float a=clamp(m.r*.85+.05,0.,.85);c=leafy(c,p,a,3.2);c=leafy(c,p+5.3,a*.9,4.4);c=leafy(c,p+11.9,a*.8,5.9);`;
 const L = (o, h) => hook(new T.MeshLambertMaterial(o), h);
 export const mats = {
   solid: L({ vertexColors: true }, { fade: true }),
   // houses built by detail.js. vD is what the surface is, the height above the house's floor, and how far below the eaves it is
   house: L({ vertexColors: true }, { fade: true, det: true, ground: `
 {vec3 n=normalize(vN);float hl=max(length(n.xz),.05),K=vD.x;vec2 q=vec2(dot(vW.xz,vec2(n.z,-n.x)/hl),vD.y),w=vec2(fwidth(q.x),fwidth(vW.y));vec3 c=diffuseColor.rgb;   // w: size of a pixel on the wall, so a pattern fades out before it gets too fine to draw
- if(K>6.5)c*=(.78+.3*vn(vW.xz*.7)+.14*vn(vW.xz*6.))*(1.-.16*smoothstep(.6,.75,vn(vW.xz*.35+9.)));
+ if(K>10.5){float a=1.-smoothstep(.05,.14,w.x),i=floor(q.x/.17+h1(vec2(3.,floor(q.x)))*.3),f=abs(fract(q.x/.17)-.5);c*=mix(1.,.72+.5*h1(vec2(i,5.)),a)*(1.-.6*smoothstep(.34,.48,f)*a)*(.84+.3*vn(vW.xz*3.));}
+ else if(K>9.5){float a=1.-smoothstep(.08,.26,w.y),i=floor(q.y/.34),f=fract(q.y/.34);c*=mix(1.,(.88+.24*h1(vec2(i,8.)))*(1.-.4*smoothstep(.88,.97,f)),a)*(.88+.22*vn(q*3.));}
+ else if(K>7.5){bool dry=K>8.5;vec2 s=dry?vec2(.34,.15):vec2(.46,.21);float row=floor(q.y/s.y+.22*vn(vec2(q.x*1.7,floor(q.y/s.y))));float k=.72+.56*h1(vec2(row,2.));vec2 g=vec2(q.x/(s.x*k)+h1(vec2(row,6.))*5.,q.y/s.y+.22*vn(vec2(q.x*1.7,row))),a=1.-smoothstep(s*.25,s*.8,w),f=abs(fract(g)-.5),r=h2(floor(g)+4.);float m=max(smoothstep(.4,.49,f.x+.05*vn(q*9.)),smoothstep(.34,.48,f.y+.06*vn(q*7.)))*a.x*a.y;
+  vec3 b=c*(.78+.4*r.x);b=mix(b,c*vec3(1.1,1.,.82),step(.7,r.y)*.8);b=mix(b,c*vec3(.78,.8,.86),step(r.y,.2)*.8);c=mix(c,b,a.x*a.y);c=mix(c,dry?c*.32:c*1.1+vec3(.05,.045,.035),m*(dry?.85:.6));c*=.84+.3*vn(q*.9)*1.1;if(dry)c=mix(c,c*vec3(.72,.86,.5),smoothstep(.55,.8,vn(q*1.3+20.))*.6);}
+ else if(K>6.5)c*=(.78+.3*vn(vW.xz*.7)+.14*vn(vW.xz*6.))*(1.-.16*smoothstep(.6,.75,vn(vW.xz*.35+9.)));
  else if(K<1.5||K>5.5){vec2 s=K>5.5?vec2(.1,.4):vec2(.3,.115),a=1.-smoothstep(s*.25,s*.8,w);float row=K>5.5?0.:floor(q.y/s.y);vec2 g=vec2(q.x/s.x+mod(row,2.)*.5,q.y/s.y),f=abs(fract(g)-.5)*s,r=h2(floor(g)+7.),e=s*.5-.013,m=smoothstep(e-w,e+w*.3,f)*a;
   vec3 b=c*(.76+.42*r.x);b=mix(b,c*vec3(.68,.62,.68),step(.9,r.y)*.7);b=mix(b,c*vec3(1.22,1.02,.86),step(r.y,.12)*.7);
   c=mix(mix(c,b,a.x*a.y),c*.55+vec3(.2,.17,.13),max(m.x,K>5.5?0.:m.y)*.62);c*=.9+.2*vn(vec2(q.x,q.y*1.4)*.8);}
@@ -58,7 +69,7 @@ export const mats = {
   float lip=smoothstep(.62,1.,f.y),j=smoothstep(.45-w.x/s.x*.5,.5,abs(f.x-.5));
   c*=mix(1.,.8+.34*r.x,a.x*a.y)*mix(1.,1.08-.5*lip,a.y)*(1.-.32*j*a.x);c=mix(c,c*vec3(1.25,1.,.82),step(.86,r.y)*.6*a.x*a.y);c*=.84+.32*vn(vW.xz*.9+vW.y);}
  else if(K<4.5){float f=fract(q.y/.2);c*=mix(1.,(1.05-.38*smoothstep(.8,1.,f))*(.95+.1*h1(vec2(floor(q.y/.2),3.))),1.-smoothstep(.05,.16,w.y));}
- if((K>2.5||K<1.5)&&K<6.5){c*=(.52+.48*smoothstep(-.15,.9,vD.y))*(.5+.5*smoothstep(.0,.85,vD.z));}
+ if(((K>2.5||K<1.5)&&K<6.5)||(K>7.5&&K<8.5)||(K>9.5&&K<10.5)){c*=(.52+.48*smoothstep(-.15,.9,vD.y))*(.5+.5*smoothstep(.0,.85,vD.z));}
  diffuseColor.rgb=c;}` }),
   toy: L({ vertexColors: true }),                                                     // things that never dissolve
   window: L({ vertexColors: true, emissive: 0xffffff }, { fade: true }),
@@ -93,21 +104,49 @@ float gOn=step(.3,vColor.r)*smoothstep(-.05,.05,uGlow-.1-.0072*vD.x);vec3 gWarm;
   puddle: L({ vertexColors: true, transparent: true }, { ground: `
 {vec2 p=vW.xz;float k=vColor.r*1.25-.3-vColor.g-(vn(p*1.9)-.5)*.4;if(k<0.)discard;float w=vn(p*3.+vec2(uTime*.25,0.))+vn(p*6.-vec2(0.,uTime*.35))*.5;
  diffuseColor=vec4(mix(vec3(.1,.16,.23),vec3(.34,.46,.58),smoothstep(.45,1.2,w)),.55+.4*smoothstep(0.,.2,k));diffuseColor.rgb+=vec3(.7,.6,.45)*smoothstep(1.2,1.34,w);}` }),
-  water: L({}, { ground: `
-{vec2 p=vW.xz;float w=vn(p*2.+vec2(0.,uTime*.7))+vn(p*4.3-vec2(uTime*.3,-uTime*.9))*.5;
- diffuseColor.rgb=mix(vec3(.1,.17,.2),vec3(.36,.45,.46),smoothstep(.55,1.15,w));diffuseColor.rgb+=vec3(.9,.7,.45)*smoothstep(1.22,1.34,w);}` }),
-  grass: L({}, { ground: `
-{vec2 p=vW.xz;vec4 m=texture2D(uMap,wuv(p));float n=vn(p*.35),f=vn(p*7.)*.6+vn(p*19.)*.4;
- vec3 lawn=mix(vec3(.26,.34,.115),vec3(.36,.4,.14),n)*(.72+.5*f);
- float st=smoothstep(-.25,.25,sin((p.x*.55+p.y*.83)*2.4));lawn=mix(lawn,mix(vec3(.33,.43,.14),vec3(.42,.5,.19),st)*(.78+.38*f),m.g*.85);
- vec3 floor_=mix(vec3(.3,.18,.085),vec3(.42,.24,.09),n)*(.7+.5*f);
- vec3 c=mix(lawn,floor_,smoothstep(.35,.75,m.r+(f-.5)*.3));
- float a=clamp(m.r*.85+.05,0.,.85);c=leafy(c,p,a,3.2);c=leafy(c,p+5.3,a*.9,4.4);c=leafy(c,p+11.9,a*.8,5.9);diffuseColor.rgb=c;}` }),
+  // tyre marks of mud on a lane, gone once the brushes have been over
+  mud: L({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }, { ground: `
+{vec2 p=vW.xz;float sw=smoothstep(.15,.8,texture2D(uTrail,wuv(p)).r+(vn(p*5.)-.5)*.35);if(sw*1.1+vn(p*4.)*.55>.62)discard;diffuseColor.rgb*=.8+.4*vn(p*16.);}` }),
+  // the banks and beds of streams and ponds (see water.js): the same grass, worn to earth where it is dug, wet and pebbly by the water. vColor is how deep it is dug, how high above the water, and how flat it is
+  bank: L({ vertexColors: true }, { ground: GRASS + `
+ float dg=vColor.r,up=vColor.g,e=(n-.5)*.16+(f-.5)*.22,bare=smoothstep(.13,.34,dg+e)*(1.-.5*smoothstep(.55,.9,vn(p*1.7+4.))*step(.12,up));
+ vec3 earth=mix(vec3(.235,.15,.08),vec3(.36,.25,.14),f)*(.75+.5*vn(p*3.1));earth*=1.-.14*smoothstep(.0,1.,abs(fract(vW.y*5.+vn(p*2.)*1.5)-.5)*2.)*smoothstep(.95,.7,vColor.b);
+ vec2 q=p*4.6,i=floor(q),g=fract(q)-.5,r=h2(i);float sn=1.-smoothstep(.16+.2*r.x,.24+.22*r.x,length(g+(r-.5)*.4));vec3 peb=mix(vec3(.4,.36,.29),vec3(.25,.23,.21),r.y)*(.7+.5*r.x);
+ earth=mix(earth,peb,sn*step(r.y*.9,.62)*smoothstep(.2,.02,up+e*.4));
+ c=mix(c,earth,bare);c=leafy(c,p+2.3,.2*bare,4.1);c*=mix(1.,.52,smoothstep(.13,.0,up+e*.25))*(1.-.22*smoothstep(.1,.7,dg));diffuseColor.rgb=c;}` }),
+  // vColor is the depth, how fast it runs, and 1 for a pond. vD is how far along the stream and how far across
+  water: L({ vertexColors: true, emissive: 0xffffff }, { det: true, ground: `
+vec3 wSky=vec3(0.);
+{vec2 p=vW.xz;float deep=max(vColor.r,0.),run=vColor.g,still=vColor.b;vec2 F=vec2(vD.x,vD.y),q=F-vec2(uTime*run*.62,0.);
+ // ripples: the slope of three layers of waves, long ones along a stream, wind ripples on a pond
+ vec2 a=mix(vec2(1.5,3.4),vec2(1.5,1.9),still),d1=mix(vec2(0.),vec2(uTime*.32,uTime*.21),still),d2=mix(vec2(uTime*.5*run,uTime*.12),vec2(-uTime*.27,uTime*.38),still);const vec2 e=vec2(.09,0.);
+ vec2 A=q*a+d1,B=q*a*2.3+d2+7.,D=p*7.+vec2(uTime*.9,-uTime*.7);float ha=vn(A),hb=vn(B),hd=vn(D);
+ vec2 sl=(vec2(vn(A+e)-ha,vn(A+e.yx)-ha)+.62*vec2(vn(B+e)-hb,vn(B+e.yx)-hb)+.3*vec2(vn(D+e)-hd,vn(D+e.yx)-hd))/e.x*mix(.15+.07*run,.15,still);
+ vec3 v=normalize(cameraPosition-vW),nn=normalize(vec3(-sl.x,1.,-sl.y));
+ // the bed, seen bent through the surface, sinking into green-brown as it gets deeper
+ vec2 b=p-sl*min(deep,.4)*.45-v.xz*deep*.4,c=b*3.8,ci=floor(c),r=h2(ci);float pb=1.-smoothstep(.2+.16*r.x,.34+.16*r.x,length(fract(c)-.5+(r-.5)*.3));
+ vec3 bed=mix(vec3(.23,.17,.095),vec3(.33,.27,.17),vn(b*2.3));bed=mix(bed,mix(vec3(.42,.38,.3),vec3(.2,.19,.17),r.y),pb*.75);bed=leafy(bed,b,.16,2.6)*.95;
+ float net=1.-abs(vn(b*2.6+vec2(uTime*.35,0.))-vn(b*2.9-vec2(0.,uTime*.3)+3.))*2.;bed*=.86+.3*pow(max(net,0.),9.)*(1.-smoothstep(.1,.4,deep));
+ float thick=1.-exp(-deep*mix(4.2,5.6,still));vec3 body=mix(bed*vec3(.86,.93,.85),mix(vec3(.052,.085,.07),vec3(.045,.085,.085),still),thick);
+ // where it runs over a drop, and the thin bright line where it laps the bank
+ float foam=smoothstep(1.02,1.36,run+(vn(q*vec2(2.2,8.))-.5)*1.1)*(1.-still)*.55;foam*=.8;foam=max(foam,smoothstep(.05,.0,deep+(vn(p*5.+vec2(uTime*.4,uTime*.3))-.5)*.05)*.3);
+ // leaves that have come down on it, riding along
+ vec3 lv=leafy(leafy(body,mix(q,p+vec2(uTime*.045,uTime*.03),still),.05+.05*(1.-thick),2.7),mix(q,p-vec2(uTime*.03,-uTime*.02),still)+4.4,.035,3.3);float on=step(.004,distance(lv,body));
+ // the sky and the trees round about, thrown back more where you look along the water than down into it
+ vec3 h=reflect(-v,nn);float fr=.07+.93*pow(1.-max(dot(nn,v),0.),3.);vec2 w=vW.xz+h.xz/max(h.y,.25)*3.2;float wood=smoothstep(.46,.62,vn(w*.42)*.62+vn(w*1.25+9.)*.38);
+ vec3 air=mix(fogColor*1.1,vec3(.52,.66,.8)*mix(1.,.55,uGlow),smoothstep(.3,.9,h.y)),tree=mix(vec3(.2,.105,.035),vec3(.34,.2,.06),vn(w*.9+3.))*mix(1.,.45,uGlow);
+ float lee=mix(.42,1.,smoothstep(.0,.2,deep));lv=mix(lv,lv*lee,.7);   // darker in the lee of the bank
+ wSky=mix(air,tree,wood*.8)*(fr*1.1+.05)*lee*(1.-on)*(1.-foam);
+ float gli=pow(max(dot(nn,normalize(normalize((vec4(directionalLights[0].direction,0.)*viewMatrix).xyz)+v)),0.),240.);
+ diffuseColor.rgb=mix(lv,vec3(.62,.66,.64),foam)+vec3(1.,.86,.62)*gli*2.2*(1.-on);}` }),
+  grass: L({}, { ground: GRASS + 'diffuseColor.rgb=c;}' }),
 };
 mats.window.onBeforeCompile = (base => s => { base(s); s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance=vColor.rgb*uGlow*1.9;'); })(mats.window.onBeforeCompile);
 mats.window.customProgramCacheKey = () => 'window';
 mats.glass.onBeforeCompile = (base => s => { base(s); s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance=gWarm*gOn*(.35+.75*uGlow);'); })(mats.glass.onBeforeCompile);
 mats.glass.customProgramCacheKey = () => 'glass';
+mats.water.onBeforeCompile = (base => s => { base(s); s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance=wSky;'); })(mats.water.onBeforeCompile);
+mats.water.customProgramCacheKey = () => 'water';
 
 // ---- one leaf-cluster texture drives every canopy, hedge top and fern
 function clusterTexture() {

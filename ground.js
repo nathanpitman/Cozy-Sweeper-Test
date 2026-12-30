@@ -4,9 +4,11 @@ import * as T from './lib/three.js';
 import * as quintilis from './hills.js';
 import * as holbeck from './holbeck/hills.js';
 import * as tawnyowl from './tawnyowl/hills.js';
+import * as parwich from './parwich/hills.js';
 import { place } from './places.js';
-const { step: C, x0, z0, nx, nz, changes } = { quintilis, holbeck, tawnyowl }[place.id];
+const { step: C, x0, z0, nx, nz, changes } = { quintilis, holbeck, tawnyowl, parwich }[place.id];
 const h = new Float32Array(nx * nz); { let v = 0; changes.forEach((d, i) => { v += d; h[i] = v / 100; }); }
+export const grid = { step: C, x0, z0, nx, nz };
 const lim = (v, n) => v < 0 ? 0 : v > n ? n : v;
 // height of the ground at a place. Past the edge of the survey it carries on level
 export function rise(x, z) {
@@ -30,11 +32,11 @@ export function drape(g) {
   const r = new T.BufferGeometry(), p = out[P]; for (let i = 0; i < p.length; i += 3) { if (Q >= 0 && out[Q][i + 1] > .9) { const [a, b, c] = normal(p[i], p[i + 2]); out[Q][i] = a; out[Q][i + 1] = b; out[Q][i + 2] = c; } p[i + 1] += rise(p[i], p[i + 2]); }
   names.forEach((n, m) => r.setAttribute(n, new T.Float32BufferAttribute(out[m], at[m].itemSize))); return r;
 }
-// the grass itself, with a wide level apron beyond the survey
-export function sheet(far = 450) {
+// the grass itself, with a wide level apron beyond the survey. out: squares left open, where water.js puts a dip
+export function sheet(out = new Set(), far = 450) {
   const X = [-far, ...Array.from({ length: nx }, (_, i) => x0 + i * C), far], Z = [-far, ...Array.from({ length: nz }, (_, i) => z0 + i * C), far], p = [], n = [], t = [], w = X.length;
   for (const z of Z) for (const x of X) { p.push(x, rise(x, z), z); n.push(...normal(x, z)); }
-  for (let j = 0; j + 1 < Z.length; j++) for (let i = 0; i + 1 < w; i++) { const k = j * w + i; t.push(k, k + w, k + 1, k + 1, k + w, k + w + 1); }
+  for (let j = 0; j + 1 < Z.length; j++) for (let i = 0; i + 1 < w; i++) { const k = j * w + i; if (i && j && out.has((j - 1) * nx + i - 1)) continue; t.push(k, k + w, k + 1, k + 1, k + w, k + w + 1); }
   const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(n, 3)); g.setIndex(t); return g;
 }
 const half = v => { const a = Math.abs(v), s = v < 0 ? 0x8000 : 0; if (a < 6.2e-5) return s; const e = Math.floor(Math.log2(a)); return s | (e + 15 << 10) + Math.min(1023, Math.round((a / 2 ** e - 1) * 1024)); };

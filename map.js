@@ -4,11 +4,14 @@
 import * as quintilis from './streets.js';
 import * as holbeck from './holbeck/streets.js';
 import * as tawnyowl from './tawnyowl/streets.js';
+import * as parwich from './parwich/streets.js';
+import * as parwichV from './parwich/village.js';
 import { place } from './places.js';
 export { place };
-export const shapes = { quintilis, holbeck, tawnyowl }, streets = shapes[place.id];
+export const shapes = { quintilis, holbeck, tawnyowl, parwich }, streets = shapes[place.id];
+export const village = { parwich: parwichV }[place.id];       // walls, hedges, ponds and the like, where a street has them (see tools/make-village.py)
 export const SCALE = 0.7, [OX, OY] = place.centre;
-export const X0 = -128, Z0 = -192, SX = 256, SZ = 384;      // world bounds covered by the ground maps
+export const [X0, Z0, SX, SZ] = place.world || [-128, -192, 256, 384];      // world bounds covered by the ground maps
 export const toW = (x, y) => [(x - OX) * SCALE, (y - OY) * SCALE];
 const lines = d => d.replace(/Z/g, '').split('M').filter(Boolean).map(s => s.split('L').map(p => toW(...p.trim().split(' ').map(Number))));
 const poly = s => s.split(' ').map(p => toW(...p.split(',').map(Number)));
@@ -48,15 +51,15 @@ const PATH = 1.15;
 const way = (d, hw, kind, side) => lines(d).map(p => new Way(p, hw, kind, side));
 // the street itself: the council's real road outline, with a centre line for traffic and the guide arrow (see streets.js)
 const pairs = a => { const o = []; for (let i = 0; i < a.length; i += 2) o.push([a[i], a[i + 1]]); return o; };
-export const roads = streets.centres.map((c, i) => new Way(pairs(c), streets.half - (i > 1 ? .15 : 0), 'road', place.sides[i]));
+export const roads = streets.centres.map((c, i) => Object.assign(new Way(pairs(c), streets.halves ? streets.halves[i] : streets.half - (i > 1 ? .15 : 0), 'road', streets.sides ? streets.sides[i] : place.sides[i]), { lane: !!streets.lanes?.[i] }));   // a lane is too narrow for two to pass
 export const [eastMain, westMain] = roads;
 // the footpaths the council lists under Quintilis, away from the road (the pavements beside it are part of the road's own shape)
 export const paths = streets.paths.map(([c, side]) => new Way(pairs(c), PATH, 'path', side));
 export const tracks = way(place.tracks, PATH, 'track', 0);
-export const outer = place.outer.flatMap(([d, hw]) => way(d, hw, 'outer', 0));
-export const stream = way(place.stream, .7, 'stream', 0)[0] || { pts: [] };
+export const outer = [...place.outer.flatMap(([d, hw]) => way(d, hw, 'outer', 0)), ...(streets.outers || []).map(([p, hw]) => new Way(pairs(p), hw, 'outer', 0))];
+export const streams = [...way(place.stream, .7, 'stream', 0).slice(0, 1), ...(village?.streams || []).map(p => new Way(pairs(p), .7, 'stream', 0))], ponds = (village?.ponds || []).map(pairs), stream = { pts: streams.flatMap(w => w.pts) };
 export const strolls = way(place.strolls || '', .9, 'stroll', 0);          // only for walking: nothing is drawn or swept
-export const woods = place.woods.map(poly);
+export const woods = [...place.woods.map(poly), ...(village?.woods || []).map(pairs)];
 export const playArea = poly(place.playArea);
 export const canopies = lines(place.canopies);
 export const singleTrees = place.singleTrees.map(([x, y, r]) => [...toW(x, y), r * SCALE]);

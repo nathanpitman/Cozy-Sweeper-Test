@@ -3,24 +3,30 @@ import * as M from './map.js';
 import * as homesQ from './houses.js';
 import * as homesH from './holbeck/houses.js';
 import * as homesT from './tawnyowl/houses.js';
+import * as homesP from './parwich/houses.js';
 import * as greenQ from './green.js';
 import * as greenH from './holbeck/green.js';
 import * as greenT from './tawnyowl/green.js';
+import * as greenP from './parwich/green.js';
 import * as tallQ from './heights.js';
 import * as tallH from './holbeck/heights.js';
 import * as tallT from './tawnyowl/heights.js';
+import * as tallP from './parwich/heights.js';
 import * as drainsQ from './drains.js';
 import * as drainsH from './holbeck/drains.js';
 import * as drainsT from './tawnyowl/drains.js';
+import * as drainsP from './parwich/drains.js';
 import { sheltered, flows, dips } from './life.js';
 import { tyres } from './tyres.js';
 import { rise as up, drape, sheet } from './ground.js';
 import { Builder, BRICK, TILE, FELT } from './detail.js';
 import { Batch, G, TR, U, mats, ribbon, canopyGeo } from './gfx.js';
+import * as V from './village.js';
+import * as Water from './water.js';
 import { Grove } from './grove.js';
 import { car, paint, shade, looks } from './cars.js';
-const { near, inWood, inside, rng, place, streets } = M;
-const [{ homes, parts, plots, fences, drives, garages = [], landmarks = [], props = [] }, green, tall, { drains, covers, salt }] = { quintilis: [homesQ, greenQ, tallQ, drainsQ], holbeck: [homesH, greenH, tallH, drainsH], tawnyowl: [homesT, greenT, tallT, drainsT] }[place.id];
+const { near, inWood, inside, rng, place, streets, village } = M;
+const [{ homes, parts, plots, fences, drives, garages = [], landmarks = [], props = [] }, green, tall, { drains, covers, salt }] = { quintilis: [homesQ, greenQ, tallQ, drainsQ], holbeck: [homesH, greenH, tallH, drainsH], tawnyowl: [homesT, greenT, tallT, drainsT], parwich: [homesP, greenP, tallP, drainsP] }[place.id];
 
 export { car, paint, shade, looks };
 const label = (text, w, h, draw) => { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h, text); const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; return t; };
@@ -34,7 +40,7 @@ export function build(scene) {
   const r = rng(1859), pick = a => a[r() * a.length | 0], solid = new Batch(44, true, true, true), win = new Batch(44, false, true, true), info = { chimneys: [], lamps: [], swing: null };
   // ---------- trees: surveyed ones first, then fill woodland and the edges of the map
   const rings = l => l.map(rs => { const o = rs.map(a => { const p = []; for (let i = 0; i < a.length; i += 2) p.push([a[i], a[i + 1]]); return p; }); const xs = o[0].map(p => p[0]), zs = o[0].map(p => p[1]); return { o, x0: Math.min(...xs), x1: Math.max(...xs), z0: Math.min(...zs), z1: Math.max(...zs) }; }), within = (l, x, z) => l.some(g => x > g.x0 && x < g.x1 && z > g.z0 && z < g.z1 && g.o.reduce((a, p) => a !== inside(p, x, z), false)), lawns = rings([...green.grass, ...streets.verges]), paved = rings(streets.paved), copses = rings(green.copses), borders = rings(green.shrubs), hedges = rings(green.hedges), mown = (x, z) => within(lawns, x, z) && !within(copses, x, z), lampAt = [];
-  const trees = [], add = (x, z, rad, kind) => { if (Math.abs(x) > 250 || near(x, z).d < .75 || within(paved, x, z)) return; for (const t of trees) if ((t.x - x) ** 2 + (t.z - z) ** 2 < (kind ? 6 : (t.r + rad) * .8)) return; trees.push({ x, z, r: rad, k: kind || 0 }); };
+  const trees = [], add = (x, z, rad, kind) => { if (Math.abs(x) > (village ? 300 : 250) || near(x, z).d < .75 || within(paved, x, z)) return; for (const t of trees) if ((t.x - x) ** 2 + (t.z - z) ** 2 < (kind ? 6 : (t.r + rad) * .8)) return; trees.push({ x, z, r: rad, k: kind || 0 }); };
   const size = { p: 1.7, c: 1.5, b: 1.45, o: 2.3, r: 1.25, g: 1.9 };
   // measured heights (see heights.js). Homes keep their true proportions; trees over 6 m are pressed down, so the tallest don't hide the street
   const treeTop = m => m < 6 ? Math.max(2.6, m * .86) : 5.16 + (m - 6) * .4;
@@ -44,6 +50,7 @@ export function build(scene) {
     const n = near(x, z), g = n.w && n.d < .45 ? n.w.hw + .6 : 0, l = Math.hypot(x - n.px, z - n.pz) || 1, tx = g ? n.px + (x - n.px) / l * g : x, tz = g ? n.pz + (z - n.pz) / l * g : z; let gap = 9; for (const o of tall.others) if (o[0] !== x || o[1] !== z) gap = Math.min(gap, Math.hypot(o[0] - x, o[1] - z));
     if (within(paved, tx, tz)) continue; trees.push({ x: tx, z: tz, r: Math.max(.75, Math.min(gap * .68, .75 + m * .105)) * (.92 + r() * .16), k: m > 6 && (within(copses, x, z) || M.woods.some(p => inside(p, x, z))) && r() < .16 ? 1 : 0, sp: 'x', top: treeTop(m), m });
   }
+  if (village) for (let i = trees.length - 1; i >= 0; i--) if ([...village.bowls, ...village.tennis].some(q => inside([[q[0], q[1]], [q[2], q[3]], [q[4], q[5]], [q[6], q[7]]], trees[i].x, trees[i].z))) trees.splice(i, 1);
   const surveyed = trees.length;
   const isPlay = (x, z) => inside(M.playArea, x, z);
   for (let i = trees.length - 1; i >= 0; i--) if (isPlay(trees[i].x, trees[i].z)) trees.splice(i, 1);
@@ -62,8 +69,8 @@ export function build(scene) {
   const homeAt = (x, z, m, skip) => inBlock(x, z, m) || (hBins.get(Math.floor(x / 12) * 1000 + Math.floor(z / 12)) || []).some(h => h !== skip && !(skip && h.of === skip) && inHome(h, x, z, m));
   const clear = (x, z, h) => { const n = near(x, z); return n.d > (n.w && n.w.kind === 'road' ? .3 : n.w && n.w.kind === 'outer' ? 1.45 : .45) && !homeAt(x, z, .12, h) && !isPlay(x, z) && !within(paved, x, z) && !M.stream.pts.some(p => Math.abs(p[0] - x) < 1.2 && Math.abs(p[1] - z) < 1.2); };
   const land = plots.map(p => { const o = []; for (let i = 0; i < p.length; i += 2) o.push([p[i], p[i + 1]]); return o; }), own = (h, x, z) => h.pl < 0 || inside(land[h.pl], x, z), foreign = (h, x, z) => land.some((p, i) => i !== h.pl && Math.abs(p[0][0] - x) < 40 && Math.abs(p[0][1] - z) < 40 && inside(p, x, z));
-  const styles = [{ wall: '#a3705a', trim: '#e8dfcd', roof: '#6b5046' }, { wall: '#b58a68', trim: '#f0e8d8', roof: '#5c4640' }, { wall: '#c6a681', trim: '#efe7d6', roof: '#7b5747' }, { wall: '#96685a', trim: '#dfe3dc', roof: '#54484a' }];
-  const doors = ['#2f5d50', '#8d2f2f', '#2d4a6b', '#d6a23c', '#e7e1d2', '#5b3b5e'], bins = ['#3d7a3f', '#2f5f93', '#6b4a33', '#33383a'];
+  const styles = village ? V.styles : [{ wall: '#a3705a', trim: '#e8dfcd', roof: '#6b5046' }, { wall: '#b58a68', trim: '#f0e8d8', roof: '#5c4640' }, { wall: '#c6a681', trim: '#efe7d6', roof: '#7b5747' }, { wall: '#96685a', trim: '#dfe3dc', roof: '#54484a' }];
+  const doors = village ? V.doors : ['#2f5d50', '#8d2f2f', '#2d4a6b', '#d6a23c', '#e7e1d2', '#5b3b5e'], bins = ['#3d7a3f', '#2f5f93', '#6b4a33', '#33383a'];
   for (let i = trees.length - 1; i >= 0; i--) { const t = trees[i]; if (t.sp && !homeAt(t.x, t.z, .25)) { while (t.r > .8 && homeAt(t.x, t.z, .3 + t.r * .4)) t.r -= .1; continue; } if (homeAt(t.x, t.z, .4 + t.r * .35)) trees.splice(i, 1); }
   // every home near Quintilis has a drive from its wall to the road (worked out in tools/make-houses.mjs)
   const lots = drives.map(([i, x0, z0, x1, z1, hw]) => { const l = Math.hypot(x1 - x0, z1 - z0); return { i, x0, z0, l, hw, dx: (x1 - x0) / l, dz: (z1 - z0) / l }; }), driveOf = new Map(lots.map(d => [d.i, d])), onDrive = (x, z, m = 0) => lots.some(d => { const a = x - d.x0, b = z - d.z0, t = a * d.dx + b * d.dz; return t > -m && t < d.l && Math.abs(a * d.dz - b * d.dx) < d.hw + m; });
@@ -83,19 +90,20 @@ export function build(scene) {
     // a house stands level, at the height of the ground by its front door, on footings that reach down wherever the hill falls away
     const base = up(...at(0, f + .3)), dig = [h, ...h.parts].map(p => { const [a, b] = p === h ? [0, 0] : [p.a, p.b]; return base + .15 - Math.min(...[-1, 1].flatMap(u => [-1, 1].map(v => up(...at(a + u * p.w / 2, b + v * p.d / 2))))); }); solid.flat = win.flat = base; info.bases.push([base, Math.max(...dig) - .15, Math.max(...[-1, 0, 1].map(u => up(...at(u * w / 2, -f - .2)))) - base]);
     const O = (g, t, c) => { solid.flat = null; A(g, t, c); solid.flat = base; };   // garden things follow the hill
-    [h, ...h.parts].forEach((p, k) => { if (dig[k] > .16) A(G.box, TR(k ? p.a : 0, -dig[k] / 2, k ? p.b : 0, 0, p.w - .01, dig[k], p.d - .01), '#8b7566'); });
+    [h, ...h.parts].forEach((p, k) => { if (dig[k] > .16) A(G.box, TR(k ? p.a : 0, -dig[k] / 2, k ? p.b : 0, 0, p.w - .01, dig[k], p.d - .01), village ? '#a39b88' : '#8b7566'); });
     const top = tall.homeTops[i] ? Math.max(garage ? 2.4 : 5.4, Math.min(garage ? 4.4 : place.tallest, tall.homeTops[i])) * .86 : garage ? 2.7 : 5.5, rise = Math.min(garage ? .9 : 2.3, top - (garage ? 1.95 : 3.3), (h.ridge ? h.d : w) * (garage ? .22 : .33)), hh = top - rise;   // measured to the ridge
     const shut = ['#e9e4d6', '#5f7d8c', '#7b8f72'][h.b % 3]; X.start(h, i, m, base, styles[(h.b * 7) % 4], (a, b) => homeAt(...at(a, b), 0));
     if (garage) { X.lone(hh, rise, Math.min(2.3, w * .8), shut); return; }
-    X.body(top, rise, h.b % 3 !== 1 && (h.b % 2 ? 'boards' : 'tiles'));
+    X.body(top, rise, !village && h.b % 3 !== 1 && (h.b % 2 ? 'boards' : 'tiles'));
     // extensions and second wings, measured like the rest: tall ones get a house roof, low ones a shallow one, and a low one facing the front is a garage
     let door = 0; for (const p of h.parts) { const tp = p.big ? Math.max(4.6, Math.min(top - .05, (p.top || 6) * .86)) : Math.max(1.95, Math.min(3.1, (p.top || 2.7) * .86)), rs = p.big ? Math.min(1.9, Math.min(p.w, p.d) * .33) : Math.min(.55, Math.min(p.w, p.d) * .16), e = tp - rs, garageHere = !p.big && !door && p.w > 1.7 && p.b + p.d / 2 > f + .5 && Math.abs(p.a) > w * .12;
       X.wing(p, e, rs, garageHere && Math.min(2.1, p.w * .78), shut); if (garageHere) door = 1; else if (p.b < 0 && p.d > .8) { W(TR(p.a, 1.15, p.b - p.d / 2 - .03, 0, p.w * .5, 1, .08), '#ffc56e'); } }
     const cx = (h.k % 2 ? 1 : -1) * w * .3; if (h.ridge) { X.chimney(cx, hh + rise * .8, -.4); if (i % 4 === 0) info.chimneys.push(new T.Vector3(cx, base + hh + rise * .8 + 1.1, -.4).applyMatrix4(m)); }
     const lit = r() < .85, gl = () => r() < .72 && lit ? pick(['#ffc56e', '#ffb65a', '#ffd48c']) : '#2b3440', ww = Math.min(1.35, w * .27), wx = w * .26, pane = () => { const c = gl(), n = i * 7 + ++rooms; return t => { room = n; W(t, c); room = 0; }; };
     // blocks of flats and three-storey homes have more of them, on every floor
-    const nw = place.anyDrive && w > 7 ? Math.round(w / 2.6) : 0, xs = nw ? Array.from({ length: nw }, (_, k) => ((k + .5) / nw - .5) * w) : [-wx, wx];
-    for (const y of place.anyDrive && hh > 5 ? [2.6, 4.3] : [2.6]) for (const side of [1, -1]) for (const x of xs) X.window(side, x, y, ww, 1.05, pane());
+    const nw = (place.anyDrive || village) && w > 7 ? Math.round(w / 2.6) : 0, xs = nw ? Array.from({ length: nw }, (_, k) => ((k + .5) / nw - .5) * w) : [-wx, wx];
+    for (const y of (place.anyDrive || village) && hh > 5 ? [2.6, 4.3] : [2.6]) for (const side of [1, -1]) for (const x of xs) X.window(side, x, y, ww, 1.05, pane());
+    if (village) { V.sideWindows(X, { a: 0, b: 0, w, d: h.d }, hh, [[1, 0], [-1, 0]], pane); h.parts.forEach(p => p.big && V.sideWindows(X, p, Math.max(4.6, Math.min(top - .05, (p.top || 6) * .86)) - Math.min(1.9, Math.min(p.w, p.d) * .33), [[1, 0], [-1, 0], [0, 1], [0, -1]], pane)); }
     const drv = driveOf.get(i), lw = Math.min(2.05, w * .4), sx = wallAt(w * .3 - .5, w * .3 + .5, 1) > f + .1 && wallAt(-w * .3 - .5, -w * .3 + .5, 1) < f + .1 ? -1 : wallAt(-w * .3 - .5, -w * .3 + .5, 1) > f + .1 || !drv || drv.dx * h.dx + drv.dz * h.dz < .7 ? 1 : ((drv.x0 - h.x) * h.dz - (drv.z0 - h.z) * h.dx) > 0 === Math.abs((drv.x0 - h.x) * h.dz - (drv.z0 - h.z) * h.dx) - w * .3 > drv.hw * .6 ? 1 : -1, lx = -w * .22 * sx, dx = w * .3 * sx, ff = wallAt(dx - .5, dx + .5, 1); if (wallAt(lx - lw / 2, lx + lw / 2, 1) < f + .1) X.window(1, lx, 1.15, lw, 1.2, pane(), lw > 1.5 ? 2 : 1);
     if (wallAt(-w * .25, w * .25, -1) < f + .1) X.window(-1, 0, 1.1, w * .5, 1.5, pane(), 2);
     X.door(dx, 1.0, 1.75, doors[(i * 5) % 6], pane(), ff); X.finish();
@@ -116,17 +124,18 @@ export function build(scene) {
         if (!bend) for (o = 1.1; o > .3 && !bend; o -= .4) { const [ax, az] = at(dx, ff + o); let b = 1e9; for (let g = -90; g <= 90; g += 10) { const c = Math.cos(g / 57.3), q = Math.sin(g / 57.3), ux = h.dx * c - h.dz * q, uz = h.dx * q + h.dz * c, l = paveTo(ax, az, ux, uz, .45, Math.min(b, 26), (a, b) => homeAt(a, b, .05) || isPlay(a, b)); if (l) { b = l; bend = [ax, az, ax + ux * l, az + uz * l, o]; } } }   // no straight way out: turn towards the nearest path or road
         if (bend) { strip(bend[0], bend[1], bend[2], bend[3], .45, '#a08d7d', .027); go(bend[4] + .45, 'turned'); } else if ((t = paveTo(x, z, h.dx, h.dz, .5, 20, no(true)))) go(t, 'pavement'); else if (ga > .5 && !drv) go(ga, 'short'); else info.fronts.push({ i, x, z, t: 0, how: 'none' }); } }
     if (gb > 1.0) for (let k = 0; k < 1 + (r() * 3 | 0); k++) { const u = sx * (-w / 2 + .4 + k * .52); if (-w / 2 + .4 + k * .52 < w * .3 - 1.2 && !onDrive(...at(u, fg + .5), .25)) { O(G.box, TR(u, .38, fg + .5, 0, .42, .72, .46), bins[k]); O(G.box, TR(u, .77, fg + .5, 0, .46, .07, .5), bins[k]); } }
-    if (gb > 1.9 && r() < .75) { const hw = w * .8 - 1.3, y = fg + Math.min(gb, 5), u = q => sx * (-w / 2 + .15 + hw * q); if (hw > .8 && ![0, .25, .5, .75, 1].some(q => onDrive(...at(u(q), y - .4), .3))) { O(G.round, TR(u(.5), .34, y - .4, 0, hw, .72, .5), pick(['#4d5e2b', '#5c6b2e', '#8a4a2a'])); plot.push([u(0), y - .15], [u(1), y - .15]); } }
+    if (gb > 1.9 && r() < .75) { const hw = w * .8 - 1.3, y = fg + Math.min(gb, 5), u = q => sx * (-w / 2 + .15 + hw * q); if (hw > .8 && ![0, .25, .5, .75, 1].some(q => onDrive(...at(u(q), y - .4), .3))) { (info.tubs ||= []).push([...at(u(.5), y - .4), hw / 2]); O(G.round, TR(u(.5), .34, y - .4, 0, hw, .72, .5), pick(['#4d5e2b', '#5c6b2e', '#8a4a2a'])); plot.push([u(0), y - .15], [u(1), y - .15]); } }
     if (ga > .8 && r() < .4) O(G.ball, TR(dx + sx * .62, .2, ff + .4, 0, .38, .32, .38), '#e07a25');                                           // pumpkin
     const back = reach(-w * .4, w * .4, -1, 7), fb = wallAt(-w * .4, w * .4, -1);
     if (back > 1.6) { const y = -fb - back; plot.push([-w * .4, y], [w * .4, y]);
-      if (h.pl < 0) { for (const x of [-w / 2, w / 2]) O(G.box, TR(x, .5, -fb - back / 2, 0, .08, 1, back), '#7c5b41'); O(G.box, TR(0, .5, y, 0, w, 1, .08), '#7c5b41'); }
+      if (h.pl < 0 && !village) { for (const x of [-w / 2, w / 2]) O(G.box, TR(x, .5, -fb - back / 2, 0, .08, 1, back), '#7c5b41'); O(G.box, TR(0, .5, y, 0, w, 1, .08), '#7c5b41'); }
       if (back > 3.4 && r() < .5) { yard.push([...at(w * .24, y + 1), 1.15]); O(G.box, TR(w * .24, .75, y + 1, 0, 1.5, 1.5, 1.2), '#8a6547'); O(G.gable, TR(w * .24, 1.5, y + 1, 0, 1.7, .5, 1.5), '#5a4338'); }
       else if (back > 2.6 && r() < .4) { for (const q of [-.32, -.16, 0, .16, .32]) yard.push([...at(w * q, -fb - back * .5), .65]); for (const x of [-w * .32, w * .32]) O(G.pole, TR(x, .8, -fb - back * .5, 0, .06, 1.6, .06), '#ddd'); for (let k = 0; k < 3; k++) O(G.box, TR((k - 1) * w * .19, 1.2, -fb - back * .5, 0, .5, .6, .03), pick(['#f3ead8', '#d9775a', '#7fa3b5', '#e8c46a'])); } }
     info.plots.push(plot.map(([a, b]) => at(a, b)));
   });
   // ---------- the big buildings: brick walls on their real outline, rows of windows, and a sign over the door
-  for (const b of blocks) {
+  info.homeAt_ = homeAt; for (const b of blocks) {
+    if (village) { V.landmark(b, { X, win, info }); continue; }
     const cx = (b.x0 + b.x1) / 2, cz = (b.z0 + b.z1) / 2, at = TR(cx, 0, cz), hs = b.P.map(p => up(...p)), base = Math.max(...hs), dig = base - Math.min(...hs) + .2, school = b.kind === 'school', small = b.x1 - b.x0 < 8, wall = school ? '#b98d6a' : b.kind === 'community' ? '#a86e54' : '#b07a5c', H = Math.max(small ? 2.2 : 3.6, b.top);
     solid.flat = win.flat = base;
     const prism = (y0, y1, grow, lid) => { const P = b.P.map((p, i) => { if (!grow) return [p[0] - cx, p[1] - cz]; const a = b.P[(i + b.P.length - 1) % b.P.length], c = b.P[(i + 1) % b.P.length], n = (u, v) => { const l = Math.hypot(v[0] - u[0], v[1] - u[1]) || 1; return [(v[1] - u[1]) / l, -(v[0] - u[0]) / l]; }, [e, f] = n(a, p), [g, h] = n(p, c), k = grow / Math.max(.4, 1 + e * g + f * h); return [p[0] - cx + (e + g) * k, p[1] - cz + (f + h) * k]; }), v = [], g = new T.BufferGeometry();
@@ -156,14 +165,16 @@ export function build(scene) {
   for (const [x, z, dx, dz, deep, w, d] of streets.bays || []) { if (r() < .45 && Math.hypot(x - M.vanAt[0], z - M.vanAt[1]) > 9) info.bays.push({ x: x + (deep ? dx * .12 : 0), z: z + (deep ? dz * .12 : 0), dx, dz, l: (deep ? d : w) / 2 + .1, w: (deep ? w : d) / 2 + .04, k: deep ? Math.min(.9, (d + .1) / 3.55) : .9 }) && parked.push({ m: TR(x + (deep ? dx * .12 : 0), 0, z + (deep ? dz * .12 : 0), Math.atan2(dx, dz) + (r() < .7 ? Math.PI : 0) + (r() - .5) * .05, deep ? Math.min(.9, (d + .1) / 3.55) : .9), c: paint[r() * 9 | 0], bay: 1 }); }
   parked.forEach(p => car(solid, p.m, p.c, looks(p.m.elements[12], p.m.elements[14]))); if (parked.length) scene.add(shade(parked.map(p => p.m)));
   // garden fences along the real plot edges, open at the front
-  info.fences = []; for (const q of fences) for (let i = 0; i + 3 < q.length; i += 2) { const dx = q[i + 2] - q[i], dz = q[i + 3] - q[i + 1], l = Math.hypot(dx, dz); if (l < .1) continue; const ry = Math.atan2(dx, dz), n = Math.ceil(l / 2); for (let k = 0; k < n; k++) { const x = q[i] + dx * (k + .5) / n, z = q[i + 1] + dz * (k + .5) / n; solid.add(G.box, TR(x, .46, z, ry, .08, 1, l / n + .06), (i >> 1) % 2 ? '#7c5b41' : '#84634a'); solid.add(G.box, TR(x, .98, z, ry, .13, .05, l / n + .06), '#6a4c36'); } info.fences.push([q[i], q[i + 1], q[i + 2], q[i + 3]]); }
+  info.fences = village ? V.walls(X, fences, .62, homeAt) : []; if (village) { V.walls(X, village.walls, .82, homeAt); V.rails(solid, homeAt); }
+  if (!village) for (const q of fences) for (let i = 0; i + 3 < q.length; i += 2) { const dx = q[i + 2] - q[i], dz = q[i + 3] - q[i + 1], l = Math.hypot(dx, dz); if (l < .1) continue; const ry = Math.atan2(dx, dz), n = Math.ceil(l / 2); for (let k = 0; k < n; k++) { const x = q[i] + dx * (k + .5) / n, z = q[i + 1] + dz * (k + .5) / n; solid.add(G.box, TR(x, .46, z, ry, .08, 1, l / n + .06), (i >> 1) % 2 ? '#7c5b41' : '#84634a'); solid.add(G.box, TR(x, .98, z, ry, .13, .05, l / n + .06), '#6a4c36'); } info.fences.push([q[i], q[i + 1], q[i + 2], q[i + 3]]); }
 
   // ---------- fill the rest of the world with garden trees and hedges
-  for (let i = 0; i < 1700; i++) { const x = -245 + r() * 480, z = -300 + r() * 540; if ((x > -132 && x < 132 && z > -198 && z < 198) || homeAt(x, z, 2.2)) continue; add(x, z, 1.7 + r() * 1.8, r() < .3 ? 1 : 0); }
-  const bushes = []; for (let i = 0; i < 5200; i++) { const x = -110 + r() * 220, z = -170 + r() * 340, w = inWood(x, z), n = near(x, z); if (n.d < .7 || isPlay(x, z) || (!w && n.d < 7) || homeAt(x, z, 1) || mown(x, z)) continue; if (within(paved, x, z)) continue; if (Math.hypot(x - M.vanAt[0], z - M.vanAt[1]) < 6) continue; bushes.push({ x, z, r: .3 + r() * .45, w }); }
+  for (let i = 0; i < 1700; i++) { const x = -245 + r() * 480, z = -300 + r() * 540; if ((village ? r() < .55 || !(M.inWood(x, z) || x < M.X0 || x > M.X0 + M.SX || z < M.Z0 || z > M.Z0 + M.SZ) : x > -132 && x < 132 && z > -198 && z < 198) || homeAt(x, z, 2.2)) continue; add(x, z, 1.7 + r() * 1.8, r() < .3 ? 1 : 0); }
+  const bushes = []; for (let i = 0; i < 5200; i++) { const x = village ? M.X0 + r() * M.SX : -110 + r() * 220, z = village ? M.Z0 + r() * M.SZ : -170 + r() * 340, w = inWood(x, z), n = near(x, z); if ((village && !w) || n.d < .7 || isPlay(x, z) || (!w && n.d < 7) || homeAt(x, z, 1) || mown(x, z)) continue; if (within(paved, x, z)) continue; if (Math.hypot(x - M.vanAt[0], z - M.vanAt[1]) < 6) continue; bushes.push({ x, z, r: .3 + r() * .45, w }); }
 
   for (const [l, step, h] of [[borders, .62, .5], [hedges, .4, .55]]) for (const g of l) for (let x = g.x0; x <= g.x1; x += step) for (let z = g.z0; z <= g.z1; z += step) { const a = x + r() * step * .6, b = z + r() * step * .6; if (within([g], a, b) && near(a, b).d > .45 && !within(paved, a, b) && !homeAt(a, b, .3)) bushes.push({ x: a, z: b, r: h * (.85 + r() * .35), w: l === borders && r() < .45, hedge: l === hedges }); }
 
+  if (village) bushes.push(...V.hedges(homeAt, (x, z) => !within(tarred, x, z)));
   const onStrip = (x, z, m = 0) => strips.some(d => { const a = x - d.x0, b = z - d.z0, t = a * d.dx + b * d.dz; return t > -m && t < d.l && Math.abs(a * d.dz - b * d.dx) < d.hw + m; });
   for (let i = trees.length - 1; i >= 0; i--) if ((!trees[i].sp || trees[i].sp === 'x') && onStrip(trees[i].x, trees[i].z, .3) && !hard(trees[i].x, trees[i].z)) trees.splice(i, 1);
   for (let i = bushes.length - 1; i >= 0; i--) if (onDrive(bushes[i].x, bushes[i].z, .3) || onStrip(bushes[i].x, bushes[i].z, .3)) bushes.splice(i, 1);
@@ -197,13 +208,19 @@ export function build(scene) {
   const ground = new T.Mesh(sheet(), mats.grass); ground.receiveShadow = true; scene.add(ground);
 
   // ---------- roads and paths, painted in thin layers
-  const put = (g, m) => { const o = new T.Mesh(drape(g), m); o.receiveShadow = true; scene.add(o); return o; };
-  M.tracks.forEach(w => put(ribbon(w, w.hw + .15, .012), mats.track)); if (M.stream.pts.length) put(ribbon(M.stream, .75, .016), mats.water);
-  paving.meshes(mats.paving, false).forEach(o => { o.geometry = drape(o.geometry); scene.add(o); });
+  const put = (g, m, cut) => { const o = new T.Mesh(cut ? Water.gap(drape(g)) : drape(g), m); o.receiveShadow = true; scene.add(o); return o; };
   // the council's own outlines: pavements, kerbs and the roads around the estate (see streets.js)
   const flat = ([p, idx], y, col) => { const n = p.length / 2, v = new Float32Array(n * 3), c = new Float32Array(n * 3), u = new Float32Array(n * 3), k = new T.Color(col || '#fff'); for (let i = 0; i < n; i++) { v.set([p[i * 2], y, p[i * 2 + 1]], i * 3); u[i * 3 + 1] = 1; c.set([k.r, k.g, k.b], i * 3); } const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(v, 3)); g.setAttribute('normal', new T.BufferAttribute(u, 3)); g.setAttribute('color', new T.BufferAttribute(c, 3)); g.setIndex(idx); return g; }, shape = streets.meshes;
+  // the ground is dug out for streams and ponds, but never under anything built or driven on (see water.js)
+  const under = (m, x, z) => { if (!m) return false; const [p, t] = m; for (let k = 0; k < t.length; k += 3) { const a = t[k] * 2, b = t[k + 1] * 2, c = t[k + 2] * 2; if (Math.min(p[a], p[b], p[c]) > x || Math.max(p[a], p[b], p[c]) < x) continue; const s = (u, v) => (p[v] - p[u]) * (z - p[u + 1]) - (p[v + 1] - p[u + 1]) * (x - p[u]), e = s(a, b), f = s(b, c), g = s(c, a); if ((e >= 0 && f >= 0 && g >= 0) || (e <= 0 && f <= 0 && g <= 0)) return true; } return false; };
+  const laid = (x, z) => strips.some(s => { const a = x - s.x0, b = z - s.z0, t = a * s.dx + b * s.dz; return t > -.05 && t < s.l + .05 && Math.abs(a * s.dz - b * s.dx) < s.hw; }), crossed = (x, z) => laid(x, z) || under(streets.meshes.worn, x, z) || under(streets.meshes.gravel, x, z);   // a footpath, a front path or a drive: it gets a stone bridge
+  const firm = w => w.kind !== 'track', wet = Water.dig((x, z) => { const n = near(x, z, firm), k = Math.max(0, Math.min(1, (n.d - .12) / .28)); if (!k || homeAt(x, z, .12) || ((within(paved, x, z) || within(tarred, x, z)) && !crossed(x, z)) || isPlay(x, z)) return 0; return homeAt(x, z, .45) ? k * .5 : k; }, homeAt);
+  if (Water.any) ground.geometry = sheet(wet.out); wet.meshes.forEach(o => scene.add(o)); info.water = wet.meshes;
+  M.tracks.forEach(w => put(ribbon(w, w.hw + .15, .012), mats.track, true));
+  paving.meshes(mats.paving, false).forEach(o => { o.geometry = Water.gap(drape(o.geometry)); scene.add(o); });
   if (shape.square) put(flat(shape.square, .054), mats.slabs);
   if (shape.yards) { put(flat(shape.yards, .022), mats.asphalt); put(flat(shape.bays, .058), mats.asphalt); }
+  if (shape.worn) put(flat(shape.worn, .024), mats.track, true); if (shape.gravel) put(flat(shape.gravel, .03, '#a79a85'), mats.paving, true);
   put(flat(shape.foot, .034, '#a59c90'), mats.paving); put(flat(shape.okerb, .046, '#cbc2b3'), mats.paving); put(flat(shape.kerb, .046, '#cbc2b3'), mats.paving); put(flat(shape.others, .055, '#6a625c'), mats.paving); put(flat(shape.islands, .066, '#a59c90'), mats.paving);
   M.paths.forEach(w => { put(ribbon(w, w.hw + .1, .05, '#8d8375'), mats.paving); put(ribbon(w, w.hw, .056), mats.tarpath); });
   put(flat(shape.road, .062), mats.asphalt);
@@ -221,7 +238,7 @@ export function build(scene) {
     for (const [x, z] of covers) { const ry = (x * 7 + z * 3) % 3; iron.add(disc, TR(x, .072, z, 0, .43, 1, .43), '#3d3f41'); iron.add(disc, TR(x, .0745, z, 0, .37, 1, .37), '#5a5c5d'); for (const [a, b] of [[-.16, -.16], [.16, -.16], [-.16, .16], [.16, .16], [0, 0]]) flat_(x + a * Math.cos(ry) + b * Math.sin(ry), z - a * Math.sin(ry) + b * Math.cos(ry), ry, .13, .13, .077, '#45474a'); }
     iron.meshes(mats.toy, false).forEach(o => { o.geometry = drape(o.geometry); scene.add(o); });
     info.drains = drains.length; info.puddles = [...drains, ...dips].map(([x, z, nx, nz], i) => { const dip = i >= drains.length, size = dip ? nx : flows[i]; if (dip) { nx = 0; nz = 1; }   // the more rain comes down to it, the bigger the puddle. After the drains come the dips that have none
-      const p = [], c = [], on = dip || i === drains.length - 1, A = dip ? 1 + 1.5 * size : on ? .7 : 2 * size, B = dip ? A : on ? .7 : 1.15 * Math.min(1.25, size), a0 = on ? -Math.PI : 0, N = 16, at = (a, r) => { const u = Math.cos(a) * r * A, v = Math.sin(a) * r * B - (on ? 0 : .26); return [x + nz * u + nx * v, .068, z - nx * u + nz * v]; };
+      const p = [], c = [], on = dip || (M.paths.length && i === drains.length - 1), A = dip ? 1 + 1.5 * size : on ? .7 : 2 * size, B = dip ? A : on ? .7 : 1.15 * Math.min(1.25, size), a0 = on ? -Math.PI : 0, N = 16, at = (a, r) => { const u = Math.cos(a) * r * A, v = Math.sin(a) * r * B - (on ? 0 : .26); return [x + nz * u + nx * v, .068, z - nx * u + nz * v]; };
       for (let k = 0; k < N; k++) for (let r = 0; r < 4; r++) { const a = a0 + (Math.PI - a0) * k / N, b = a0 + (Math.PI - a0) * (k + 1) / N, q = r / 4, s = (r + 1) / 4; for (const [e, g] of [[a, q], [b, s], [a, s], [a, q], [b, q], [b, s]]) { const q = at(e, g); p.push(...q); c.push(1, dip && near(q[0], q[2], M.tarmac).d > -.12 ? 2 : g, 0); } }
       const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(p.map((_, i) => i % 3 === 1 ? 1 : 0), 3)); g.setAttribute('color', new T.Float32BufferAttribute(c, 3));
       const m = new T.Mesh(drape(g), mats.puddle); m.receiveShadow = true; m.renderOrder = 1; scene.add(m); const o = { x: x + (dip ? 0 : nx * .35), z: z + (dip ? 0 : nz * .35), R: Math.max(A, B), level: 1, set(v) { o.level = v; m.visible = v > .01; const a = m.geometry.attributes.color; for (let i = 0; i < a.count; i++) a.setX(i, v); a.needsUpdate = true; } }; return o; }); }
@@ -238,7 +255,7 @@ export function build(scene) {
   const S = (g, t, c) => solid.add(g, t, c), va = M.eastMain.nearS(...M.vanAt);
   // the nearest free bit of verge to a place along a road, on one side: clear of every road, path, pavement, drive, home and tree
   const spot = (w, s, sd, gap, wide = .8) => { for (let k = 0; k < 60; k++) for (const e of k ? [1, -1] : [1]) for (let o = w.hw; o < w.hw + 6; o += .2) { const p = w.at(s + e * k * .3, sd * o); if ([[0, 0], [wide, 0], [-wide, 0], [0, wide], [0, -wide]].every(([a, b]) => { const x = p.x + a, z = p.z + b; return near(x, z).d > gap - .45 && !within(paved, x, z) && !homeAt(x, z, .3) && !onDrive(x, z, .1) && !isPlay(x, z); }) && near(p.x, p.z).d > gap && !trees.some(t => Math.hypot(t.x - p.x, t.z - p.z) < 1.3) && !lampAt.some(t => Math.hypot(t[0] - p.x, t[1] - p.z) < 1)) return [p.x, p.z]; } const p = w.at(s, sd * (w.hw + 3)); return [p.x, p.z]; };
-  { const [x, z] = place.box ? M.toW(...place.box) : spot(M.eastMain, 13, 1, .6), p = { x, z }; info.box = [x, z]; S(G.cyl, TR(p.x, .75, p.z, 0, .62, 1.5, .62), '#c4281f'); S(G.ball, TR(p.x, 1.5, p.z, 0, .7, .3, .7), '#c4281f'); S(G.cyl, TR(p.x, .08, p.z, 0, .68, .16, .68), '#201d1d'); }
+  { const [x, z] = place.box ? M.toW(...place.box) : spot(M.eastMain, 13, 1, .6), p = { x, z }; info.box = [x, z]; if (village) { const n = near(x, z, w => w.kind === 'road'), m = TR(x, 0, z, Math.atan2(n.px - x, n.pz - z)); S(G.pole, TR(x, .5, z, 0, .12, 1, .12), '#201d1d'); S(G.round, m.clone().multiply(TR(0, 1.2, 0, 0, .44, .72, .4)), '#c4281f'); S(G.box, m.clone().multiply(TR(0, 1.4, .2, 0, .28, .06, .03)), '#201d1d'); S(G.box, m.clone().multiply(TR(0, 1.12, .2, 0, .24, .24, .02)), '#f7f4ea'); } else { S(G.cyl, TR(p.x, .75, p.z, 0, .62, 1.5, .62), '#c4281f'); S(G.ball, TR(p.x, 1.5, p.z, 0, .7, .3, .7), '#c4281f'); S(G.cyl, TR(p.x, .08, p.z, 0, .68, .16, .68), '#201d1d'); } }
   // yellow salt bins
   for (const [x, z, ry] of salt) { const A = (a, b, c, w, h, d, col, rx = 0) => S(G.box, TR(x, 0, z, ry).multiply(TR(a, b, c, 0, w, h, d, rx)), col); A(0, .3, 0, .92, .56, .5, '#e6b012'); A(0, .05, 0, .8, .1, .4, '#b98a08'); A(0, .63, .01, 1, .1, .58, '#f2c21f', .14); A(0, .6, .3, .3, .05, .05, '#2b2a28');
     const p = new T.Mesh(new T.PlaneGeometry(.6, .22), new T.MeshLambertMaterial({ map: label('SALT', 256, 96, (c, w, h, s) => { c.fillStyle = '#e6b012'; c.fillRect(0, 0, w, h); c.fillStyle = '#1b1b1b'; c.font = '800 74px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(s, w / 2, h / 2 + 4); }) })); p.position.set(x + Math.sin(ry) * .256, up(x, z) + .32, z + Math.cos(ry) * .256); p.rotation.y = ry; scene.add(p); }
@@ -255,6 +272,11 @@ export function build(scene) {
     else if (kind === 'waste_basket') { A(G.cyl, TR(0, .42, 0, 0, .46, .84, .46), '#2f4a3c'); A(G.cyl, TR(0, .88, 0, 0, .52, .1, .52), '#22352b'); A(G.box, TR(0, .7, .2, 0, .26, .12, .1), '#141a17'); }
     else if (kind === 'bicycle_parking') for (const k of [-.7, 0, .7]) { for (const q of [-.28, .28]) A(G.pole, TR(k, .3, q, 0, .06, .62, .06), '#b9bcbd'); A(G.box, TR(k, .62, 0, 0, .06, .06, .62), '#b9bcbd'); }
     else if (kind === 'recycling') ['#3d7a3f', '#2f5f93', '#8a4a6b'].forEach((c, i) => { A(G.round, TR((i - 1) * 1.05, .55, 0, 0, .92, 1.1, .92), c); A(G.cyl, TR((i - 1) * 1.05, .75, .46, 0, .24, .06, .24, Math.PI / 2), '#141516'); }); }
+  if (village) V.furnish(scene, { solid, info, homeAt, put, flat, label, houses, pick, onHard: (x, z) => hard(x, z) || onStrip(x, z, .2), spare: (x, z, m) => !within(tarred, x, z) && !within(paved, x, z) && !inWood(x, z) && !onStrip(x, z, m) && !land.some(p => inside(p, x, z)) && !trees.some(t => Math.hypot(t.x - x, t.z - z) < m) && !M.stream.pts.some(p => Math.hypot(p[0] - x, p[1] - z) < m + 1) && !isPlay(x, z) && [...village.bowls, ...village.tennis].every(q => Math.hypot((q[0] + q[4]) / 2 - x, (q[1] + q[5]) / 2 - z) > 20 + m) });
+  // where a lane that isn't yours joins, a cone on each side of its mouth
+  if (village) for (const w of M.outer) for (const e of [0, 1]) { const at = (d, u) => w.at(e ? w.len - d : d, u), hits = d => { const p = at(d, 0); return near(p.x, p.z, q => q.kind === 'road').d; }; if (hits(0) > .6 || M.gates.some(g => Math.hypot(g.x - at(0, 0).x, g.z - at(0, 0).z) < 7)) continue; let d = 0; while (hits(d) < .5 && d < 9) d += .2; for (const u of [-1, 1]) { const { x, z } = at(d, u * Math.max(.5, w.hw - .35)); if (near(x, z, q => q.kind === 'road').d < .25 || homeAt(x, z, .2)) continue; solid.add(G.box, TR(x, .1, z, .3, .42, .07, .42), '#d9541f'); solid.add(G.cone, TR(x, .42, z, 0, .34, .66, .34), '#ea6a24'); solid.add(G.cyl, TR(x, .4, z, 0, .21, .13, .21), '#f7f4ea'); } }
+  if (Water.any) {
+    Water.furnish({ solid, X, info, over: crossed, clear: (x, z) => Math.hypot(x - info.bridge.x, z - info.bridge.z) > 1.9 && !homeAt(x, z, .3) }); }
   solid.meshes(mats.solid).forEach(o => scene.add(o)); win.meshes(mats.glass, false).forEach(o => scene.add(o)); X.into(scene);
   { const [x, z] = place.signAt ? spot(M.eastMain, M.eastMain.nearS(...M.toW(...place.signAt[0])), place.signAt[1], .75, 1.1) : spot(M.eastMain, 7, -1, .75, 1.1); info.sign = [x, z]; scene.add(nameplate(x, z, M.VIEW + .05)); }   // one sign, where you turn in
   if (!place.turnBack) { const g = M.gates[0], [x, z] = spot(M.eastMain, 3.9, -1, .5, .5), o = new T.Group(), b = new Batch(); info.giveWay = [x, z]; b.add(G.box, TR(0, .85, 0, 0, .09, 1.7, .09), '#8d9092'); o.add(b.mesh());
@@ -263,9 +285,9 @@ export function build(scene) {
 
   // ---------- plant everything
   const cr = rng(5), broad = [canopyGeo(cr, 96, .92), canopyGeo(cr, 84, 1.12)], tuft = canopyGeo(cr, 34, .8), pineG = (() => { const b = new Batch(); [[1.0, 1.25, .1], [.8, 1.15, .85], [.58, 1.05, 1.55], [.36, .9, 2.2]].forEach(([w, h, y], i) => { const g = G.cone.clone(), p = g.attributes.position; for (let k = 0; k < p.count; k++) if (p.getY(k) < 0) { const a = Math.atan2(p.getX(k), p.getZ(k)), q = 1 + .18 * Math.sin(a * 6 + i); p.setX(k, p.getX(k) * q); p.setZ(k, p.getZ(k) * q); p.setY(k, p.getY(k) - .1 * Math.sin(a * 6 + i)); } g.computeVertexNormals(); b.add(g, TR(0, y + h / 2, 0, i, w * 2, h, w * 2), ['#5c7a4c', '#688757', '#769462', '#83a06d'][i]); }); return b.mesh().geometry; })(), trunkG = (() => { const g = new T.CylinderGeometry(.55, 1, 1, 7).toNonIndexed(); g.translate(0, .5, 0); g.setAttribute('color', new T.Float32BufferAttribute(new Float32Array(g.attributes.position.count * 3).fill(1), 3)); return g; })();
-  const kinds = new Map(), into = (geo, mat, m, c) => { let q = kinds.get(geo); if (!q) kinds.set(geo, q = { geo, mat, l: [] }); m.elements[13] += up(m.elements[12], m.elements[14]); q.l.push([m, c]); }, gold = ['#f0a428', '#e8842a', '#d9622a', '#f2bb3c', '#c94f26', '#e0962f', '#b8b041', '#f5c851'], col = c => new T.Color(c).multiplyScalar(.92 + r() * .2);
-  for (const t of trees) {
-    const ry = r() * 6.28;
+  const kinds = new Map(), into = (geo, mat, m, c) => { let q = kinds.get(geo); if (!q) kinds.set(geo, q = { geo, mat, l: [] }); m.elements[13] += up(m.elements[12], m.elements[14]) - Water.dug(m.elements[12], m.elements[14]); q.l.push([m, c]); }, gold = ['#f0a428', '#e8842a', '#d9622a', '#f2bb3c', '#c94f26', '#e0962f', '#b8b041', '#f5c851'], col = c => new T.Color(c).multiplyScalar(.92 + r() * .2);
+  for (const t_ of trees) {
+    const ry = r() * 6.28, t = Water.inWater(t_.x, t_.z, .35) ? { ...t_, ...Water.ashore(t_.x, t_.z) } : t_;   // nothing grows in the water
     if (t.k) { const s = t.r * .62, sy = t.top ? (t.top - .6) / 3.1 : s * 1.75; into(pineG, mats.trunk, TR(t.x, .6, t.z, ry, s, sy, s), col('#ffffff')); into(trunkG, mats.trunk, TR(t.x, 0, t.z, ry, .16, 1 + sy * .3, .16), col('#6b4a35')); continue; }
     if (t.sp === 'p') {                                       // Scots and Corsican pine: a tall warm trunk with dark cushions on top
       const s = t.r * .8, h = t.top ? Math.max(1.6, t.top - s * 1.1) : 3.1 + t.r * .7; into(trunkG, mats.trunk, TR(t.x, 0, t.z, ry, .17, h + s * .4, .17), col('#a8623f')); const c = pick(['#5b7046', '#4f6644', '#667a4a']);
@@ -276,7 +298,8 @@ export function build(scene) {
     const c = birch ? pick(['#f5c851', '#f2bb3c', '#dcc04a']) : pick(t.sp === 'o' ? ['#b9772e', '#c98a34', '#a8652c'] : t.sp === 'r' ? ['#d0402a', '#e0603a', '#c23a3c', '#e8802f'] : t.sp === 'g' ? ['#f0b83a', '#e3c04a', '#d9a02f'] : gold), v = r() < .5 ? 0 : 1; into(broad[v], mats.canopy, TR(t.x, mid, t.z, ry, s, sy, s), col(c));
     if (t.r > 2 && !birch) into(broad[v], mats.canopy, TR(t.x + Math.cos(ry) * s * .72, mid - sy * .4, t.z + Math.sin(ry) * s * .72, ry, s * .62), col(c));
   }
-  for (const b of bushes) into(tuft, mats.canopy, TR(b.x, b.r * .45, b.z, r() * 6, b.r * 1.3, b.r, b.r * 1.3), col(pick(b.hedge ? ['#55702f', '#5f7a35'] : b.w ? ['#b5622c', '#9c5a2e', '#7f7a37', '#c07a35'] : ['#6d7d38', '#7c8a3f', '#a8683a'])));
+  for (const b_ of bushes) { const b = Water.inWater(b_.x, b_.z, .5) ? { ...b_, ...Water.ashore(b_.x, b_.z, .7) } : b_; into(tuft, mats.canopy, TR(b.x, b.r * .45, b.z, r() * 6, b.r * 1.3, b.r, b.r * 1.3), col(pick(b.hedge ? ['#55702f', '#5f7a35'] : b.w ? ['#b5622c', '#9c5a2e', '#7f7a37', '#c07a35'] : ['#6d7d38', '#7c8a3f', '#a8683a']))); }
+  if (info.reeds?.length) { const g = Water.rushes(), q = rng(31), l = info.reeds.map(([x, z, y, k]) => [TR(x, y, z, q() * 6.28, k * (.85 + q() * .3), k, k), new T.Color('#fff').multiplyScalar(.85 + q() * .3)]); kinds.set(g, { geo: g, mat: mats.trunk, l }); }
   info.grove = new Grove(scene, [...kinds.values()].map(q => [q.geo, q.mat, q.l]));
   info.trees = trees; info.lampAt = lampAt; info.houses = houses; info.homeAt = homeAt; info.surveyed = surveyed;
 
@@ -311,7 +334,7 @@ export function makeLeaves(info) {
     for (let k = 0; k < 4; k++) { const u = tr() < .35 ? t.between + (tr() - .5) * .4 : t.inner ? (tr() - .5) * .4 : t.h - .04 - tr() * .25, o = t.sd * u - t.sd * t.u, a = x + t.p.dz * o, b = z - t.p.dx * o; if (!on(a, b) || hid(a, b) || M.held(a, b) <= .1 || near(a, b, M.tarmac).w.side !== L.side[i]) continue; L.x[i] = a; L.z[i] = b; break; }
   }
   // ---------- leaves washed down to each drain and stuck there
-  const dr = rng(808), clog = drains.map(([x, z, nx, nz], k) => { const ids = [], q = near(x, z, M.tarmac), on = k === drains.length - 1; for (let i = 0, n = Math.round(26 * flows[k]); i < n; i++) { const u = (dr() + dr() - 1) * (on ? .6 : 1.25 * flows[k]), v = on ? (dr() + dr() - 1) * .6 : dr() * dr() * .95 - .15, a = x + nz * u + nx * v, b = z - nx * u + nz * v, n = near(a, b, M.tarmac); if (!n.w || n.d > -.06) continue; const free_ = !hid(a, b); push(a, b, .09 + .16 * Math.exp(-(u * u + v * v) * 3) * dr(), (q.w || n.w).side, free_ ? 1 : 0); if (free_) ids.push(L.x.length - 1); } return ids; });
+  const dr = rng(808), clog = drains.map(([x, z, nx, nz], k) => { const ids = [], q = near(x, z, M.tarmac), on = M.paths.length && k === drains.length - 1; for (let i = 0, n = Math.round(26 * flows[k]); i < n; i++) { const u = (dr() + dr() - 1) * (on ? .6 : 1.25 * flows[k]), v = on ? (dr() + dr() - 1) * .6 : dr() * dr() * .95 - .15, a = x + nz * u + nx * v, b = z - nx * u + nz * v, n = near(a, b, M.tarmac); if (!n.w || n.d > -.06) continue; const free_ = !hid(a, b); push(a, b, .09 + .16 * Math.exp(-(u * u + v * v) * 3) * dr(), (q.w || n.w).side, free_ ? 1 : 0); if (free_) ids.push(L.x.length - 1); } return ids; });
   // ---------- and gathered in the dips where rain stands with no drain to take it
   for (const [x, z, size] of dips) { const ids = [], R = .8 + 1.3 * size; for (let i = 0, n = 16 + Math.round(48 * size); i < n; i++) { const t = dr() * 6.283, d = Math.sqrt(dr()) * R, a = x + Math.cos(t) * d, b = z + Math.sin(t) * d, q = near(a, b, M.tarmac); if (!q.w || q.d > -.06) continue; const free_ = !hid(a, b); push(a, b, .08 + .05 * dr(), q.w.side, free_ ? 1 : 0); if (free_) ids.push(L.x.length - 1); } clog.push(ids); }
   // ---------- deep banks: where the wind has piled everything against the kerb, and right across a path or two
@@ -320,12 +343,13 @@ export function makeLeaves(info) {
     const p = w.at(s, sd * w.hw * .7), n = near(p.x, p.z, M.tarmac), e = sd ? M.rim(w, s, sd) : w.hw; if (n.w !== w || e > w.hw + .8 || [-5, 5].some(o => { const e = w.at(s + o, sd * w.hw * .7); return near(e.x, e.z, q => M.tarmac(q) && q !== w).d < 1; }) || info.standing.some(o => Math.hypot(o.x - p.x, o.z - p.z) < 7)) continue;
     const q = w.at(s, sd * (w.hw + 1.5)); cand.push({ w, s, sd, e, x: p.x, z: p.z, v: lump(p.x, p.z) / 5 + info.litter(q.x, q.z) * 1.2 + sheltered(p.x, p.z) * 1.1 + b() * .4 });
   }
-  cand.sort((p, q) => q.v - p.v); for (const c of cand) if (banks.length < 22 && banks.every(o => Math.hypot(o.x - c.x, o.z - c.z) > (banks.length < 9 ? 15 : 19))) { c.h = banks.length < 8 ? 1.15 : .7 + b() * .3; c.l = 3.2 + b() * 2.2 + (banks.length < 8 ? 1 : 0); banks.push(c); }
+  cand.sort((p, q) => q.v - p.v); for (const c of cand) if (banks.length < (village ? 40 : 22) && banks.every(o => Math.hypot(o.x - c.x, o.z - c.z) > (banks.length < 9 ? 15 : 19))) { c.h = banks.length < 8 ? 1.15 : .7 + b() * .3; c.l = 3.2 + b() * 2.2 + (banks.length < 8 ? 1 : 0); banks.push(c); }
   for (const c of banks) for (let i = 0, n = Math.round(c.l * (c.sd ? 62 : 48)); i < n; i++) {
     const u = b() * 2 - 1, v = c.sd ? b() : b() * 2 - 1, wob = Math.sin(c.s + u * 5) * .22, off = c.sd ? c.sd * (.75 + wob + v * (c.e - .45 - wob)) : v * (c.w.hw + .1), p = c.w.at(c.s + u * c.l, off), n = near(p.x, p.z, M.tarmac);
     if (n.w !== c.w || n.d > .3 || hid(p.x, p.z)) continue;
     const e = Math.pow(1 - u * u, .7) * (c.sd ? (v < .7 ? v / .7 : (1 - v) / .3 * .6 + .4) : 1 - v * v * .6), h = c.h * e * e * (3 - 2 * e) * (.85 + .15 * Math.sin(u * 9 + c.s)); push(p.x, p.z, .1 + h * (.75 + b() * .3), c.w.side, 1); bank[L.x.length - 1] = Math.max(.02, h);
   }
   const wet = L.x.map((x, i) => bank[i] ? 0 : info.puddles.some(p => Math.hypot(p.x - x, p.z - L.z[i]) < p.R * .72) ? 1 : 0);
+  if (Water.any) L.x.forEach((x, i) => { if (!L.tar[i]) L.y[i] -= Water.sunk(x, L.z[i]); });   // those by the water lie on its banks or float
   return { ...L, wet, n: L.x.length, targets: L.tar.reduce((a, b) => a + b, 0), first, bank, banks, clog };
 }

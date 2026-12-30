@@ -1,6 +1,6 @@
 # Cozy Council
 
-A cosy street sweeping game set on Quintilis, Holbeck and Tawny Owl Square, three real places in Bracknell, in autumn. By [Nathan Pitman](https://nathanpitman.com).
+A cosy street sweeping game set on Quintilis, Holbeck and Tawny Owl Square, three real places in Bracknell, and in Parwich, a village in the Peak District, in autumn. By [Nathan Pitman](https://nathanpitman.com).
 
 Plain JavaScript modules and three.js, with nothing to build. Serve this folder and open `index.html`.
 

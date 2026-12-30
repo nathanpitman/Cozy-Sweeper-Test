@@ -51,6 +51,7 @@ export class Audio {
     if (name === 'sticker') { this.puff(t, .06, .16, 1800); [784, 988, 1175, 1568].forEach((f, i) => this.tone(f, t + .1 + i * .085, .7, .07)); this.tone(150, t + 1.55, .1, .16, 'triangle', this.sfx, this.revS, 90); }
     if (name === 'litter') { this.tone(1450, t, .07, .07, 'triangle', this.sfx, this.revS, 900); this.tone(1900, t + .07, .06, .05, 'triangle', this.sfx, this.revS, 1200); this.puff(t, .1, .08, 3200); }
     if (name === 'splash') { this.puff(t, .35, .12, 2600, 'bandpass'); this.puff(t + .06, .4, .06, 5000, 'highpass'); }
+    if (name.startsWith('bell')) { const [, n, v] = name.split(':').map(Number); for (let i = 0; i < n; i++) for (const [f, k, d] of [[1, 1, 5], [2, .6, 3.4], [2.4, .35, 2.4], [3, .22, 1.8], [4.1, .12, 1]]) this.tone(233 * f, t + i * 2.1, d, .06 * k * v, 'sine'); }   // the church clock
     if (name === 'tap') this.tone(520, t, .07, .05);
   }
   frame(dt, s) { // s: speed 0..1, brush 0..1, leaves per frame, near water 0..1, dusk 0..1
