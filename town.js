@@ -65,7 +65,7 @@ export function build(scene) {
   const tarred = rings(streets.others), hard = (x, z) => near(x, z).d < .05 || within(paved, x, z) || within(tarred, x, z), strips = [];
   const strip = (x0, z0, x1, z1, hw, c, y) => { const l = Math.hypot(x1 - x0, z1 - z0); if (l < .1) return; const dx = (x1 - x0) / l, dz = (z1 - z0) / l; paving.add(G.box, TR((x0 + x1) / 2, y, (z0 + z1) / 2, Math.atan2(dx, dz), hw * 2, .012, l), c); strips.push({ x0, z0, l, hw, dx, dz, y }); };
   const paveTo = (x, z, dx, dz, hw, max, stop) => { for (let t = .2; t < max; t += .15) { let n = 0; for (const k of [-1, 0, 1]) { const a = x + dx * t + dz * k * hw, b = z + dz * t - dx * k * hw; if (hard(a, b)) n++; else if (stop(a, b)) return 0; } if (n === 3) return t + .1; } return 0; };
-  const paving = new Batch(60), parked = []; info.plots = []; info.fronts = []; info.bases = [];
+  const paving = new Batch(60), parked = [], yard = []; info.plots = []; info.fronts = []; info.bases = [];
   houses.forEach((h, i) => {
     const m = TR(h.x, 0, h.z, Math.atan2(h.dx, h.dz)), A = (g, t, c) => solid.add(g, m.clone().multiply(t), c), W = (t, c) => win.add(G.box, m.clone().multiply(t), c), { wall, trim, roof } = styles[(h.b * 7) % 4], w = h.w, f = h.d / 2, garage = w < 3.3 || h.d < 2.6 || w * h.d < 13;
     const at = (a, b) => [h.x + h.dz * a + h.dx * b, h.z - h.dx * a + h.dz * b];                                                     // house-relative to map
@@ -114,8 +114,8 @@ export function build(scene) {
     const back = reach(-w * .4, w * .4, -1, 7), fb = wallAt(-w * .4, w * .4, -1);
     if (back > 1.6) { const y = -fb - back; plot.push([-w * .4, y], [w * .4, y]);
       if (h.pl < 0) { for (const x of [-w / 2, w / 2]) O(G.box, TR(x, .5, -fb - back / 2, 0, .08, 1, back), '#7c5b41'); O(G.box, TR(0, .5, y, 0, w, 1, .08), '#7c5b41'); }
-      if (back > 3.4 && r() < .5) { O(G.box, TR(w * .24, .75, y + 1, 0, 1.5, 1.5, 1.2), '#8a6547'); O(G.gable, TR(w * .24, 1.5, y + 1, 0, 1.7, .5, 1.5), '#5a4338'); }
-      else if (back > 2.6 && r() < .4) { for (const x of [-w * .32, w * .32]) O(G.pole, TR(x, .8, -fb - back * .5, 0, .06, 1.6, .06), '#ddd'); for (let k = 0; k < 3; k++) O(G.box, TR((k - 1) * w * .19, 1.2, -fb - back * .5, 0, .5, .6, .03), pick(['#f3ead8', '#d9775a', '#7fa3b5', '#e8c46a'])); } }
+      if (back > 3.4 && r() < .5) { yard.push([...at(w * .24, y + 1), 1.15]); O(G.box, TR(w * .24, .75, y + 1, 0, 1.5, 1.5, 1.2), '#8a6547'); O(G.gable, TR(w * .24, 1.5, y + 1, 0, 1.7, .5, 1.5), '#5a4338'); }
+      else if (back > 2.6 && r() < .4) { for (const q of [-.32, -.16, 0, .16, .32]) yard.push([...at(w * q, -fb - back * .5), .65]); for (const x of [-w * .32, w * .32]) O(G.pole, TR(x, .8, -fb - back * .5, 0, .06, 1.6, .06), '#ddd'); for (let k = 0; k < 3; k++) O(G.box, TR((k - 1) * w * .19, 1.2, -fb - back * .5, 0, .5, .6, .03), pick(['#f3ead8', '#d9775a', '#7fa3b5', '#e8c46a'])); } }
     info.plots.push(plot.map(([a, b]) => at(a, b)));
   });
   // ---------- garage rows round the back, and cars in the parking bays
@@ -138,6 +138,22 @@ export function build(scene) {
   const onStrip = (x, z, m = 0) => strips.some(d => { const a = x - d.x0, b = z - d.z0, t = a * d.dx + b * d.dz; return t > -m && t < d.l && Math.abs(a * d.dz - b * d.dx) < d.hw + m; });
   for (let i = trees.length - 1; i >= 0; i--) if ((!trees[i].sp || trees[i].sp === 'x') && onStrip(trees[i].x, trees[i].z, .3) && !hard(trees[i].x, trees[i].z)) trees.splice(i, 1);
   for (let i = bushes.length - 1; i >= 0; i--) if (onDrive(bushes[i].x, bushes[i].z, .3) || onStrip(bushes[i].x, bushes[i].z, .3)) bushes.splice(i, 1);
+  // ---------- round trampolines, in about one in six of the back gardens with room for one. Made up: no data says who has one
+  { const q = M.rng(613), net = new Batch(44, false, true), wall = new T.CylinderGeometry(.5, .5, 1, 20, 1, true).toNonIndexed(), drum = new T.CylinderGeometry(.5, .5, 1, 24).toNonIndexed(), hoop = new T.TorusGeometry(.5, .012, 5, 24).toNonIndexed(), edge = (o, x, z) => { let d = 99; for (let i = 0; i < o.length; i++) { const [a, b] = o[i], [c, e] = o[(i + 1) % o.length], u = c - a, v = e - b, t = Math.max(0, Math.min(1, ((x - a) * u + (z - b) * v) / (u * u + v * v || 1))); d = Math.min(d, Math.hypot(a + u * t - x, b + v * t - z)); } return d; }, back = []; info.trampolines = [];
+    houses.forEach(h => { if (h.pl < 0 || h.w < 3.3 || h.d < 2.6 || h.w * h.d < 13) return; const R = .88 + q() * .3, mx = houses.some(o => o !== h && o.pl === h.pl && o.w * o.d >= 13); let best = null; if (mx) return;
+      for (let b = h.d / 2 + R + .5; b < h.d / 2 + 13; b += .4) for (let a = -9; a <= 9; a += .4) { const x = h.x + h.dz * a - h.dx * b, z = h.z - h.dx * a - h.dz * b; if (!inside(land[h.pl], x, z) || homeAt(x, z, R + .35) || near(x, z).d < R + .5 || edge(land[h.pl], x, z) < R + .3 || onDrive(x, z, R + .2) || onStrip(x, z, R + .2) || within(paved, x, z) || [0, 1, 2, 3, 4, 5, 6, 7].some(k => within(tarred, x + Math.cos(k * .785) * (R + .1), z + Math.sin(k * .785) * (R + .1))) || isPlay(x, z) || yard.some(p => Math.hypot(p[0] - x, p[1] - z) < p[2] + R)) continue;
+        if (info.fences.some(([a, b, c, d]) => Math.abs(a - x) < 30 && Math.abs(b - z) < 30 && edge([[a, b], [c, d]], x, z) < R + .25)) continue; let gap = 9; for (const t of trees) gap = Math.min(gap, Math.hypot(t.x - x, t.z - z) - t.r); if (gap < R * .75) continue;   // out from under the trees
+        const s = Math.min(gap, 3) - Math.abs(a) * .12 - Math.abs(b - h.d / 2 - 3.2) * .25; if (!best || s > best.s) best = { x, z, R, s, h }; }
+      if (best) back.push(best); });
+    info.roomy = back.length; const n = Math.round(back.length / 6); for (let i = back.length - 1; i > 0; i--) { const j = q() * (i + 1) | 0; [back[i], back[j]] = [back[j], back[i]]; }
+    for (const near_ of [16, 9, 0]) for (const g of back) if (info.trampolines.length < n && !info.trampolines.includes(g) && info.trampolines.every(o => Math.hypot(o.x - g.x, o.z - g.z) > near_)) info.trampolines.push(g);   // spread out, not all in a row
+    for (const { x, z, R } of info.trampolines) { const y = up(x, z), pad = ['#4a97de', '#4a97de', '#55b56a', '#3f6fb8'][q() * 4 | 0], D = R * 2, A = (g, t, c) => solid.add(g, t, c); solid.flat = net.flat = y; const caged = q() < .75;
+      for (let k = 0; k < 6; k++) { const a = k * Math.PI / 3 + .3, c = Math.cos(a) * R * .93, s = Math.sin(a) * R * .93, drop = Math.max(0, y - up(x + c, z + s)); A(G.pole, TR(x + c, .22 - drop / 2, z + s, 0, .07, .46 + drop, .07), '#b9bcbd'); if (caged) A(G.pole, TR(x + Math.cos(a) * R, 1.12, z + Math.sin(a) * R, 0, .075, 1.35, .075), '#33475c'); }
+      A(drum, TR(x, .47, z, 0, D, .1, D), pad); A(drum, TR(x, .5, z, 0, D * .8, .07, D * .8), '#23252a');
+      for (let k = 0; k < 6; k++) { const a = q() * 6.3, d = Math.sqrt(q()) * R * .7; A(G.box, TR(x + Math.cos(a) * d, .55, z + Math.sin(a) * d, q() * 6, .15, .015, .1), ['#e97c1c', '#f2a51f', '#b8431f'][k % 3]); }
+      if (caged) { A(hoop, TR(x, 1.79, z, 0, D, D, D, Math.PI / 2), '#33475c'); net.add(wall, TR(x, 1.16, z, 0, D * .985, 1.26, D * .985), '#5b6b78'); } }
+    solid.flat = null; for (let i = bushes.length - 1; i >= 0; i--) if (info.trampolines.some(o => Math.hypot(o.x - bushes[i].x, o.z - bushes[i].z) < o.R + bushes[i].r)) bushes.splice(i, 1);
+    net.meshes(new T.MeshLambertMaterial({ vertexColors: true, transparent: true, opacity: .3, side: T.DoubleSide, depthWrite: false }), false, false).forEach(o => { o.renderOrder = 2; scene.add(o); }); }
   info.lots = lots; info.strips = strips; info.onDrive = onDrive; info.parked = parked;
   // ---------- ground maps: red = leaf litter, blue = road, plus a wide apron beyond them
   const W = M.SX, HH = M.SZ, data = new Uint8Array(W * HH * 4), lit = new Float32Array(W * HH), cut = new Uint8Array(W * HH);
