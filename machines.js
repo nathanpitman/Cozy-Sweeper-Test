@@ -2,28 +2,30 @@ import * as T from './lib/three.js';
 import { Batch, G, TR, mats } from './gfx.js';
 const glassM = new T.MeshLambertMaterial({ color: '#1b2630', transparent: true, opacity: .62, emissive: '#26333d' });
 const GREEN = '#4c9a3b', WHITE = '#f3f1ea', DARK = '#2b2d30';
-export const lampM = new T.MeshBasicMaterial({ color: '#fff3cf' }), beaconM = new T.MeshBasicMaterial({ color: '#ff9a2a' });
+export const lampM = new T.MeshBasicMaterial({ color: '#fff3cf' }), beaconM = new T.MeshBasicMaterial({ color: '#ff9a2a' }), beacon2M = beaconM.clone();
 const wheel = (b, x, z, r = .34, w = .28) => { b.add(G.cyl, TR(x, r, z, 0, r * 2, w, r * 2, 0, Math.PI / 2), '#1e1d1f'); b.add(G.cyl, TR(x + Math.sign(x) * w * .45, r, z, 0, r * 1.15, .06, r * 1.15, 0, Math.PI / 2), '#c9c7c0'); };
 
 // The sweeper: round headlight eyes, mirror ears, two yellow brushes. Faces +z.
-export function makeSweeper() {
+// The friend's one is the same machine with a blue stripe, hat and beacon.
+export function makeSweeper(second) {
+  const STRIPE = second ? '#2f7fc4' : GREEN, HAT = second ? '#2f7fc4' : '#b3352c';
   const g = new T.Group(), body = new T.Group(), b = new Batch(), A = (q, m, c) => b.add(q, m, c); g.add(body);
   A(G.round, TR(0, .55, -.35, 0, 1.36, .5, 2.5), DARK); wheel(b, -.62, -.95); wheel(b, .62, -.95); wheel(b, -.62, .55); wheel(b, .62, .55);
   A(G.round, TR(0, .82, .82, 0, 1.44, .5, .7), WHITE);                                             // nose
-  A(G.round, TR(0, 2.13, .35, 0, 1.42, .16, 1.36), WHITE);                                          // roof
+  A(G.round, TR(0, 2.13, .35, 0, 1.42, .16, 1.36), second ? STRIPE : WHITE);                                          // roof
   for (const x of [-.64, .64]) { A(G.box, TR(x, 1.55, .98, 0, .1, 1.15, .1, -.1), WHITE); A(G.box, TR(x, 1.5, -.25, 0, .1, 1.25, .12), WHITE); A(G.box, TR(x, 1.0, .35, 0, .09, .22, 1.2), WHITE); }
   A(G.box, TR(0, 1.1, -.3, 0, 1.3, 1.9, .1), WHITE); A(G.box, TR(0, .98, 1.17, 0, .5, .3, .06), DARK); A(G.cyl, TR(0, .98, 1.22, 0, .34, .2, .34, 0, Math.PI / 2), '#3a3d40');
   for (const x of [-.5, .5]) { A(G.cyl, TR(x, .9, 1.14, 0, .46, .14, .46, Math.PI / 2), '#dcd9d0'); A(G.ball, TR(x, 1.17, 1.13, 0, .15, .13, .1), '#ef7f1a'); }
-  for (const x of [-1, 1]) { A(G.box, TR(x * .84, 2.06, 1.0, 0, .42, .05, .05), DARK); A(G.round, TR(x * 1.04, 1.78, 1.02, x * -.15, .3, .56, .13), DARK); A(G.box, TR(x * .705, .95, .35, 0, .03, .12, 1.2), GREEN); }
+  for (const x of [-1, 1]) { A(G.box, TR(x * .84, 2.06, 1.0, 0, .42, .05, .05), DARK); A(G.round, TR(x * 1.04, 1.78, 1.02, x * -.15, .3, .56, .13), DARK); A(G.box, TR(x * .705, .95, .35, 0, .03, .12, 1.2), STRIPE); }
   A(G.box, TR(.62, .55, 1.25, 0, .1, .1, .6, 0, 0), DARK); A(G.box, TR(-.62, .55, 1.25, 0, .1, .1, .6), DARK);
   // driver with a bobble hat
-  A(G.round, TR(0, 1.12, .2, 0, .56, .6, .4), '#f08a1d'); A(G.ball, TR(0, 1.6, .24, 0, .38, .4, .38), '#e8b796'); A(G.ball, TR(0, 1.74, .22, 0, .42, .3, .42), '#b3352c'); A(G.ball, TR(0, 1.93, .22, 0, .15, .15, .15), '#f4ecdc'); A(G.cyl, TR(0, 1.25, .62, 0, .4, .04, .4, 1.1), '#1e1d1f');
+  A(G.round, TR(0, 1.12, .2, 0, .56, .6, .4), '#f08a1d'); A(G.ball, TR(0, 1.6, .24, 0, .38, .4, .38), '#e8b796'); A(G.ball, TR(0, 1.74, .22, 0, .42, .3, .42), HAT); A(G.ball, TR(0, 1.93, .22, 0, .15, .15, .15), '#f4ecdc'); A(G.cyl, TR(0, 1.25, .62, 0, .4, .04, .4, 1.1), '#1e1d1f');
   body.add(b.mesh());
   const gl = new T.Group(), P = (w, h, x, y, z, rx, ry) => { const m = new T.Mesh(new T.PlaneGeometry(w, h), glassM); m.position.set(x, y, z); m.rotation.set(rx, ry, 0); gl.add(m); }; P(1.2, 1.12, 0, 1.55, 1.04, -.1, 0); P(1.1, 1, .69, 1.58, .36, 0, Math.PI / 2); P(1.1, 1, -.69, 1.58, .36, 0, -Math.PI / 2); body.add(gl);
   for (const x of [-.5, .5]) { const e = new T.Mesh(new T.SphereGeometry(.17, 14, 10), lampM); e.scale.z = .5; e.position.set(x, .9, 1.21); body.add(e); }
-  const bc = new T.Mesh(new T.CylinderGeometry(.09, .11, .17, 10), beaconM); bc.position.set(-.35, 2.29, .1); body.add(bc);
+  const bc = new T.Mesh(new T.CylinderGeometry(.09, .11, .17, 10), second ? beacon2M : beaconM); bc.position.set(-.35, 2.29, .1); body.add(bc);
   // hopper, hinged at the back so it can tip
-  const hop = new T.Group(), hb = new Batch(); hop.position.set(0, .8, -1.55); hb.add(G.round, TR(0, .58, .6, 0, 1.4, 1.16, 1.22), WHITE); for (const y of [.42, .66, .9]) for (const x of [-.71, .71]) hb.add(G.box, TR(x, y, .6, 0, .03, .04, 1.1), '#cfccc2'); for (const x of [-.715, .715]) { hb.add(G.box, TR(x, .17, .6, 0, .03, .17, 1.12), GREEN); } hb.add(G.box, TR(0, .6, -.03, 0, 1.1, .8, .04), DARK); hop.add(hb.mesh()); body.add(hop);
+  const hop = new T.Group(), hb = new Batch(); hop.position.set(0, .8, -1.55); hb.add(G.round, TR(0, .58, .6, 0, 1.4, 1.16, 1.22), WHITE); for (const y of [.42, .66, .9]) for (const x of [-.71, .71]) hb.add(G.box, TR(x, y, .6, 0, .03, .04, 1.1), '#cfccc2'); for (const x of [-.715, .715]) { hb.add(G.box, TR(x, .17, .6, 0, .03, .17, 1.12), STRIPE); } hb.add(G.box, TR(0, .6, -.03, 0, 1.1, .8, .04), DARK); hop.add(hb.mesh()); body.add(hop);
   // brushes
   const brushes = [-1, 1].map(s => { const piv = new T.Group(), sp = new T.Group(), q = new Batch(); for (let i = 0; i < 30; i++) { const a = i / 30 * 6.283; for (const k of [0, 1]) q.add(G.box, TR(Math.cos(a + k * .1) * (.38 + k * .12), .16, Math.sin(a + k * .1) * (.38 + k * .12), -a, .1, .42, .055, 0, .62), (i + k) % 3 ? '#f4c21f' : '#d99f12'); } q.add(G.cyl, TR(0, .3, 0, 0, .74, .1, .74), DARK); q.add(G.cyl, TR(0, .4, 0, 0, .26, .16, .26), '#55595d'); q.add(G.box, TR(.2, .37, 0, 0, .12, .05, .12), '#d8d5cb'); sp.add(q.mesh()); piv.add(sp); piv.position.set(s * .68, .05, 1.62); g.add(piv); return { piv, sp, s }; });
   // headlights on the road: as wide as the sweeper's front where they start, then wider and fainter. The picture's top row is the near end
@@ -32,6 +34,7 @@ export function makeSweeper() {
   const beam = new T.Mesh(new T.PlaneGeometry(wide, len).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ map: new T.CanvasTexture(c), transparent: true, blending: T.AdditiveBlending, depthWrite: false, opacity: 0 })); beam.position.set(0, .11, 1.1 + len / 2); g.add(beam);
   return { g, body, hop, brushes, beam };
 }
+export const EXTRA = 3.8;   // how much longer the trailer is for two
 // Tipper van and trailer. Faces +z; the van group is the van alone.
 export function makeVan() {
   const van = new T.Group(), b = new Batch(), A = (q, m, c) => b.add(q, m, c);
@@ -41,9 +44,11 @@ export function makeVan() {
   const bed = -1.0; A(G.box, TR(0, .84, bed, 0, 1.8, .1, 2.7), '#6b6f72'); for (const x of [-.9, .9]) { A(G.box, TR(x, 1.2, bed, 0, .07, .7, 2.7), WHITE); A(G.box, TR(x * 1.045, 1.1, bed, 0, .02, .18, 2.6), GREEN); A(G.box, TR(x, 1.72, bed, 0, .05, .05, 2.7), '#9a9d9e'); for (let k = -1.3; k < 1.4; k += .52) A(G.box, TR(x, 1.55, bed + k, 0, .04, .36, .04), '#9a9d9e'); } A(G.box, TR(0, 1.3, bed + 1.33, 0, 1.8, .9, .07), WHITE); A(G.box, TR(0, 1.15, bed - 1.33, 0, 1.8, .6, .07), WHITE);
   A(G.box, TR(0, 2.24, 1.1, 0, .7, .1, .2), '#ff9a2a'); van.add(b.mesh());
   const heap = new T.Group(); heap.position.set(0, .88, bed); van.add(heap);
-  const tr = new T.Group(), t = new Batch(); t.add(G.box, TR(0, .42, 0, 0, 1.8, .12, 3.3), '#7d6a55'); for (const x of [-.95, .95]) { t.add(G.box, TR(x, .56, 0, 0, .08, .26, 3.3), '#4c5053'); wheel(t, x * 1.08, -.2, .3, .22); } t.add(G.box, TR(0, .42, 2.0, 0, .12, .1, 1.0), '#4c5053'); for (const x of [-.7, .7]) t.add(G.box, TR(x, .45, -1.68, 0, .3, .12, .05), '#b3261e'); tr.add(t.mesh());
+  // the trailer has a short deck for one sweeper and a long one for two, both hitched in the same place
+  const tr = new T.Group(), deck = (len, wheels) => { const t = new Batch(), mid = 1.65 - len / 2; t.add(G.box, TR(0, .42, mid, 0, 1.8, .12, len), '#7d6a55'); for (const x of [-.95, .95]) { t.add(G.box, TR(x, .56, mid, 0, .08, .26, len), '#4c5053'); for (const z of wheels) wheel(t, x * 1.08, z, .3, .22); } t.add(G.box, TR(0, .42, 2.0, 0, .12, .1, 1.0), '#4c5053'); for (const x of [-.7, .7]) t.add(G.box, TR(x, .45, 1.62 - len, 0, .3, .12, .05), '#b3261e'); const m = t.mesh(); tr.add(m); return m; }, short = deck(3.3, [-.2]), long = deck(3.3 + EXTRA, [-2, -2.75]); long.visible = false;
   const ramp = new T.Group(), q = new Batch(); for (const x of [-.55, .55]) { q.add(G.box, TR(x, 0, -.85, 0, .5, .06, 1.7), '#8f9497'); for (let k = .2; k < 1.7; k += .25) q.add(G.box, TR(x, .04, -k, 0, .5, .03, .05), '#5d6265'); } ramp.add(q.mesh()); ramp.position.set(0, .42, -1.65); tr.add(ramp);
-  return { van, heap, tr, ramp };
+  const stretch = on => { short.visible = !on; long.visible = on; ramp.position.z = on ? -1.65 - EXTRA : -1.65; };
+  return { van, heap, tr, ramp, stretch };
 }
 const skin = ['#e8b796', '#c98d67', '#8a5a3f', '#f0c9ac'];
 export function makePerson(i, small) {
