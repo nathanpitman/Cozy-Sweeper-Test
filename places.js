@@ -78,7 +78,7 @@ export const places = {
     outro: { x: 2, z: -2, across: 150, up: 225, yaw: -Math.PI / 2 },
     rounds: ['The square', 'The lanes'], next: 'The square’s looking good. Next, the lanes: Falcon Way, Blackcap Lane and Flycatcher Keep.',
     turnBack: 'This is as far as your patch goes, so turn round here.',
-    done: 'The square and the lanes are swept, and the van’s nicely full.', fact: 'Every street round here is named after a bird. A tawny owl’s “twit twoo” is usually two owls: one calls and the other answers.', legend: 'Leaves still to sweep. Dashed paths aren’t tarmac, so they stay leafy.', sticker: 'Sweep the square and the lanes',
+    done: 'The square and the lanes are swept, and the van’s nicely full.', fact: 'Every street round here is named after a bird. A tawny owl’s “twit twoo” is usually two owls: one calls and the other answers.', legend: 'Leaves still to sweep. Dashed paths aren’t tarmac, so they stay leafy.', sticker: 'Sweep the square and lanes',
   },
 };
 // which street is being played. The page remembers the choice and loads again to change it; the tools read STREET, for example STREET=holbeck

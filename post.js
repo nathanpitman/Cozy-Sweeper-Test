@@ -4,8 +4,11 @@ export class Post {
   constructor(r) {
     this.r = r; this.cam = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1); this.scene = new T.Scene();
     this.quad = new T.Mesh(new T.PlaneGeometry(2, 2), null); this.quad.frustumCulled = false; this.scene.add(this.quad);
+    // The sharp picture, drawn at four samples a pixel, packs red, green and blue into 32 bits where the phone can (R11F_G11F_B10F), half the usual 64.
+    // The blurred ones keep the finer kind: their small errors would add up from pass to pass and show as bands
+    const gl = r.getContext(), small = gl.getExtension('EXT_color_buffer_float') && gl.getInternalformatParameter(gl.RENDERBUFFER, gl.R11F_G11F_B10F, gl.SAMPLES)[0] >= 4 ? { type: 35899, format: 1022 } : {};
     const o = { type: T.HalfFloatType, minFilter: T.LinearFilter, magFilter: T.LinearFilter, depthBuffer: false };
-    this.main = new T.WebGLRenderTarget(4, 4, { ...o, depthBuffer: true, samples: 4 });
+    this.main = new T.WebGLRenderTarget(4, 4, { ...o, ...small, depthBuffer: true, samples: 4, resolveDepthBuffer: false });
     this.a = new T.WebGLRenderTarget(4, 4, o); this.b = new T.WebGLRenderTarget(4, 4, o); this.c = new T.WebGLRenderTarget(4, 4, o); this.d = new T.WebGLRenderTarget(4, 4, o);
     const vs = 'varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}';
     const AMT = 'uniform float focus,band,power;float amt(float y){return power*smoothstep(band,band+.42,abs(y-focus));}';

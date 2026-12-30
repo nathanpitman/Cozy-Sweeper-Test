@@ -159,15 +159,15 @@ const welded = new WeakMap(), weld = g => { let o = welded.get(g); if (o) return
   for (let k = 0; k < (g.index ? g.index.count : p.count); k++) { const i = g.index ? g.index.getX(k) : k, v = [p.getX(i), p.getY(i), p.getZ(i), n.getX(i), n.getY(i), n.getZ(i)], key = v.map(x => Math.round(x * 1e4)).join(); let j = at.get(key); if (j === undefined) { at.set(key, j = P.length / 3); P.push(v[0], v[1], v[2]); N.push(v[3], v[4], v[5]); } I.push(j); }
   o = new T.BufferGeometry(); o.setAttribute('position', new T.Float32BufferAttribute(P, 3)); o.setAttribute('normal', new T.Float32BufferAttribute(N, 3)); o.setIndex(I); welded.set(g, o); return o; };
 export class Batch {
-  // tight: corners shared and numbers packed small, for the big sets of houses. A set must stick to one or the other per material
+  // every shape's repeated corners are shared (see weld). tight: numbers packed small too, for the big sets of houses. A set must stick to one or the other per material
   constructor(cell = 0, ao = false, hill = false, tight = false) { this.tight = tight; this.cell = cell; this.ao = ao; this.hill = hill; this.flat = null;   // hill: stands on the ground, each corner following it, or all at one height when flat is set
     this.m = new Map(); }
   add(geo, mat, col, key) {
-    if (this.tight) geo = weld(geo); const P = geo.attributes.position, N = geo.attributes.normal, e = mat.elements;
+    geo = weld(geo); const P = geo.attributes.position, N = geo.attributes.normal, e = mat.elements;
     key ??= this.cell ? Math.floor(e[12] / this.cell) + ',' + Math.floor(e[14] / this.cell) : '0';
     let b = this.m.get(key); if (!b) this.m.set(key, b = { p: [], n: [], c: [], d: [], i: [] });
-    if (this.tight) { const o = b.p.length / 3; for (const k of geo.index.array) b.i.push(o + k); }
     _m.copy(mat).invert().transpose(); _c.set(col);
+    const first = b.p.length / 3; for (const j of geo.index.array) b.i.push(first + j);
     for (let i = 0; i < P.count; i++) {
       _p.fromBufferAttribute(P, i).applyMatrix4(mat); _n.fromBufferAttribute(N, i).transformDirection(_m);
       b.p.push(_p.x, _p.y + (this.hill ? this.flat ?? rise(_p.x, _p.z) : 0), _p.z); b.n.push(_n.x, _n.y, _n.z);
@@ -179,7 +179,7 @@ export class Batch {
     return [...this.m.values()].map(b => { const g = new T.BufferGeometry();
       if (this.tight) { const n = b.p.length / 3, pack = (Kind, src, k, top) => { const o = new Kind(n * 4); for (let i = 0; i < n; i++) { for (let j = 0; j < 3; j++) o[i * 4 + j] = Math.round(src[i * 3 + j] * (k[j] ?? k)); o[i * 4 + 3] = top; } return new T.BufferAttribute(o, 4, top > 0); };
         g.setIndex(n > 65535 ? new T.BufferAttribute(new Uint32Array(b.i), 1) : new T.BufferAttribute(new Uint16Array(b.i), 1)); g.setAttribute('normal', pack(Int8Array, b.n, 127, 127)); g.setAttribute('color', pack(Uint16Array, b.c, 65535, 65535)); if (b.d.length) g.setAttribute('det', pack(Int16Array, b.d, [1, 256, 256], 0)); }
-      g.setAttribute('position', new T.Float32BufferAttribute(b.p, 3)); if (!this.tight) { g.setAttribute('normal', new T.Float32BufferAttribute(b.n, 3)); g.setAttribute('color', new T.Float32BufferAttribute(b.c, 3)); }
+      g.setAttribute('position', new T.Float32BufferAttribute(b.p, 3)); if (!this.tight) { g.setAttribute('normal', new T.Float32BufferAttribute(b.n, 3)); g.setAttribute('color', new T.Float32BufferAttribute(b.c, 3)); g.setIndex(b.i); }
       const o = new T.Mesh(g, mat); o.castShadow = cast; o.receiveShadow = recv; return o; });
   }
   mesh(mat = mats.toy, cast, recv) { return this.meshes(mat, cast, recv)[0]; }
