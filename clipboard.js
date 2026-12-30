@@ -13,13 +13,13 @@ const pictures = {}, picture = p => {
   }
   return pictures[p.id].cloneNode(true);
 };
-const DONE = 90, says = at => at === undefined ? 'Not started yet' : `${at}% swept`;   // the game calls a street finished once nine tenths of each side is clear
+const says = at => at ? at.words : 'Not started yet';   // see drift.js. Once a street is finished it keeps its stamp, even as the leaves drift back
 
 export function clipboard({ swept, go, tap }) {
   const $ = id => document.getElementById(id), here = $('here'), sheet = $('board'), list = $('streets');
   const words = p => { const t = el('span', 'tx'); t.append(el('b', '', p.name), el('span', '', says(swept(p)))); return t; };
   const row = p => {
-    const b = el('button'), at = swept(p), t = words(p), bar = el('span', 'bar'), i = el('i'); i.style.width = (at || 0) + '%'; bar.append(i); t.append(bar); b.append(picture(p), t); if (at >= DONE) b.append(el('span', 'stamp', 'Done'));
+    const b = el('button'), at = swept(p), t = words(p), bar = el('span', 'bar'), i = el('i'); i.style.width = (at ? at.pct : 0) + '%'; bar.append(i); t.append(bar); b.append(picture(p), t); if (at?.done) b.append(el('span', 'stamp', 'Done'));
     b.setAttribute('aria-pressed', p === place); b.onclick = () => { if (p === place) { tap(); shut(); } else { t.children[1].textContent = 'On the way…'; go(p.id); } }; return b;
   };
   // drawn again whenever the title comes back, so the percentages are up to date

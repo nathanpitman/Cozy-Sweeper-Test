@@ -344,12 +344,21 @@ export function makeLeaves(info) {
     const q = w.at(s, sd * (w.hw + 1.5)); cand.push({ w, s, sd, e, x: p.x, z: p.z, v: lump(p.x, p.z) / 5 + info.litter(q.x, q.z) * 1.2 + sheltered(p.x, p.z) * 1.1 + b() * .4 });
   }
   cand.sort((p, q) => q.v - p.v); for (const c of cand) if (banks.length < (village ? 40 : 22) && banks.every(o => Math.hypot(o.x - c.x, o.z - c.z) > (banks.length < 9 ? 15 : 19))) { c.h = banks.length < 8 ? 1.15 : .7 + b() * .3; c.l = 3.2 + b() * 2.2 + (banks.length < 8 ? 1 : 0); banks.push(c); }
+  const inPile = [], pile = i => i < first ? -1 : inPile[i - first][0];
   for (const c of banks) for (let i = 0, n = Math.round(c.l * (c.sd ? 62 : 48)); i < n; i++) {
     const u = b() * 2 - 1, v = c.sd ? b() : b() * 2 - 1, wob = Math.sin(c.s + u * 5) * .22, off = c.sd ? c.sd * (.75 + wob + v * (c.e - .45 - wob)) : v * (c.w.hw + .1), p = c.w.at(c.s + u * c.l, off), n = near(p.x, p.z, M.tarmac);
     if (n.w !== c.w || n.d > .3 || hid(p.x, p.z)) continue;
-    const e = Math.pow(1 - u * u, .7) * (c.sd ? (v < .7 ? v / .7 : (1 - v) / .3 * .6 + .4) : 1 - v * v * .6), h = c.h * e * e * (3 - 2 * e) * (.85 + .15 * Math.sin(u * 9 + c.s)); push(p.x, p.z, .1 + h * (.75 + b() * .3), c.w.side, 1); bank[L.x.length - 1] = Math.max(.02, h);
+    const e = Math.pow(1 - u * u, .7) * (c.sd ? (v < .7 ? v / .7 : (1 - v) / .3 * .6 + .4) : 1 - v * v * .6), h = c.h * e * e * (3 - 2 * e) * (.85 + .15 * Math.sin(u * 9 + c.s)); push(p.x, p.z, .1 + h * (.75 + b() * .3), c.w.side, 1); bank[L.x.length - 1] = Math.max(.02, h); inPile.push([banks.indexOf(c), u, v]);
   }
+  // ---------- other places for them, for when they drift back (see drift.js). Each pile has up to three more spots of the same kind, on the same side of the street, and place 0 is where it starts
+  const sites = banks.map(c => [c]), used = banks.slice(); for (let t = 0; t < 3; t++) for (const s of sites) { const c = s[0], find = m => cand.find(q => q.w.side === c.w.side && !q.sd === !c.sd && used.every(u => Math.hypot(u.x - q.x, u.z - q.z) > m)), o = find(10) || find(5.5); if (o) { used.push(o); s.push({ ...o, l: c.l, h: c.h }); } }
+  const pileTo = (i, t) => { const [k, u, v] = inPile[i - first], c = sites[k][t]; for (let m = 1; m > .1; m *= .8) { const wob = Math.sin(c.s + u * m * 5) * .22, off = c.sd ? c.sd * (.75 + wob + v * m * (c.e - .45 - wob)) : v * m * (c.w.hw + .1), p = c.w.at(c.s + u * m * c.l, off), n = near(p.x, p.z, M.tarmac); if (n.w === c.w && n.d <= .3 && !hid(p.x, p.z) && M.held(p.x, p.z) > 0) return [p.x, p.z]; } return [c.x, c.z]; };
+  // a single leaf comes down near where another one lies, so it's still deepest under the trees and out of the wind, in patches that differ each time. It keeps to its own 12 m square, as the drawing needs
+  const inDrain = new Set(clog.flat()), squares = new Map(), square = (x, z, sd) => (Math.floor(x / 12) * 1000 + Math.floor(z / 12)) * 8 + sd, X = L.x.slice(), Z = L.z.slice();
+  const roams = i => i < first && L.tar[i] === 1 && !wet[i] && !inDrain.has(i);
+  const leafTo = (i, t) => { if (!squares.size) for (let j = 0; j < first; j++) if (roams(j)) { const k = square(X[j], Z[j], L.side[j]); squares.has(k) || squares.set(k, []); squares.get(k).push(j); }
+    const q = rng(i * 13 + t * 7919 + 1), k = square(X[i], Z[i], L.side[i]), l = squares.get(k); q(); for (let n = 0; n < 9; n++) { const j = l[q() * l.length | 0], x = X[j] + (q() - .5) * 1.4, z = Z[j] + (q() - .5) * 1.4; if (n < 6 && q() > .15 + 1.3 * Math.abs(Math.sin((x + z * .6) * .37 + t * 2.1) * Math.sin((x * .7 - z) * .33 + t * 4.7))) continue; if (square(x, z, L.side[i]) !== k || hid(x, z) || M.held(x, z) <= .1) continue; const e = near(x, z, M.tarmac); if (e.w && e.w.side === L.side[i] && e.d < -.06) return [x, z]; } return [X[i], Z[i]]; };
   const wet = L.x.map((x, i) => bank[i] ? 0 : info.puddles.some(p => Math.hypot(p.x - x, p.z - L.z[i]) < p.R * .72) ? 1 : 0);
   if (Water.any) L.x.forEach((x, i) => { if (!L.tar[i]) L.y[i] -= Water.sunk(x, L.z[i]); });   // those by the water lie on its banks or float
-  return { ...L, wet, n: L.x.length, targets: L.tar.reduce((a, b) => a + b, 0), first, bank, banks, clog };
+  return { ...L, wet, n: L.x.length, targets: L.tar.reduce((a, b) => a + b, 0), first, bank, banks, clog, sites, pile, pileTo, roams, leafTo };
 }
