@@ -8,6 +8,7 @@ import * as tallQ from './heights.js';
 import * as tallH from './holbeck/heights.js';
 import * as drainsQ from './drains.js';
 import * as drainsH from './holbeck/drains.js';
+import { sheltered, flows, dips } from './life.js';
 import { rise as up, drape, sheet } from './ground.js';
 import { Batch, G, TR, U, mats, ribbon, canopyGeo } from './gfx.js';
 const { near, inWood, inside, rng, place, streets } = M;
@@ -36,11 +37,11 @@ export function build(scene) {
   const size = { p: 1.7, c: 1.5, b: 1.45, o: 2.3, r: 1.25, g: 1.9 };
   // measured heights (see heights.js). Homes keep their true proportions; trees over 6 m are pressed down, so the tallest don't hide the street
   const treeTop = m => m < 6 ? Math.max(2.6, m * .86) : 5.16 + (m - 6) * .4;
-  for (const [i, [x, z, sp]] of green.trees.entries()) { const m_ = tall.councilTops[i] || 4; const n = near(x, z), m = n.w && n.d < .45 ? n.w.hw + .6 : 0, l = Math.hypot(x - n.px, z - n.pz) || 1, tx = m ? n.px + (x - n.px) / l * m : x, tz = m ? n.pz + (z - n.pz) / l * m : z; if (trees.some(t => Math.hypot(t.x - tx, t.z - tz) < .7)) continue; trees.push({ x: tx, z: tz, r: size[sp] * (.85 + r() * .25) * Math.min(1.25, .62 + m_ * .032), k: sp === 'c' ? 1 : 0, sp, top: treeTop(m_) }); }   // none in this version
+  for (const [i, [x, z, sp]] of green.trees.entries()) { const m_ = tall.councilTops[i] || 4; const n = near(x, z), m = n.w && n.d < .45 ? n.w.hw + .6 : 0, l = Math.hypot(x - n.px, z - n.pz) || 1, tx = m ? n.px + (x - n.px) / l * m : x, tz = m ? n.pz + (z - n.pz) / l * m : z; if (trees.some(t => Math.hypot(t.x - tx, t.z - tz) < .7)) continue; trees.push({ x: tx, z: tz, r: size[sp] * (.85 + r() * .25) * Math.min(1.25, .62 + m_ * .032), k: sp === 'c' ? 1 : 0, sp, top: treeTop(m_), m: m_ }); }   // none in this version
   info.council = trees.length;
   for (const [x, z, m] of tall.others) {                      // and every other tree the survey can see, with a crown that fits between its neighbours
     const n = near(x, z), g = n.w && n.d < .45 ? n.w.hw + .6 : 0, l = Math.hypot(x - n.px, z - n.pz) || 1, tx = g ? n.px + (x - n.px) / l * g : x, tz = g ? n.pz + (z - n.pz) / l * g : z; let gap = 9; for (const o of tall.others) if (o[0] !== x || o[1] !== z) gap = Math.min(gap, Math.hypot(o[0] - x, o[1] - z));
-    if (within(paved, tx, tz)) continue; trees.push({ x: tx, z: tz, r: Math.max(.75, Math.min(gap * .68, .75 + m * .105)) * (.92 + r() * .16), k: m > 6 && (within(copses, x, z) || M.woods.some(p => inside(p, x, z))) && r() < .16 ? 1 : 0, sp: 'x', top: treeTop(m) });
+    if (within(paved, tx, tz)) continue; trees.push({ x: tx, z: tz, r: Math.max(.75, Math.min(gap * .68, .75 + m * .105)) * (.92 + r() * .16), k: m > 6 && (within(copses, x, z) || M.woods.some(p => inside(p, x, z))) && r() < .16 ? 1 : 0, sp: 'x', top: treeTop(m), m });
   }
   const surveyed = trees.length;
   const isPlay = (x, z) => inside(M.playArea, x, z);
@@ -50,7 +51,7 @@ export function build(scene) {
   const inHome = (h, x, z, m) => { const a = x - h.x, b = z - h.z; return Math.abs(a * h.dx + b * h.dz) < h.d / 2 + m && Math.abs(a * h.dz - b * h.dx) < h.w / 2 + m; };
   const houses = homes.map(([x, z, dx, dz, w, d, b, k, row, ridge, pl]) => ({ x, z, dx, dz, w, d, b, k, row, ridge, pl })), hBins = new Map();
   houses.forEach(h => h.parts = []); parts.forEach(([i, x, z, w, d, big], k) => { const h = houses[i], a = x - h.x, b = z - h.z; h.parts.push({ of: h, x, z, w, d, dx: h.dx, dz: h.dz, big, a: a * h.dz - b * h.dx, b: a * h.dx + b * h.dz, top: tall.partTops[k] }); });
-  const sheds = garages.map(([x, z, dx, dz, w, d, m]) => ({ x, z, dx, dz, w, d, top: Math.max(1.9, m * .86) }));
+  const sheds = garages.map(([x, z, dx, dz, w, d, m]) => ({ x, z, dx, dz, w, d, top: Math.max(1.9, m * .86) })); info.sheds = sheds;
   [...houses.flatMap(h => [h, ...h.parts]), ...sheds].forEach(h => { for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) { const k = (Math.floor(h.x / 12) + i) * 1000 + Math.floor(h.z / 12) + j; hBins.has(k) || hBins.set(k, []); hBins.get(k).push(h); } });
   const homeAt = (x, z, m, skip) => (hBins.get(Math.floor(x / 12) * 1000 + Math.floor(z / 12)) || []).some(h => h !== skip && !(skip && h.of === skip) && inHome(h, x, z, m));
   const clear = (x, z, h) => { const n = near(x, z); return n.d > (n.w && n.w.kind === 'road' ? .3 : n.w && n.w.kind === 'outer' ? 1.45 : .45) && !homeAt(x, z, .12, h) && !isPlay(x, z) && !within(paved, x, z) && !M.stream.pts.some(p => Math.abs(p[0] - x) < 1.2 && Math.abs(p[1] - z) < 1.2); };
@@ -158,7 +159,8 @@ export function build(scene) {
   // ---------- ground maps: red = leaf litter, blue = road, plus a wide apron beyond them
   const W = M.SX, HH = M.SZ, data = new Uint8Array(W * HH * 4), lit = new Float32Array(W * HH), cut = new Uint8Array(W * HH);
   for (let j = 0; j < HH; j++) for (let i = 0; i < W; i++) { const x = M.X0 + i + .5, z = M.Z0 + j + .5; cut[j * W + i] = mown(x, z) ? 1 : 0; lit[j * W + i] = cut[j * W + i] ? .1 : inWood(x, z) || within(copses, x, z) ? .82 : .06; }
-  for (const t of trees) { if (t.k) continue; const R = t.r * 1.7; for (let j = Math.floor(t.z - R - M.Z0); j <= t.z + R - M.Z0; j++) for (let i = Math.floor(t.x - R - M.X0); i <= t.x + R - M.X0; i++) if (i >= 0 && j >= 0 && i < W && j < HH) { const d = Math.hypot(M.X0 + i + .5 - t.x, M.Z0 + j + .5 - t.z) / R; if (d < 1) lit[j * W + i] = Math.max(lit[j * W + i], (1 - d * d) * .78); } }
+  // big trees drop the most, and drop it furthest. m is the tree's measured height
+  for (const t of trees) { if (t.k) continue; const big = Math.min(1, (t.m || 5) / 18), R = t.r * (1.4 + big), much = .4 + .5 * big; for (let j = Math.floor(t.z - R - M.Z0); j <= t.z + R - M.Z0; j++) for (let i = Math.floor(t.x - R - M.X0); i <= t.x + R - M.X0; i++) if (i >= 0 && j >= 0 && i < W && j < HH) { const d = Math.hypot(M.X0 + i + .5 - t.x, M.Z0 + j + .5 - t.z) / R; if (d < 1) lit[j * W + i] = Math.min(.95, 1 - (1 - lit[j * W + i]) * (1 - (1 - d * d) * much)); } }
   for (let j = 0; j < HH; j++) for (let i = 0; i < W; i++) { let s = 0, n = 0; for (const [a, b] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) { const x = i + a, y = j + b; if (x >= 0 && y >= 0 && x < W && y < HH) { s += lit[y * W + x]; n++; } } const k = (j * W + i) * 4, d = near(M.X0 + i + .5, M.Z0 + j + .5, M.drivable).d; data[k] = s / n * 255; data[k + 1] = cut[j * W + i] * 255; data[k + 2] = Math.max(0, Math.min(1, .5 - d * .6)) * 255; data[k + 3] = 255; }
   const map = new T.DataTexture(data, W, HH, T.RGBAFormat); map.magFilter = map.minFilter = T.LinearFilter; map.needsUpdate = true; U.uMap.value = map; info.litter = (x, z) => lit[Math.max(0, Math.min(HH - 1, Math.floor(z - M.Z0))) * W + Math.max(0, Math.min(W - 1, Math.floor(x - M.X0)))];
   const ground = new T.Mesh(sheet(), mats.grass); ground.receiveShadow = true; scene.add(ground);
@@ -184,10 +186,11 @@ export function build(scene) {
     for (const [x, z, nx, nz] of drains) { const ry = Math.atan2(nx, nz); flat_(x, z, ry, .72, .5, .072, '#4a4c4e'); flat_(x, z, ry, .6, .38, .0745, '#141516'); for (let k = -2; k <= 2; k++) flat_(x + nz * k * .125, z - nx * k * .125, ry, .055, .4, .077, '#6d7073'); }
     for (const [x, z] of covers) { const ry = (x * 7 + z * 3) % 3; iron.add(disc, TR(x, .072, z, 0, .43, 1, .43), '#3d3f41'); iron.add(disc, TR(x, .0745, z, 0, .37, 1, .37), '#5a5c5d'); for (const [a, b] of [[-.16, -.16], [.16, -.16], [-.16, .16], [.16, .16], [0, 0]]) flat_(x + a * Math.cos(ry) + b * Math.sin(ry), z - a * Math.sin(ry) + b * Math.cos(ry), ry, .13, .13, .077, '#45474a'); }
     iron.meshes(mats.toy, false).forEach(o => { o.geometry = drape(o.geometry); scene.add(o); });
-    info.puddles = drains.map(([x, z, nx, nz], i) => { const p = [], c = [], on = i === drains.length - 1, A = on ? .7 : 2, B = on ? .7 : 1.15, a0 = on ? -Math.PI : 0, N = 16, at = (a, r) => { const u = Math.cos(a) * r * A, v = Math.sin(a) * r * B - (on ? 0 : .26); return [x + nz * u + nx * v, .068, z - nx * u + nz * v]; };
-      for (let k = 0; k < N; k++) for (let r = 0; r < 4; r++) { const a = a0 + (Math.PI - a0) * k / N, b = a0 + (Math.PI - a0) * (k + 1) / N, q = r / 4, s = (r + 1) / 4; for (const [e, g] of [[a, q], [b, s], [a, s], [a, q], [b, q], [b, s]]) { p.push(...at(e, g)); c.push(1, g, 0); } }
+    info.drains = drains.length; info.puddles = [...drains, ...dips].map(([x, z, nx, nz], i) => { const dip = i >= drains.length, size = dip ? nx : flows[i]; if (dip) { nx = 0; nz = 1; }   // the more rain comes down to it, the bigger the puddle. After the drains come the dips that have none
+      const p = [], c = [], on = dip || i === drains.length - 1, A = dip ? 1 + 1.5 * size : on ? .7 : 2 * size, B = dip ? A : on ? .7 : 1.15 * Math.min(1.25, size), a0 = on ? -Math.PI : 0, N = 16, at = (a, r) => { const u = Math.cos(a) * r * A, v = Math.sin(a) * r * B - (on ? 0 : .26); return [x + nz * u + nx * v, .068, z - nx * u + nz * v]; };
+      for (let k = 0; k < N; k++) for (let r = 0; r < 4; r++) { const a = a0 + (Math.PI - a0) * k / N, b = a0 + (Math.PI - a0) * (k + 1) / N, q = r / 4, s = (r + 1) / 4; for (const [e, g] of [[a, q], [b, s], [a, s], [a, q], [b, q], [b, s]]) { const q = at(e, g); p.push(...q); c.push(1, dip && near(q[0], q[2], M.tarmac).d > -.12 ? 2 : g, 0); } }
       const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(p.map((_, i) => i % 3 === 1 ? 1 : 0), 3)); g.setAttribute('color', new T.Float32BufferAttribute(c, 3));
-      const m = new T.Mesh(drape(g), mats.puddle); m.receiveShadow = true; m.renderOrder = 1; scene.add(m); const o = { x: x + nx * .35, z: z + nz * .35, level: 1, set(v) { o.level = v; m.visible = v > .01; const a = m.geometry.attributes.color; for (let i = 0; i < a.count; i++) a.setX(i, v); a.needsUpdate = true; } }; return o; }); }
+      const m = new T.Mesh(drape(g), mats.puddle); m.receiveShadow = true; m.renderOrder = 1; scene.add(m); const o = { x: x + (dip ? 0 : nx * .35), z: z + (dip ? 0 : nz * .35), R: Math.max(A, B), level: 1, set(v) { o.level = v; m.visible = v > .01; const a = m.geometry.attributes.color; for (let i = 0; i < a.count; i++) a.setX(i, v); a.needsUpdate = true; } }; return o; }); }
 
   // ---------- lamp posts, post box, bench, footbridge, play area
   const lampG = new Batch(60, false, true); for (const [lx, lz] of green.lights) {
@@ -244,14 +247,14 @@ export function build(scene) {
   return info;
 }
 
-// ---------- the leaves you sweep. Deepest under the real tree canopy and at the lettered spots on the plan.
+// ---------- the leaves you sweep. Deepest under the biggest trees, in corners out of the wind, and at the lettered spots on the Quintilis plan. Wet where the rain gathers.
 export function makeLeaves(info) {
   const r = rng(77), L = { x: [], z: [], y: [], side: [], tar: [] };
   const lump = (x, z) => { let d = 0; for (const [sx, sz, a] of M.spots) { d += a * Math.exp(-((x - sx) ** 2 + (z - sz) ** 2) / 75); } return d; };
   const push = (x, z, y, sd, tar) => { L.x.push(x); L.z.push(z); L.y.push(y); L.side.push(sd); L.tar.push(tar && M.held(x, z) > 0 ? 1 : 0); };
   const hid = (x, z) => info.standing.some(o => { const a = x - o.x, b = z - o.z, f = a * o.dx + b * o.dz, q = a * o.dz - b * o.dx; return Math.abs(f) < o.l && Math.abs(q) < o.w; });   // under a parked car or the van
   const lay = (w, x, z, side, m) => {   // side: 0 in the middle, 1 at the edge. m scales the chance of a leaf here
-    const clump = .55 + .9 * Math.abs(Math.sin((x + z) * .19) * Math.sin((x - z * .6) * .083 + 1.3)), dens = (1.0 + lump(x, z) + 3.2 * info.litter(x, z)) * clump * (.55 + 1.1 * side ** 3);
+    const clump = .55 + .9 * Math.abs(Math.sin((x + z) * .19) * Math.sin((x - z * .6) * .083 + 1.3)), dens = (1.6 + .5 * lump(x, z) + 1.3 * info.litter(x, z)) * (.3 + 1.5 * sheltered(x, z)) * clump * (.55 + 1.1 * side ** 3);
     for (let c = dens * m; c > 0 && r() < c; c--) { const a = x + (r() - .5) * .5, b = z + (r() - .5) * .5, n = near(a, b, M.tarmac); if (n.w === w && n.d < -.06 && M.held(a, b) > .1) push(a, b, .075 + r() * .05 + Math.min(.12, dens * .008), w.side, hid(a, b) ? 0 : 1); }
   };
   const lo = streets.drive[0][0]; let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (let i = 0; i < lo.length; i += 2) { x0 = Math.min(x0, lo[i]); x1 = Math.max(x1, lo[i]); z0 = Math.min(z0, lo[i + 1]); z1 = Math.max(z1, lo[i + 1]); }
@@ -262,12 +265,14 @@ export function makeLeaves(info) {
     if (n.d < .2 || r() > (n.d < 1.4 ? .1 : .05) + a * .9) continue; push(p.x, p.z, .05 + r() * .06, w.side, 0);
   }
   // ---------- leaves washed down to each drain and stuck there
-  const dr = rng(808), clog = drains.map(([x, z, nx, nz], k) => { const ids = [], q = near(x, z, M.tarmac), on = k === drains.length - 1; for (let i = 0; i < 26; i++) { const u = (dr() + dr() - 1) * (on ? .6 : 1.25), v = on ? (dr() + dr() - 1) * .6 : dr() * dr() * .95 - .15, a = x + nz * u + nx * v, b = z - nx * u + nz * v, n = near(a, b, M.tarmac); if (!n.w || n.d > -.06) continue; const free_ = !hid(a, b); push(a, b, .09 + .16 * Math.exp(-(u * u + v * v) * 3) * dr(), (q.w || n.w).side, free_ ? 1 : 0); if (free_) ids.push(L.x.length - 1); } return ids; });
+  const dr = rng(808), clog = drains.map(([x, z, nx, nz], k) => { const ids = [], q = near(x, z, M.tarmac), on = k === drains.length - 1; for (let i = 0, n = Math.round(26 * flows[k]); i < n; i++) { const u = (dr() + dr() - 1) * (on ? .6 : 1.25 * flows[k]), v = on ? (dr() + dr() - 1) * .6 : dr() * dr() * .95 - .15, a = x + nz * u + nx * v, b = z - nx * u + nz * v, n = near(a, b, M.tarmac); if (!n.w || n.d > -.06) continue; const free_ = !hid(a, b); push(a, b, .09 + .16 * Math.exp(-(u * u + v * v) * 3) * dr(), (q.w || n.w).side, free_ ? 1 : 0); if (free_) ids.push(L.x.length - 1); } return ids; });
+  // ---------- and gathered in the dips where rain stands with no drain to take it
+  for (const [x, z, size] of dips) { const ids = [], R = .8 + 1.3 * size; for (let i = 0, n = 16 + Math.round(48 * size); i < n; i++) { const t = dr() * 6.283, d = Math.sqrt(dr()) * R, a = x + Math.cos(t) * d, b = z + Math.sin(t) * d, q = near(a, b, M.tarmac); if (!q.w || q.d > -.06) continue; const free_ = !hid(a, b); push(a, b, .08 + .05 * dr(), q.w.side, free_ ? 1 : 0); if (free_) ids.push(L.x.length - 1); } clog.push(ids); }
   // ---------- deep banks: where the wind has piled everything against the kerb, and right across a path or two
   const b = rng(404), banks = [], cand = [], first = L.x.length, bank = new Array(first).fill(0);
   for (const w of [...M.roads, ...M.paths]) for (let s = 7; s < w.len - 6; s += 2) for (const sd of w.kind === 'path' ? [0] : [1, -1]) {
     const p = w.at(s, sd * w.hw * .7), n = near(p.x, p.z, M.tarmac), e = sd ? M.rim(w, s, sd) : w.hw; if (n.w !== w || e > w.hw + .8 || [-5, 5].some(o => { const e = w.at(s + o, sd * w.hw * .7); return near(e.x, e.z, q => M.tarmac(q) && q !== w).d < 1; }) || info.standing.some(o => Math.hypot(o.x - p.x, o.z - p.z) < 7)) continue;
-    const q = w.at(s, sd * (w.hw + 1.5)); cand.push({ w, s, sd, e, x: p.x, z: p.z, v: lump(p.x, p.z) / 5 + info.litter(q.x, q.z) * 1.4 + b() * .5 });
+    const q = w.at(s, sd * (w.hw + 1.5)); cand.push({ w, s, sd, e, x: p.x, z: p.z, v: lump(p.x, p.z) / 5 + info.litter(q.x, q.z) * 1.2 + sheltered(p.x, p.z) * 1.1 + b() * .4 });
   }
   cand.sort((p, q) => q.v - p.v); for (const c of cand) if (banks.length < 22 && banks.every(o => Math.hypot(o.x - c.x, o.z - c.z) > (banks.length < 9 ? 15 : 19))) { c.h = banks.length < 8 ? 1.15 : .7 + b() * .3; c.l = 3.2 + b() * 2.2 + (banks.length < 8 ? 1 : 0); banks.push(c); }
   for (const c of banks) for (let i = 0, n = Math.round(c.l * (c.sd ? 62 : 48)); i < n; i++) {
@@ -275,5 +280,6 @@ export function makeLeaves(info) {
     if (n.w !== c.w || n.d > .3 || hid(p.x, p.z)) continue;
     const e = Math.pow(1 - u * u, .7) * (c.sd ? (v < .7 ? v / .7 : (1 - v) / .3 * .6 + .4) : 1 - v * v * .6), h = c.h * e * e * (3 - 2 * e) * (.85 + .15 * Math.sin(u * 9 + c.s)); push(p.x, p.z, .1 + h * (.75 + b() * .3), c.w.side, 1); bank[L.x.length - 1] = Math.max(.02, h);
   }
-  return { ...L, n: L.x.length, targets: L.tar.reduce((a, b) => a + b, 0), first, bank, banks, clog };
+  const wet = L.x.map((x, i) => bank[i] ? 0 : info.puddles.some(p => Math.hypot(p.x - x, p.z - L.z[i]) < p.R * .72) ? 1 : 0);
+  return { ...L, wet, n: L.x.length, targets: L.tar.reduce((a, b) => a + b, 0), first, bank, banks, clog };
 }
