@@ -1,4 +1,4 @@
-# Cozy Sweeper
+# Cozy Council
 
 A cosy street sweeping game set on Quintilis and Holbeck, two real streets in Bracknell, in autumn. By [Nathan Pitman](https://nathanpitman.com).
 
