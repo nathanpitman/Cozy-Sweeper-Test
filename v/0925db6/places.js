@@ -91,9 +91,11 @@ export const places = {
   // a village in the Peak District, three rounds long. Its lanes, walls, hedges, ponds and stream come from data/parwich/ by way of tools/make-village.py. Metres here are British National Grid, from 418750, 354434
   parwich: {
     id: 'parwich', name: 'Parwich', town: 'Derbyshire Dales', key: 'parwich-demo', centre: [0, 0], world: [-200, -192, 464, 384], village: true, mapped: true, loads: 8.25,
+    wear: 1.9,                                                 // old lanes, much patched (Nathan's choice); the estates get the lighter .8
     words: 'cottage steeple chapel smithy creamery limestone trough stile orchard shepherd fleece tractor barley hayloft dovecote milepost quarry dale beck cowslip tearoom bunting skittle heather',
     sides: [], ends: ['W', 'r11'], calm: true, tracks: '', stream: '', outer: [], woods: [], canopies: '', singleTrees: [],
     power: [[-81.3, -50.9, 'hut', 1.22]],
+    shelters: [1],                                             // which bus stops have a shelter, counted in the order of `spots` in village.js (see busstops.js)
     playArea: '-13,116.5 -19,121 -17,128 -8,129 -5,121',
     // mud on the lanes from one field to the next: which road, then for each end how far along it, which side (1 is the left) and how far the way in leans along the road, in degrees
     trails: [[6, 74, -1, 0, 126, 1, 0], [10, 12, -1, -20, 56, -1, 10], [5, 87, -1, 20, 127, 1, 10]], tractor: [[1, 0], [2]],   // tractor: the lanes it comes in by and leaves by, either end of the main road, counted in outer
