@@ -1,5 +1,5 @@
 // Bus stops: a white flag on a post with a timetable, and a stone shelter where there is one.
-// Where they stand is OpenStreetMap's (bus_stop in a street's `spots`), and only stops that have a sign in real life are drawn: the national list of stops says which do (see docs/quintilis-inputs.md).
+// Where they stand is OpenStreetMap's (bus_stop in a village's `spots`) or the national list's (`stops` in places.js, on main roads), and only stops that have a sign in real life are drawn: the national list of stops says which do (see docs/quintilis-inputs.md).
 // The shelter by the green in Parwich was drawn by eye from a photograph; the photograph isn't used in the game. How the flags look is made up.
 import * as T from './lib/three.js';
 import * as M from './map.js';
@@ -20,8 +20,8 @@ const flag = () => {
 // Gives back the shelters and posts, for whatever is put in afterwards
 export function busStops({ scene, X, solid, stops, sheltered, taken }) {
   const out = [], mat = stops.length && (t => new T.MeshLambertMaterial({ map: t }))(flag());
-  stops.forEach(([, x0, z0], n) => {
-    const q = near(x0, z0, w => w.kind === 'road'), w = q.w, s0 = w.nearS(q.px, q.pz), side = Math.sign((x0 - q.px) * (w.at(s0, 1).x - w.at(s0, 0).x) + (z0 - q.pz) * (w.at(s0, 1).z - w.at(s0, 0).z)) || 1, roof = sheltered.includes(n); let at = null;
+  stops.forEach(([, x0, z0, main], n) => {   // main: on a main road, which isn't swept
+    const q = near(x0, z0, w => w.kind === (main ? 'outer' : 'road')), w = q.w, s0 = w.nearS(q.px, q.pz), side = Math.sign((x0 - q.px) * (w.at(s0, 1).x - w.at(s0, 0).x) + (z0 - q.pz) * (w.at(s0, 1).z - w.at(s0, 0).z)) || 1, roof = sheltered.includes(n); let at = null;
     for (const gap of [.75, .95, 1.2, 1.6, 2.1, 2.7]) for (let k = 0; k < 33 && !at; k++) {   // gap: from the edge of the road to the front of the shelter, or to the post
       const s = s0 + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * .25, r = M.rim(w, s, side) + gap, c = w.at(s, side * w.hw), b = w.at(s, side * (w.hw + 1)), ux = b.x - c.x, uz = b.z - c.z, o = w.at(s, 0), x = o.x + ux * (r + (roof ? D / 2 : 0)), z = o.z + uz * (r + (roof ? D / 2 : 0)), ry = Math.atan2(-ux, -uz), P = (a, d) => [x + Math.cos(ry) * a + Math.sin(ry) * d, z - Math.sin(ry) * a + Math.cos(ry) * d];
       let ok = true; if (roof) { for (let a = -W / 2 - .5; a <= W / 2 + .3 && ok; a += .3) for (let d = -D / 2 - .15; d <= D / 2 + .2 && ok; d += .25) { const [e, f] = P(a, d); ok = near(e, f).d > .35 && !taken(e, f, .2); } } else ok = near(x, z).d > .35 && !taken(x, z, .3);

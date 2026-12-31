@@ -110,6 +110,11 @@ diffuseColor.rgb*=tone;}` }),
 {vec2 p=vW.xz;float sw=smoothstep(.15,.8,texture2D(uTrail,wuv(p)).r+(vn(p*5.)-.5)*.35);vec2 q=mat2(.958,-.287,.287,.958)*p*1.15;q.x+=.5*mod(floor(q.y),2.);vec2 f=abs(fract(q)-.5);float j=smoothstep(.455,.49,max(f.x,f.y)),g=vn(p*22.)*.5+vn(p*57.)*.5;
  vec3 slab=mix(vec3(.52,.45,.37),vec3(.46,.37,.3),h1(floor(q)))*(.84+.3*g);slab=mix(slab,slab*.62,j);
  vec3 dirty=leafy(leafy(slab*.72,p,.2,4.6),p+3.7,.14,6.5);diffuseColor.rgb=mix(dirty,slab*1.06,sw);}` }),
+  // roads laid in small blocks, in the colour of each piece: Tawny Owl Square (see `paving` in make-streets.py). It lies over the plain tarmac and any cracks in it
+  pavers: L({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }, { ground: `
+{vec2 p=vW.xz;float sw=smoothstep(.15,.8,texture2D(uTrail,wuv(p)).r+(vn(p*5.)-.5)*.35);vec2 s=vec2(.44,.22),q=mat2(.788,-.616,.616,.788)*p,w=fwidth(q);float row=floor(q.y/s.y);vec2 g=vec2(q.x/s.x+mod(row,2.)*.5,q.y/s.y),a=1.-smoothstep(s*.25,s*.8,w),f=smoothstep(s*.5-.03-w,s*.5-.008,abs(fract(g)-.5)*s),r=h2(floor(g)+5.);
+ float n=vn(p*22.)*.5+vn(p*57.)*.5,b=vn(p*.6),k=a.x*a.y;vec3 c=diffuseColor.rgb*(.82+.26*n+.16*b);c*=mix(1.,.8+.38*r.x,k);c=mix(c,c*vec3(.8,.78,.84),step(.86,r.y)*.7*k);c*=1.-.42*max(f.x,f.y)*k;
+ float ty=texture2D(uTyre,wuv(p)).r;vec3 dirty=mix(c,vec3(.235,.205,.185)*(.8+.4*n),.3)*.8*(1.-.13*ty);dirty=leafy(dirty,p,.2*(1.-.9*ty),4.6);dirty=leafy(dirty,p+3.7,.16*(1.-.9*ty),6.5);diffuseColor.rgb=mix(dirty,c*1.05,sw);}` }),
   // cast concrete, as in the garage courts at Holbeck: big pale slabs with a dark joint round each, weeds in some of the joints, stains and old patches. The estate is laid out square to these two directions
   concrete: L({}, { ground: `
 {vec2 p=vW.xz;float sw=smoothstep(.15,.8,texture2D(uTrail,wuv(p)).r+(vn(p*5.)-.5)*.35);vec2 q=vec2(dot(p,vec2(.975,-.222))/4.4,dot(p,vec2(.222,.975))/4.4),f=abs(fract(q)-.5)*4.4,i=floor(q);float g=vn(p*22.)*.5+vn(p*57.)*.5,d=2.2-max(f.x,f.y)+(vn(p*6.)-.5)*.05,j=smoothstep(.075,.03,d);
