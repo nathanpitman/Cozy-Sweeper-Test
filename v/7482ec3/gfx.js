@@ -219,6 +219,36 @@ export function canopyGeo(r, n = 78, flat = 1) {              // fluffy ball of 
   g.setAttribute('uv', new T.Float32BufferAttribute(u, 2)); g.setAttribute('color', new T.Float32BufferAttribute(c, 3)); return g;
 }
 
+// ---- fir trees: the same idea with sprays of needles instead of leaves. The picture is one bough from above, trunk end on the left
+function needleTexture() {
+  const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'); let s = 11; const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  const stroke = (x, y, a, l, w, v) => { g.save(); g.translate(x, y); g.rotate(a); g.fillStyle = `rgb(${v},${v},${v})`; g.beginPath(); g.moveTo(0, -w * .4); g.quadraticCurveTo(l * .5, -w, l, 0); g.quadraticCurveTo(l * .5, w, 0, w * .4); g.fill(); g.restore(); };
+  for (let k = 0; k < 15; k++) for (const d of [-1, 1]) {                                    // side shoots, longest a third of the way out, each fringed with needles
+    const t = k / 14, x = 2 + t * 98, l = (t < .3 ? 34 + t * 85 : 60 * (1 - t) + 17) * (.88 + r() * .24), a = d * (1.02 - t * .5 + (r() - .5) * .16), v = 128 + r() * 55 | 0;
+    stroke(x, 64, a, l, 5, v); for (let i = 1; i < 6; i++) for (const e of [-1, 1]) { const q = i / 6 * l; stroke(x + Math.cos(a) * q, 64 + Math.sin(a) * q, a + e * .62, 13 - i, 2.7, Math.min(255, v + 25 + r() * 65) | 0); }
+  }
+  stroke(0, 64, 0, 126, 5, 205); g.fillStyle = '#ccc'; g.fillRect(0, 0, 10, 10);
+  const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.flipY = false; return t;
+}
+mats.fir = hook(new T.MeshLambertMaterial({ map: needleTexture(), alphaTest: .42, side: T.DoubleSide, vertexColors: true }), { fade: true, sway: true });
+
+export function firGeo(r, tiers = 9) {                       // rings of drooping boughs round a dark core, about 1 wide each way and 3.1 tall
+  const p = [], nn = [], u = [], c = [], TOP = 3.12, put = (x, y, z, n, s, t, k) => { p.push(x, y, z); nn.push(...n); u.push(s, t); c.push(k, k, k); };
+  for (let i = 0; i < 8; i++) { const [a, b] = [i, i + 1].map(k => k / 8 * Math.PI * 2), at = (q, R, y, k) => put(Math.sin(q) * R, y, Math.cos(q) * R, [Math.sin(q) * .9, .43, Math.cos(q) * .9], .03, .03, k); at(a, .66, .22, .2); at(b, .66, .22, .2); at(a, 0, 2.95, .42); }
+  for (let i = 0; i < tiers; i++) {
+    const t = i / (tiers - 1), y = .42 + 2.3 * Math.pow(t, .92), R = 1.12 * (1 - t) + .24, n = Math.round(11 - 6 * t), turn = i * 1.13;
+    for (let j = 0; j < n; j++) {
+      const a = turn + (j + (r() - .5) * .35) / n * Math.PI * 2, L = R * (.88 + r() * .24), w = Math.max(.17, L * Math.PI / n * 1.12), sx = Math.sin(a), sz = Math.cos(a), y0 = y + (r() - .5) * .09, k = (.66 + .3 * t) * (.86 + r() * .28);
+      // three places along the bough: at the trunk, where it bends, and the tip
+      const spine = [[.06, .3 * R + .1, .42], [.56, .1 * R + .03, .82], [1, -.24 * R, 1.22]].map(([d, h, sh], q) => [d * L, y0 + h, sh * k, q / 2]), [n0, up] = [.72, .69];
+      const V = ([d, h, sh, s], side) => put(sx * d + sz * w * side, h, sz * d - sx * w * side, [sx * n0 + sz * side * .35, up, sz * n0 - sx * side * .35], .02 + s * .96, .5 + side * .48, sh);
+      for (let q = 0; q < 2; q++) for (const [o, side] of [[0, -1], [1, -1], [1, 1], [0, -1], [1, 1], [0, 1]]) V(spine[q + o], side);
+    }
+  }
+  for (let i = 0; i < 3; i++) { const a = i * Math.PI / 3, x = Math.sin(a) * .13, z = Math.cos(a) * .13, n = [0, .8, .6], q = [[-1, 0], [1, 0], [1, 1], [-1, 0], [1, 1], [-1, 1]]; for (const [s, h] of q) put(x * s, 2.62 + h * (TOP - 2.62), z * s, n, .3 + h * .68, .5 + s * .3, .95 + h * .25); }   // the leading shoot
+  const g = new T.BufferGeometry(); for (const [k, l, n] of [['position', p, 3], ['normal', nn, 3], ['uv', u, 2], ['color', c, 3]]) g.setAttribute(k, new T.Float32BufferAttribute(l, n)); return g;
+}
+
 // ---- collects coloured shapes into a few big meshes
 const flatG = g => g.index ? g.toNonIndexed() : g;
 const taper = (tx, tz) => { const g = new T.BoxGeometry(1, 1, 1), p = g.attributes.position; for (let i = 0; i < p.count; i++) if (p.getY(i) > 0) { p.setX(i, p.getX(i) * tx); p.setZ(i, p.getZ(i) * tz); } const f = flatG(g); f.computeVertexNormals(); return f; };

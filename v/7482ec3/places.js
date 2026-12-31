@@ -1,5 +1,5 @@
 // Everything that belongs to one street and not to the game: where it is, what stands there and what it is called.
-// To add a street, add an entry here, put its data in data/<id>/ and site/<id>/, and see "Adding a street" in the README.
+// To add a street, add an entry here, put its data in data/<id>/ and site/<id>/, and see the checklist in docs/map-rules.md.
 // Roads and paths (c) OpenStreetMap contributors, ODbL. Tree canopy: National Trees Outside Woodland Map v1 (c) Forestry Commission 2025, OGL v3.
 // All positions are in metres (x east, y south). Lines are "M x y L x y ..." and outlines "x,y x,y ...".
 // waits: where the sweeper is parked on the title screen: metres past the van, how far across the road to look for the nearest kerb, 1 to face back the way it came
@@ -141,7 +141,7 @@ export const depot = {
   map: { x: [-44, 46], z: [-34, 34], turn: 0 }, outro: { x: 0, z: 0, across: 74, up: 84, yaw: 0 },
   rounds: ['The yard'], next: '', done: '', fact: 'The real depot is on Old Bracknell Lane West.', legend: 'Leaves. This is only practice, so sweep as many as you like.', sticker: '', turnBack: 'The gates are for the van.',
 };
-// the order of the streets, quickest first, by how long each takes to sweep and how far you drive (the README has the times).
+// the order of the streets, quickest first, by how long each takes to sweep and how far you drive (docs/game-guide.md has the times).
 // It is the order of the street picker and of "On to ..." after a shift, and a new player starts on the first. A street that isn't named here comes last
 const ORDER = ['tawnyowl', 'northcott', 'holbeck', 'quintilis', 'parwich'];
 for (const id of [...ORDER, ...Object.keys(places).filter(k => !ORDER.includes(k))]) { const p = places[id]; if (p) { delete places[id]; places[id] = p; } }
