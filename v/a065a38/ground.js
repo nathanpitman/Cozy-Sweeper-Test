@@ -4,10 +4,11 @@ import * as T from './lib/three.js';
 import * as quintilis from './hills.js';
 import * as holbeck from './holbeck/hills.js';
 import * as tawnyowl from './tawnyowl/hills.js';
+import * as northcott from './northcott/hills.js';
 import * as parwich from './parwich/hills.js';
 import { hills as depot } from './depot/data.js';
 import { place } from './places.js';
-const { step: C, x0, z0, nx, nz, changes } = { quintilis, holbeck, tawnyowl, parwich, depot }[place.id];
+const { step: C, x0, z0, nx, nz, changes } = { quintilis, holbeck, tawnyowl, parwich, northcott, depot }[place.id];
 const h = new Float32Array(nx * nz); { let v = 0; changes.forEach((d, i) => { v += d; h[i] = v / 100; }); }
 export const grid = { step: C, x0, z0, nx, nz };
 const lim = (v, n) => v < 0 ? 0 : v > n ? n : v;

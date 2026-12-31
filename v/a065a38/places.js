@@ -123,6 +123,36 @@ export const places = {
     turnBack: 'This is as far as your patch goes, so turn round here.',
     done: 'The green, the lanes and the school are swept, and the van’s nicely full.', fact: 'Nearly everything in Parwich is built of limestone from the hills around it. Parwich Hall stands out, because its front is red brick.', legend: 'Leaves still to sweep. Dashed paths aren’t tarmac, so they stay leafy.', sticker: 'Sweep all three rounds',
   },
+  northcott: {
+    greener: { greens: .5, verges: .5, borders: .45 },   // made-up planting on top of what the survey finds (see greenery.js)
+    power: [[897, 365, 'box', -.33], [1067.2, 270.7, 'box', 0], [1016.5, 135.3, 'box', 2.45], [817.2, 193.2, 'box', 0]],   // SSEN's, the last two moved up to 4 m on to the box or plot that the survey and the Land Registry show there
+    stops: [[985.5, 337.1], [1005, 350.4]],                    // bus stops on the main road, from the national list, which says both have a sign
+    id: 'northcott', name: 'Northcott', town: 'Bracknell', key: 'northcott-demo', oneFence: true, centre: [935, 385],
+    words: 'bracken teasel juniper larch spruce toadstool pinecone dormouse ferret stoat weasel bilberry gorse lichen satchel lunchbox gumboot raincoat flask woodpile campfire hillfort cagoule wigwam',
+    sides: [1, 2, 2, 1, 1, 1],
+    tracks: 'M777 399.5L810 411L867 433L883 442L908 450L921 455L945 467L979 477L1020 490L1037 489.5L1035.5 479L1030.8 467.5L1024.4 455.3', stream: '',   // the public footpath behind the homes (Footpath 22), and the way on to it from the south court
+    bark: true, shut: [['bollards', -50.05, -28.7, -2.356, 2.3, 0]],   // where the path goes on through the arch, on foot
+    outer: [['M610.9 241.4L653.1 258.2L696.4 269.3L756 276.7L786.1 281.2L827.8 292.3L846.1 297.5L929.1 325L987 341L1011.1 346.7L1033.5 350.6L1073.8 356.8L1150.7 363.3L1205.6 365L1265.3 361.1', 3.2], ['M437.8 455.8L703.1 408.2L722.8 405.1L750.9 407.9L797.4 422.5L976.6 488.3L1131.8 545.9L1182.9 549.7', 3], ['M1033.5 350.6L1035.8 325.5L1036.8 298.8L1044.9 268.8L1047.3 253.3L1039.9 222.9', 2.6], ['M929.1 325L931.9 316.2L940.2 287.8L947.6 270.7L968.9 248.7L999.8 190.3L1001.7 172.7L996.4 118.5', 2.6]],
+    woods: ['763.5,387 788.3,333 795,313.9 804,308 778,372 772,396 791.7,392.1 850,414 920,440 1035.7,486.6 1074.3,387.2 1076.4,363.8 1217.3,373 1307,513 1184,760 735,760 700,420', '822.5,259.9 816.7,278.3 841.3,290.6 849.6,277.4 940.3,79.5 911.8,83.4 883,156.5 870.3,185.4 838.7,244.4'],
+    playArea: '1144,201 1154,201 1156,207 1150,212 1143,209',
+    canopies: '', singleTrees: [],
+    spots: [],                                                 // none by hand: the trees and the wind decide (see life.js)
+    view: 2.95,                                                // from the north, where Northcott leaves Ringmead, looking up towards the woods
+    vanAt: [992, 381], waits: [4, -2, 1], parkedFrom: [1012.5, 421.5], bridgeAt: null,
+    drives: true, anyDrive: true, narrow: 2.6, tallest: 13, drawn: [134, 150],
+    estate: '786,380 806,330 850,302 935,334 990,352 1085,362 1085,410 1040,495 790,405',   // the homes that look like Northcott's (see NOR in town.js), as opposed to those across Ringmead
+    emptyBays: [[964, 358.9]],                                 // a car here would shut the brushes out of the corner of the next space
+    blocks: '#a48f7d',                                         // the parking bays are paved with blocks, not tarred
+    towers: [[842, 339], [862, 333], [896, 344]],              // where the three tall blocks with a way through stand in their terraces
+    route: [[1205.6, 365], [1150.7, 363.3], [1073.8, 356.8], [1033.5, 350.6], [1005, 345.5]],
+    folk: [['E', 40, 1, 2.9], ['W', 40, 1, 2.9], ['W', 120, -1, 2.9], ['r2', 25, 1, 2.9], ['p0', 20, 1, .3], ['r3', 25, -1, 1.2], ['r4', 20, 1, 1.2], ['E', 60, -1, 2.9]],
+    cats: [['r2', 20, .5], ['r4', 24, -.4]],
+    finds: [['A Roman coin', 'r2', 30, -1], ['A lost compass', 'W', 110, 1.1], ['A muddy frisbee', 'r4', 14, .8], ['A knitted hedgehog', 'E', 74, 1.1], ['A pair of tiny binoculars', 'p0', 26, .2], ['Somebody’s front door key', 'W', 46, -1.1]],
+    map: { x: [-114, 98], z: [-56, 78], turn: 2 },
+    outro: { x: 0, z: 0, across: 205, up: 190, yaw: Math.PI },
+    rounds: ['The courts', 'The crescent'], next: 'The courts are looking good. Next, the crescent: round to the left as you come in.',
+    done: 'The courts and the crescent are swept, and the van’s nicely full.', fact: 'The woods behind Northcott hide Caesar’s Camp, a hill fort from the Iron Age. It is older than Caesar, and he never stayed there.', legend: 'Leaves still to sweep. Dashed paths aren’t tarmac, so they stay leafy.', sticker: 'Sweep both parts of Northcott',
+  },
 };
 // The council depot, where the game is taught (see lessons.js). It isn't one of the streets: nothing swept here is saved or counted, and it has its own row above them in the picker.
 // The fence, the shed and the road outside are the real depot's, off Old Bracknell Lane West, at half size (see tools/make-depot.py). Positions here are the game's own units over .7
@@ -144,7 +174,7 @@ export const depot = {
 };
 // the order of the streets, quickest first, by how long each takes to sweep and how far you drive (docs/game-guide.md has the times).
 // It is the order of the street picker and of "On to ..." after a shift, and a new player starts on the first. A street that isn't named here comes last
-const ORDER = ['tawnyowl', 'northcott', 'holbeck', 'quintilis', 'parwich'];
+const ORDER = ['northcott', 'tawnyowl', 'holbeck', 'quintilis', 'parwich'];
 for (const id of [...ORDER, ...Object.keys(places).filter(k => !ORDER.includes(k))]) { const p = places[id]; if (p) { delete places[id]; places[id] = p; } }
 // which street is being played. The page remembers the choice and loads again to change it; the tools read STREET, for example STREET=holbeck
 const CHOICE = 'cozy-street-demo';

@@ -4,12 +4,13 @@
 import * as quintilis from './streets.js';
 import * as holbeck from './holbeck/streets.js';
 import * as tawnyowl from './tawnyowl/streets.js';
+import * as northcott from './northcott/streets.js';
 import * as parwich from './parwich/streets.js';
 import { streets as depot } from './depot/data.js';
 import * as parwichV from './parwich/village.js';
 import { place } from './places.js';
 export { place };
-export const shapes = { quintilis, holbeck, tawnyowl, parwich, depot }, streets = shapes[place.id];
+export const shapes = { quintilis, holbeck, tawnyowl, parwich, northcott, depot }, streets = shapes[place.id];
 const V = { parwich: parwichV }[place.id], mend = l => { l = [...l]; for (const [a, b, c, d] of place.mend || []) for (const i of [0, l.length - 2]) if (Math.hypot(l[i] - a, l[i + 1] - b) < .1) { l[i] = c; l[i + 1] = d; } return l; };
 export const village = V && { ...V, walls: V.walls.map(mend) };       // walls, hedges, ponds and the like, where a street has them (see tools/make-village.py)
 export const SCALE = 0.7, [OX, OY] = place.centre;
