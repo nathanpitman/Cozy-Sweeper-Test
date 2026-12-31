@@ -123,17 +123,45 @@ export const places = {
     done: 'The green, the lanes and the school are swept, and the van’s nicely full.', fact: 'Nearly everything in Parwich is built of limestone from the hills around it. Parwich Hall stands out, because its front is red brick.', legend: 'Leaves still to sweep. Dashed paths aren’t tarmac, so they stay leafy.', sticker: 'Sweep all three rounds',
   },
 };
+// The council depot, where the game is taught (see lessons.js). It isn't one of the streets: nothing swept here is saved or counted, and it has its own row above them in the picker.
+// The fence, the shed and the road outside are the real depot's, off Old Bracknell Lane West, at half size (see tools/make-depot.py). Positions here are the game's own units over .7
+const U = (x, y) => [x / .7, y / .7];
+export const depot = {
+  depot: true, id: 'depot', name: 'Council depot', town: 'Bracknell', key: 'depot-demo', centre: [0, 0], world: [-64, -64, 128, 128], words: '', greener: {}, power: [], wear: 1.2,
+  sides: [], ends: ['E'], calm: true, tracks: '', stream: '', outer: [], woods: [], canopies: '', singleTrees: [], drives: true, tallest: 7.6,
+  playArea: '900,900 910,900 910,910 900,910 895,905',         // there isn't one, so it is out of sight
+  // where the deep pile lies, and the cones, where nothing does
+  spots: [[...U(-30.6, -11), 9], [...U(8, 3), -5], [...U(0, 3), -5], [...U(-8, 3), -4]], banks: 1, hopper: 640, gateWide: 2.4,
+  view: 0, vanAt: U(1.4, 13.9), waits: [4, 2, 1], parkedFrom: U(-14, 7.5), bridgeAt: null, box: U(-41.5, 7.2),
+  startAt: [15.4, 2.6, -Math.PI / 2], 
+  cones: [[10.5, 5.6], [7.75, 6.5], [5, 7.4], [2.25, 6.2], [-.5, 5], [-3.25, 6.2], [-6, 7.4], [-8.75, 7.4], [10.5, .2], [7.75, 1.05], [5, 1.9], [2.25, .65], [-.5, -.6], [-3.25, .65], [-6, 1.9], [-8.75, 1.9]], past: [-9.5, 4.6],
+  wayOut: [[13, 31.2], [24, 38], [60, 62]],                    // where the van goes once it is through the gate
+  mate: [-24.2, 5.3, 2.6],                                     // the workmate with the tea: x, z and which way they face
+  route: [U(-43, 10), U(-20, 14.7)], folk: [], cats: [['W', 63, 1.2]], finds: [],
+  map: { x: [-44, 46], z: [-34, 34], turn: 0 }, outro: { x: 0, z: 0, across: 74, up: 84, yaw: 0 },
+  rounds: ['The yard'], next: '', done: '', fact: 'The real depot is on Old Bracknell Lane West.', legend: 'Leaves. This is only practice, so sweep as many as you like.', sticker: '', turnBack: 'The gates are for the van.',
+};
+// the order of the streets, quickest first, by how long each takes to sweep and how far you drive (the README has the times).
+// It is the order of the street picker and of "On to ..." after a shift, and a new player starts on the first. A street that isn't named here comes last
+const ORDER = ['tawnyowl', 'northcott', 'holbeck', 'quintilis', 'parwich'];
+for (const id of [...ORDER, ...Object.keys(places).filter(k => !ORDER.includes(k))]) { const p = places[id]; if (p) { delete places[id]; places[id] = p; } }
 // which street is being played. The page remembers the choice and loads again to change it; the tools read STREET, for example STREET=holbeck
 const CHOICE = 'cozy-street-demo';
+// the street last picked. Someone who never picked one stays on Quintilis if they have swept there, since it used to be the first
+const chosen = () => localStorage.getItem(CHOICE) || (localStorage.getItem(places.quintilis.key) ? 'quintilis' : Object.keys(places)[0]);
 // where what the player has earned for their sweeper is kept (see kit.js)
 export const KIT = 'cozy-kit-demo';
 // and where the running totals are kept (see stats.js)
 export const STATS = 'cozy-stats-demo';
+// whether the depot has been done or skipped, and for as long as the page's tab is open: whether it's being played now, and whether to set off for the street straight after it
+export const TAUGHT = 'cozy-depot-demo', YARD = 'cozy-yard-demo', SETOFF = 'cozy-setoff-demo';
 // words are what codes for sweeping with a friend are made from (maple27). Each street has its own, so a code always says which street it is for: never use one twice, and keep to 4 to 9 letters
 // which street a code to sweep with a friend belongs to, if it is a code at all
 export const codeFor = c => { const m = /^([a-z]+)\d\d(\d\d)?$/.exec(c); return m ? Object.values(places).find(p => p.words.split(' ').includes(m[1])) : undefined; };
 // an invitation (#maple27) opens the street its code is for
-const wanted = () => { const p = typeof location !== 'undefined' && codeFor((location.hash || '').slice(1).toLowerCase()); if (p) return p.id; try { if (typeof localStorage !== 'undefined') return localStorage.getItem(CHOICE); } catch {} return globalThis.process?.env?.STREET; };
-export const place = places[wanted()] || places.quintilis;
+const wanted = () => { const p = typeof location !== 'undefined' && codeFor((location.hash || '').slice(1).toLowerCase()); if (p) return p.id; try { if (typeof sessionStorage !== 'undefined' && sessionStorage.getItem(YARD)) return 'depot'; } catch {} try { if (typeof localStorage !== 'undefined') return chosen(); } catch {} return globalThis.process?.env?.STREET; };
+export const place = (w => w === 'depot' ? depot : places[w] || places.quintilis)(wanted());
+// the street last picked, which is where the van goes after the depot
+export const picked = () => { try { return chosen(); } catch {} };
 export const remember = id => { try { localStorage.setItem(CHOICE, id); } catch {} };
 export const choose = id => { try { localStorage.setItem(CHOICE, id); } catch { return; } try { if (location.hash) history.replaceState(null, '', location.pathname + location.search); } catch {} location.reload(); };

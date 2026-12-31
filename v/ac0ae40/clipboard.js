@@ -1,5 +1,5 @@
 // Picking a street: a card on the title screen shows the one you're on, and tapping it slides a clipboard up with all of them, grouped by town
-import { places, place } from './places.js';
+import { places, place, depot } from './places.js';
 import { shapes } from './map.js';
 import { away, swipe } from './swipe.js';
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
@@ -27,7 +27,9 @@ export function clipboard({ swept, go, tap }) {
     here.replaceChildren(picture(place), words(place), el('span', 'chg', 'Change')); here.setAttribute('aria-label', `${place.name}, ${says(swept(place))}. Change street`);
     list.replaceChildren(...[...new Set(Object.values(places).map(p => p.town))].flatMap(town => [el('h3', '', town), ...Object.values(places).filter(p => p.town === town).map(row)]));
   };
-  const open = () => { draw(); sheet.hidden = false; list.parentElement.scrollTop = 0; $('boardShut').focus({ preventScroll: true }); };
+  // the depot always comes first (Nathan's rule), in a row of its own: practice, any time, before the street that's picked
+  const practice = () => { const b = el('button'), t = el('span', 'tx'), line = el('span', '', 'Learn the ropes in a couple of minutes'); t.append(el('b', '', depot.name), line); b.append(picture(depot), t); b.onclick = () => { line.textContent = 'On the way…'; go(depot.id); }; $('yard').replaceChildren(el('h3', '', 'Practice'), b); };
+  const open = () => { draw(); practice(); sheet.hidden = false; list.parentElement.scrollTop = 0; $('boardShut').focus({ preventScroll: true }); };
   const shut = () => away(sheet, () => here.focus({ preventScroll: true }));
   here.onclick = () => { tap(); open(); }; $('boardShut').onclick = () => { tap(); shut(); }; sheet.onclick = e => { if (e.target === sheet) shut(); };
   swipe(sheet, shut, $('grip'));
