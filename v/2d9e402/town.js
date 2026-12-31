@@ -27,7 +27,7 @@ import { sheltered, flows, dips } from './life.js';
 import { tyres } from './tyres.js';
 import { rise as up, drape, sheet } from './ground.js';
 import { Builder, BOARD, BRICK, TILE, FELT, COPE, storeys, columns, afar } from './detail.js';
-import { Batch, G, TR, U, mats, ribbon, canopyGeo, firGeo } from './gfx.js';
+import { Batch, G, TR, U, mats, trails, canopyGeo, firGeo } from './gfx.js';
 import * as V from './village.js';
 import * as Closed from './closed.js';
 import * as Farm from './farm.js';
@@ -304,7 +304,7 @@ export function build(scene) {
   if (shape.yards) { put(flat(shape.yards, .022), mats.asphalt); if (shape.bays) put(flat(shape.bays, .058), shape.courts ? mats.concrete : mats.asphalt); Courts.surfaces({ put, flat, shape }); }
   if (shape.worn) put(flat(shape.worn, .024), mats.track, true); if (shape.gravel) put(flat(shape.gravel, .03, '#a79a85'), mats.paving, true);
   // not swept: two pale wheel ruts, grass between them, ragged edges. In the Quintilis woods, damp bark
-  M.tracks.forEach(w => { put(ribbon(w, w.hw + .25, .027, 'across'), place.bark ? mats.earth : mats.rough, true); });
+  if (M.tracks.length) info.unswept = put(trails(M.tracks, .25, .027), place.bark ? mats.earth : mats.rough, true);
   put(flat(shape.foot, .034, '#a59c90'), place.runOn ? mats.tarpath : mats.paving); put(flat(shape.okerb, .046, '#cbc2b3'), mats.paving); put(flat(shape.kerb, .046, '#cbc2b3'), mats.paving); put(flat(shape.others, .055, place.turnBack ? undefined : '#6a625c'), place.turnBack ? mats.asphalt : mats.paving);   // the same road carrying on has the same tarmac; a main road that a street comes out on has its own
   put(flat(shape.islands, .066, '#a59c90'), mats.paving);
   info.joins = Joins.lay({ put, under, mats, shape });   // swept paths: tarmac with a neat stone edge, and a straight dropped kerb where one meets a road
