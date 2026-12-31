@@ -23,6 +23,8 @@ export const places = {
     // deepest leaves, lettered as on the plan (plan pixels -> metres), and how deep
     spots: [[337, 396, 5], [367, 577, 5], [194, 454, 9], [361, 368, 6], [145, 780, 6]].map(([px, py, a]) => [(px + 107.25) / 1.75, (py + 6) / 1.75, a]),
     view: 2.65,                                                // which way round the camera stands: north-east, where Quintilis meets the main road
+    bark: true,                                                // the paths in the woods are damp bark
+    entrance: { sign: [338.1, 100.7], grey: [312.2, 104.1], fence: [[332.3, 107.4], [342.7, 116.3], [329.7, 111.4]] }, box: [341.5, 104.5],   // the way in, after a photograph (see quintilis.js): the second name sign, the grey house, the garden fence and the end of the hedge on its corner
     vanAt: [269, 352], waits: [4, 2, 1], parkedFrom: [287, 188], bridgeAt: [235, 405],
     drives: true, tallest: 7.6,
     route: [[410, 140], [365, 109], [340, 93]],                // where passing cars come from, before they turn in
@@ -114,6 +116,9 @@ export const places = {
     // ways that look open but aren't: what stands across each, where it meets the road (in the game's own units), which way it goes from there and how wide it is, then 0 for a gate on a footpath, then 1 where the angle is set by the walls it joins. 'drive' is a normal short drive, which needs nothing (see closed.js). The roads at the ends of the patch are added there
     mend: [[199.38, 142.32, 198.4, 141.45]],   // wall ends moved so that the walls each side of a gate line up
     shut: [['stile', 42.4, -140.24, -2.94, 3.1, 0, 1], ['gate', -60.04, -93.08, 2.8, 1.5, 0], ['gate', -54.5, -102.4, -0.78, 1.5, 0], ['tree', -115.43, -77.37, -1.87, 2.4], ['stile', -123.9, -40.68, -2.28, 3.1, 0, 1], ['tree', -69.08, 116.25, -0.2, 0.9], ['gate', 165.82, 1.27, 1.8, 1.5, 0], ['wicket', 51.6, 49.02, 0.46, 0.9], ['wicket', 35.65, 45.27, 0.26, 0.9], ['gate', 199.36, 141.38, 0.07, 1.75, 0, 1], ['gate', 125.41, 145.3, -0.56, 1.5, 0], ['chain', 54.28, -137.93, 2.91, 1.9], ['gate', -104.55, -99.75, -0.55, 1.9], ['gate', -11.38, 1.7, 2.58, 1.9], ['gate', -19.83, 0.07, -0.5, 1.9], ['gate', 53.25, 30.58, 2.81, 1.9], ['gate', -126.26, 43.87, -1.36, 1.9], ['drive', -18.91, 76.62, -0.32, 1.7], ['posts', -0.7, 98.8, 2.77, 12.5], ['gate', 65.09, 111.85, 2.91, 1.9], ['gate', 169.83, 7.87, 1.88, 1.9], ['gate', 207.51, 129.57, -2.14, 1.9], ['chain', 156.83, 140.06, -3.03, 1.9], ['gate', 141.41, 147.36, 0.4, 1.9], ['gate', 109, -47.3, -1.15, 1.9], ['road', 142, -47.93, 2.8, 2.6], ['road', 107.45, -146.39, 2.79, 2.6], ['road', 132.06, -67.31, 2.13, 2.3]],
+    open: [[10, 98], [19, 86], [22, 86], [27.5, 98], [22, 105], [17, 103.2]],   // the corner of the green opposite the pub: a plot line crosses it, but there is no wall there, only posts (from Nathan)
+    // from Nathan's photographs (see touches.js): posts by the green, footpath signposts (which entry of `shut`, and where beside it), road signs, bunting, and a wall beside the phone box
+    touches: { posts: [[0, 1, 210, 223.4]], fingers: [[8, 1.25, .45], [0, 2.2, .5], [4, -2.2, .5]], signs: [[-32.6, -20.6, 'Alsop|en-le-Dale']], bunting: [[1, 60, .8], [1, 66.5, 1.5], [1, 78, -1]], walls: [[-31.8, -19.8, .67, .74]] },
     turnBack: 'This is as far as your patch goes, so turn round here.',
     done: 'The green, the lanes and the school are swept, and the van’s nicely full.', fact: 'Nearly everything in Parwich is built of limestone from the hills around it. Parwich Hall stands out, because its front is red brick.', legend: 'Leaves still to sweep. Dashed paths aren’t tarmac, so they stay leafy.', sticker: 'Sweep all three rounds',
   },
