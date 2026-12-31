@@ -54,7 +54,7 @@ h1{margin:0}#title .plate svg{display:block;margin:auto;fill:#111}h1 svg{width:c
 #pad svg{position:absolute;left:-68px;top:-68px}
 #knob{position:absolute;left:-31px;top:-31px;width:62px;height:62px;border-radius:50%;background:var(--sign);box-shadow:0 4px 0 #b9ae93,0 8px 18px #2a160066}
 #toast{position:fixed;left:50%;bottom:186px;width:max-content;max-width:min(338px,calc(100vw - 32px));background:#2b211af0;color:#fff7e6;display:flex;align-items:center;gap:12px;line-height:1.3;text-wrap:balance;padding:9px 20px 9px 10px;border-radius:36px;pointer-events:none;opacity:0;transform:translate(-50%,10px);transition:.45s}#toast.on{opacity:1;transform:translate(-50%,0)}
-#toast.won{font-weight:700}#toast canvas,.pic{width:54px;height:54px;flex:none}.pic{display:grid;place-items:center;border-radius:50%;background:#fffaf0}.pic svg{width:39px;height:39px}
+#toast.won{font-weight:700}.kg b,.kg span{display:block}.kg b{font-size:20px;line-height:1.15}.kg .bar{height:8px;margin-top:6px}.kg .bar i{transition:width 1.8s .4s}#toast canvas,.pic{width:54px;height:54px;flex:none}.pic{display:grid;place-items:center;border-radius:50%;background:#fffaf0}.pic svg{width:39px;height:39px}
 .bubble{position:fixed;left:0;top:0;background:#fffdf6;padding:7px 13px 5px;border-radius:16px;font-weight:700;font-size:15px;white-space:nowrap;pointer-events:none;opacity:0;transition:opacity .25s;box-shadow:0 4px 14px #2a160044}.bubble.on{opacity:1}.bubble::after{content:"";position:absolute;left:50%;bottom:-6px;margin-left:-6px;border:6px solid transparent;border-top-color:#fffdf6;border-bottom:0}
 .sheet{position:fixed;inset:0;background:#2b160a73;display:flex;align-items:flex-end;justify-content:center;touch-action:pan-y}
 .sheet>div{background:#f4ebd3;width:min(520px,100%);max-height:94%;overflow-y:auto;border-radius:24px 24px 0 0;padding:20px 20px 24px;touch-action:pan-y;overscroll-behavior:contain}
@@ -103,6 +103,7 @@ dl{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:18px 0 8px;text-al
 <section id="menu" class="sheet" hidden><div><div class="top"><h2>Your street</h2><button id="close" aria-label="Close"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M3 3l12 12M15 3L3 15"/></svg></button></div>
 <canvas id="map" aria-label="Map of Quintilis showing the leaves still to sweep"></canvas><p class="key"><i></i><span id="legend"></span></p>
 <h3>Logbook</h3><p id="fact"></p><p id="tally"></p><ul id="finds"></ul>
+<h3>Your sweeper</h3><div id="kit"></div>
 <h3 id="stHead">Stickers <span id="stCount"></span></h3><p>Each one goes on the side of your sweeper too.</p><ul id="stickers"></ul>
 <h3>Settings</h3><label class="sw">Steer with my left thumb<input type="checkbox" id="left"><i></i></label><label class="sw">Model village blur<input type="checkbox" id="blur"><i></i></label><label class="sw">Sounds<input type="checkbox" id="sound"><i></i></label><label class="sw">Music<input type="checkbox" id="music"><i></i></label>
 <div id="mine"><button id="toTitle" class="quiet">Back to the title</button><button id="anew" class="quiet">Start this street again</button></div>

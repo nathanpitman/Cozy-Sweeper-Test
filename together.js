@@ -15,10 +15,10 @@ export const tidyCode = s => String(s).toLowerCase().replace(/[^a-z0-9]/g, '').s
 
 export function together(g) {
   const { S, P, N, first, swept, spread } = g, FLAG = FLAG_(N), $ = id => document.getElementById(id), blank = () => ({ A: [0, 0, 0], B: [0, 0, 0] });
-  const Q = { x: 0, z: 0, y: 0, a: 0, v: 0, brush: 0, hop: 0, steer: 0, tip: 0, w: 0, vx: 0, vz: 0, here: false, size: 0 };   // the friend's sweeper
+  const Q = { x: 0, z: 0, y: 0, a: 0, v: 0, brush: 0, hop: 0, steer: 0, tip: 0, w: 0, vx: 0, vz: 0, here: false, size: 0, kit: 0 };   // the friend's sweeper
   const team = { on: false, slot: 'A', code: '', ep: 1, Q, mode: '' };
   const mine = new Map();   // leaves this phone swept in the last few seconds. Side by side, both sweepers can get the same leaf before either hears of it, so the second player's lets it go
-  let room = null, count = blank(), last = [0, 0, 0], recent = [], page = 0, sendT = 0, beeps = 0, go = 0, no = 0, met = false, pages = new Set(), track = [], play = null, peer = null, heard = -99, F = null, off = [], begun = false;
+  let room = null, count = blank(), last = [0, 0, 0], recent = [], page = 0, sendT = 0, beeps = 0, go = 0, no = 0, met = false, pages = new Set(), track = [], play = null, peer = null, heard = -99, F = null, off = [], begun = false, known = false;
   const nS = Math.ceil(N / PAGE), nAll = nS + Math.ceil((N - first) / PAGE), me = () => count[team.slot], other = () => team.slot === 'A' ? 'B' : 'A';
   let device = ''; try { device = localStorage.getItem(KEY + '-id') || ''; if (!device) localStorage.setItem(KEY + '-id', device = Math.random().toString(36).slice(2, 10)); } catch { device = Math.random().toString(36).slice(2, 10); }
   team.stored = () => { try { const s = JSON.parse(localStorage.getItem(KEY)); return s && s.team && s.team.code ? s : null; } catch { return null; } };
@@ -48,7 +48,7 @@ export function together(g) {
     if (!slot && l.length) { await r.leave().catch(() => {}); room = null; return 'taken'; }
     slot ||= 'A'; if (taken(slot)) slot = slot === 'A' ? 'B' : 'A'; if (taken(slot)) { await r.leave().catch(() => {}); room = null; say(FULL); return false; }
     team.on = true; team.code = code; team.slot = slot; const t = stored && stored.team || {}; team.ep = int(t.ep, 1, 1e6); count = blank(); for (const s of 'AB') if (Array.isArray(t.count?.[s])) count[s] = [0, 1, 2].map(k => int(t.count[s][k], 0, 1e6));
-    recent = []; mine.clear(); pages = new Set(); track = []; play = null; peer = null; F = null; heard = -99; go = no = beeps = 0; met = begun = false; Q.here = false; Q.size = 0; g.enter(slot, stored); last = total(); [S.bed, S.loads, S.waves] = last;
+    recent = []; mine.clear(); pages = new Set(); track = []; play = null; peer = null; F = null; heard = -99; go = no = beeps = 0; met = begun = known = false; Q.here = false; Q.size = 0; g.enter(slot, stored); last = total(); [S.bed, S.loads, S.waves] = last;
     listen(r); remember(place.id);
     say(''); invite(); $('palTag').textContent = code; $('palTag').style.fontSize = code.length > 9 ? 'min(38px,9.6vw)' : ''; note('Waiting for your friend to join…', true); view('wait'); sendT = 0; return true;
   }
@@ -87,7 +87,7 @@ export function together(g) {
   function send() {
     const t = g.now(); recent = recent.filter(e => t - e[0] < .75); for (const [i, at] of mine) { if (t - at < 5) break; mine.delete(i); } let q = ''; for (const [, v] of recent.slice(-320)) q += AB[v >> 12] + AB[v >> 6 & 63] + AB[v & 63];
     const k = page++, turn = k % 4 === 3, n = (k - (k >> 2)) % nAll, a = n < nS ? n * PAGE : first + (n - nS) * PAGE;
-    const m = { v: 1, n: N, s: team.slot, dv: device, e: team.ep, m: S.mode === 'title' ? 'wait' : S.mode, fr: g.fresh() ? 1 : 0, t: r2(t), p: [P.x, P.z, P.y, P.a, P.v, P.brush, P.steer, S.hop, g.tip()].map(r2), q, g: turn ? null : [n, n < nS ? packBits(swept, a, Math.min(N, a + PAGE)) : packBits(spread, a, Math.min(N, a + PAGE))], w: turn && team.leads() ? g.world() : null, c: count, f: mask(S.finds), l: mask(S.lit), k: mask(S.cats), b: beeps, go, no, left: S.left ? 1 : 0, st: S.st };
+    const m = { v: 1, n: N, s: team.slot, dv: device, e: team.ep, m: S.mode === 'title' ? 'wait' : S.mode, fr: g.fresh() ? 1 : 0, t: r2(t), p: [P.x, P.z, P.y, P.a, P.v, P.brush, P.steer, S.hop, g.tip()].map(r2), q, g: turn ? null : [n, n < nS ? packBits(swept, a, Math.min(N, a + PAGE)) : packBits(spread, a, Math.min(N, a + PAGE))], w: turn && team.leads() ? g.world() : null, c: count, f: mask(S.finds), l: mask(S.lit), k: mask(S.cats), b: beeps, go, no, left: S.left ? 1 : 0, st: S.st, kit: g.kit() };
     room.presence(m).catch(e => { if (e && ['revoked', 'not_granted'].includes(e.code)) lost(e); });
   }
 
@@ -97,12 +97,15 @@ export function together(g) {
     if (d.n !== N) { note('One of you has an older copy of the game. Close it on both phones and open it again.'); return; }
     if (d.s === team.slot) { if (p.peer < room?.peers().find(q => q.sameTab)?.peer) { if (others().some(q => q.presence.s === other())) { if (!begun) { team.leave(); g.toast('Two people are already on that shift.', 6, 'friend'); } } else if (!begun) team.slot = other(), g.dress(team.slot); } return; }
     if (peer && peer !== p.peer && g.now() - heard < GONE) return; if (peer !== p.peer) { peer = p.peer; track = []; play = null; pages.clear(); F = null; }
+    Q.kit = int(d.kit, 0, 1);
     const e = int(d.e, 1, 1e6), was = F; heard = g.now(); F = { m: ['wait', 'arrive', 'play', 'outro', 'end'].includes(d.m) ? d.m : 'wait', fr: d.fr === 1, go: d.go === 1, no: int(d.no, 0, 1e6), b: int(d.b, 0, 1e6), st: Array.isArray(d.st) ? d.st.slice(0, 20).filter(s => typeof s === 'string') : [] };
     if (Array.isArray(d.p) && d.p.length === 9 && !(track.length && d.t === track.at(-1).t)) { const [x, z, y, a, v, b, s, h, t] = d.p; if (track.length && num(d.t, 0, 1e9) < track.at(-1).t) { track = []; play = null; } track.push({ t: num(d.t, 0, 1e9), x: num(x, -400, 400), z: num(z, -400, 400), y: num(y, 0, 2), a: num(a, -7, 7), v: num(v, 0, 9), brush: num(b, 0, 1), steer: num(s, -6, 6), hop: num(h, 0, N), tip: num(t, 0, 4) }); if (track.length > 12) track.shift(); }
     if (was && F.b > was.b && F.b - was.b < 4 && Q.here) g.friendBeep();
     if (was && F.no > was.no && go) { go = 0; g.toast('Your friend would like a bit longer.', 5, 'ask'); }
     if (e < team.ep) return; if (e > team.ep) { settle(); team.ep = e; count = blank(); last = [0, 0, 0]; recent = []; pages.clear(); go = 0; $('palGo').hidden = true; g.restart(begun); }
-    settle(); for (const s of 'AB') if (Array.isArray(d.c?.[s])) for (let k = 0; k < 3; k++) count[s][k] = Math.max(count[s][k], int(d.c[s][k], 0, 1e6)); last = total(); [S.bed, S.loads, S.waves] = last;
+    const o = other(), had = count[o][0]; settle(); for (const s of 'AB') if (Array.isArray(d.c?.[s])) for (let k = 0; k < 3; k++) count[s][k] = Math.max(count[s][k], int(d.c[s][k], 0, 1e6)); last = total(); [S.bed, S.loads, S.waves] = last;
+    // your friend's loads are weighed for you too, but not what they tipped before you joined
+    if (known) { const n = Math.min(count[o][0], N) - Math.min(had, N); if (n > 0) g.weighed(n); } known = true;
     const inMask = (m, i) => Math.floor(num(m, 0, 2 ** 40) / 2 ** i) % 2 === 1; g.found(i => inMask(d.f, i), i => inMask(d.l, i), i => inMask(d.k, i)); if (d.left === 1 && !S.left) g.carLeaves();
     if (typeof d.q === 'string' && d.q.length <= 960) for (let i = 0; i + 2 < d.q.length; i += 3) { const v = AT[d.q[i]] << 12 | AT[d.q[i + 1]] << 6 | AT[d.q[i + 2]], id = v & FLAG - 1; if (id >= N) continue; if (v & FLAG) { if (id >= first) g.blow(id); } else if (!swept[id]) g.take(id, true); else if (mine.has(id)) { if (team.slot === 'B') g.shared(id); mine.delete(id); } }
     if (Array.isArray(d.g) && typeof d.g[1] === 'string' && d.g[1].length <= 264) { const n = int(d.g[0], 0, nAll - 1), a = n < nS ? n * PAGE : first + (n - nS) * PAGE, end = Math.min(N, a + PAGE), s = d.g[1]; if (s.length === Math.ceil((end - a) / 6)) { pages.add(n); for (let j = 0; j < s.length; j++) { const b = AT[s[j]]; if (b) for (let k = 0; k < 6; k++) { const i = a + j * 6 + k; if (b >> k & 1 && i < end) { if (n >= nS) spread[i] || g.blow(i); else swept[i] || g.take(i, false); } } } } }

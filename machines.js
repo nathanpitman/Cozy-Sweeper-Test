@@ -27,13 +27,15 @@ export function makeSweeper(slot) {
   const bc = new T.Mesh(new T.CylinderGeometry(.09, .11, .17, 10), second ? beacon2M : beaconM); bc.position.set(-.35, 2.29, .1); body.add(bc);
   // hopper, hinged at the back so it can tip
   const hop = new T.Group(), hb = new Batch(); hop.position.set(0, .8, -1.55); hb.add(G.round, TR(0, .58, .6, 0, 1.4, 1.16, 1.22), WHITE); for (const y of [.42, .66, .9]) for (const x of [-.71, .71]) hb.add(G.box, TR(x, y, .6, 0, .03, .04, 1.1), '#cfccc2'); for (const x of [-.715, .715]) { hb.add(G.box, TR(x, .17, .6, 0, .03, .17, 1.12), STRIPE); } hb.add(G.box, TR(0, .6, -.03, 0, 1.1, .8, .04), DARK); hop.add(hb.mesh()); body.add(hop);
+  // the compactor: a plate on two rams that lifts off the top of the hopper, then squashes what's inside. The hopper stays the same size
+  const press = new T.Group(), pb = new Batch(); pb.add(G.round, TR(0, 1.2, .6, 0, 1.24, .12, 1.04), DARK); for (const z of [.28, .6, .92]) pb.add(G.box, TR(0, 1.265, z, 0, 1.0, .02, .13), STRIPE); for (const x of [-.4, .4]) pb.add(G.cyl, TR(x, .96, .6, 0, .14, .4, .14), '#c9c7c0'); press.add(pb.mesh()); press.visible = false; hop.add(press);
   // brushes
   const brushes = [-1, 1].map(s => { const piv = new T.Group(), sp = new T.Group(), q = new Batch(); for (let i = 0; i < 30; i++) { const a = i / 30 * 6.283; for (const k of [0, 1]) q.add(G.box, TR(Math.cos(a + k * .1) * (.38 + k * .12), .16, Math.sin(a + k * .1) * (.38 + k * .12), -a, .1, .42, .055, 0, .62), (i + k) % 3 ? '#f4c21f' : '#d99f12'); } q.add(G.cyl, TR(0, .3, 0, 0, .74, .1, .74), DARK); q.add(G.cyl, TR(0, .4, 0, 0, .26, .16, .26), '#55595d'); q.add(G.box, TR(.2, .37, 0, 0, .12, .05, .12), '#d8d5cb'); sp.add(q.mesh()); piv.add(sp); piv.position.set(s * .68, .05, 1.62); g.add(piv); return { piv, sp, s }; });
   // headlights on the road: as wide as the sweeper's front where they start, then wider and fainter. The picture's top row is the near end
   const N = 128, len = 8.5, wide = 6.4, c = document.createElement('canvas'); c.width = c.height = N; const x = c.getContext('2d'), gr = x.createImageData(N, N);
   for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const v = j / (N - 1), half = .7 + v * 2.3, u = Math.abs(i / (N - 1) - .5) * wide / half, q = Math.max(0, 1 - u ** (5 - v * 3)) ** (1 + v) * (1 - v) ** 1.5 * Math.min(1, v * 25), k = (j * N + i) * 4; gr.data[k] = 255; gr.data[k + 1] = 214; gr.data[k + 2] = 140; gr.data[k + 3] = q * 215; } x.putImageData(gr, 0, 0);
   const beam = new T.Mesh(new T.PlaneGeometry(wide, len).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ map: new T.CanvasTexture(c), transparent: true, blending: T.AdditiveBlending, depthWrite: false, opacity: 0 })); beam.position.set(0, .11, 1.1 + len / 2); g.add(beam);
-  return { g, body, hop, brushes, beam };
+  return { g, body, hop, press, brushes, beam };
 }
 export const EXTRA = 3.8;   // how much longer the trailer is for two
 // Tipper van and trailer. Faces +z; the van group is the van alone.
