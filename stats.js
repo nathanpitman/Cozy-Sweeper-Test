@@ -28,10 +28,10 @@ const grid = rows => rows.map(([a, b]) => { const d = document.createElement('di
 
 // the end of a shift, once the camera has pulled out
 export function shiftReport({ name, shift, now: p, together }) {
-  const $ = id => document.getElementById(id), was = Math.min(p, Math.round(shift.from * 100)), found = [shift.finds && `${shift.finds} lost ${s(shift.finds, 'thing', 'things')} found`, shift.stickers && `${shift.stickers} new ${s(shift.stickers, 'sticker', 'stickers')}`].filter(Boolean);
+  const $ = id => document.getElementById(id), was = Math.min(p, Math.round(shift.from * 100)), found = shift.finds && `${shift.finds} lost ${s(shift.finds, 'thing', 'things')} found.`;
   $('endPct').textContent = `${name}: ${p}% swept${was && was < p ? `, up from ${was}%` : ''}`; $('endWas').style.width = was + '%'; $('endNow').style.width = p - was + '%';
-  $('endStats').replaceChildren(...grid([[kg(shift.leaves), together ? 'of leaves, together' : 'of leaves'], [time(shift.secs), 'out sweeping'], [far(shift.metres), 'driven'], [many(shift.loads), s(shift.loads, 'load tipped', 'loads tipped')], [many(shift.litter), s(shift.litter, 'bit of litter', 'bits of litter')], [many(shift.waves), s(shift.waves, 'friendly wave', 'friendly waves')]]));
-  $('endFound').textContent = found.length ? found.join(' and ') + '.' : ''; $('endFound').hidden = !found.length;
+  $('endStats').replaceChildren(...grid([[kg(shift.leaves), together ? 'of leaves, together' : 'of leaves'], [time(shift.secs), 'out sweeping'], [far(shift.metres), 'driven'], [many(shift.stickers), s(shift.stickers, 'new sticker', 'new stickers')], [many(shift.litter), s(shift.litter, 'bit of litter', 'bits of litter')], [many(shift.waves), s(shift.waves, 'friendly wave', 'friendly waves')]]));
+  $('endFound').textContent = found || ''; $('endFound').hidden = !found;
 }
 
 // the running totals, on a clipboard from the title screen
