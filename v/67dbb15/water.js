@@ -13,7 +13,7 @@ const noise = (x, z) => { const i = Math.floor(x), j = Math.floor(z), u = smooth
 // ---------- where each stream runs. A real bank needs more room than a painted line, so a stream is eased aside where a path or a house stands close to it
 function course(w, homeAt) {
   const pts = []; for (let s = 0; s < w.len; s += 1) { const p = w.at(s); pts.push([p.x, p.z]); } pts.push([...w.pts[w.pts.length - 1]]);
-  const lines = [...M.tracks.map(t => [t, 3]), ...M.strolls.map(t => [t, 2.3])];
+  const lines = [...M.tracks.map(t => [t, M.village ? 3.3 : 3]), ...M.strolls.map(t => [t, 2.3])];
   const push = [];                                              // for each path beside it: which side the stream is on, and how far off it must stay
   for (const [t, far] of lines) {
     const by = pts.map(([x, z]) => { let b = null; for (let i = 1; i < t.pts.length; i++) { const [ax, az] = t.pts[i - 1], [bx, bz] = t.pts[i], l = Math.hypot(bx - ax, bz - az) || 1, ux = (bx - ax) / l, uz = (bz - az) / l, k = Math.max(0, Math.min(l, (x - ax) * ux + (z - az) * uz)), d = Math.hypot(x - ax - ux * k, z - az - uz * k); if (!b || d < b.d) b = { d, side: ((x - ax) * uz - (z - az) * ux) < 0 ? -1 : 1 }; } return b; });

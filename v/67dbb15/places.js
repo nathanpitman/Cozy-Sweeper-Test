@@ -3,10 +3,12 @@
 // Roads and paths (c) OpenStreetMap contributors, ODbL. Tree canopy: National Trees Outside Woodland Map v1 (c) Forestry Commission 2025, OGL v3.
 // All positions are in metres (x east, y south). Lines are "M x y L x y ..." and outlines "x,y x,y ...".
 // waits: where the sweeper is parked on the title screen: metres past the van, how far across the road to look for the nearest kerb, 1 to face back the way it came
+// power: electricity substations, as x, y, hut or box (see substations.js), and the angle of its walls. The Bracknell ones are SSEN's, Parwich's is OpenStreetMap's (see docs/quintilis-inputs.md)
 // ways are named E and W (the main road's first and second part), r2, p0, t1 (road, path or track by number)
 export const places = {
   quintilis: {
     greener: { borders: .3 },   // made-up planting on top of what the survey finds (see greenery.js)
+    power: [[253.6, 208.1, 'hut', 1.19]],
     id: 'quintilis', name: 'Quintilis', town: 'Bracknell', key: 'quintilis-demo', centre: [235, 290],
     words: 'acorn birch conker maple hazel robin badger bramble willow pippin crumble teapot biscuit mitten puddle hedgehog rowan beech custard bobble bonfire toffee wellie pumpkin',
     sides: [1, 2, 1, 1, 2],                                    // which round each road belongs to, in the order of streets.js
@@ -34,6 +36,7 @@ export const places = {
   },
   holbeck: {
     greener: { greens: .5, borders: .45 },   // made-up planting on top of what the survey finds (see greenery.js)
+    power: [[237.1, -533.4, 'box', 0.26], [104.6, -658.7, 'box', 0.22], [353.1, -370.4, 'box', 2.46]],
     id: 'holbeck', name: 'Holbeck', town: 'Bracknell', key: 'holbeck-demo', centre: [222, -515],
     words: 'otter heron pebble lantern mushroom squirrel thistle clover marmalade muffin dumpling cobble barrow bobbin sparrow whistle kettle crumpet walnut sycamore blanket nettle parsnip scarf',
     sides: [1, 2, 1, 1, 1, 1, 2, 2, 2, 2],
@@ -59,6 +62,7 @@ export const places = {
   // the square at the middle of Jennett's Park, and the lanes off it. ends: roads that carry on out of the map at their far end too. calm: no main road, so nothing drives by beyond the gates
   tawnyowl: {
     greener: { greens: .3, verges: .75, borders: .45 },   // made-up planting on top of what the survey finds (see greenery.js)
+    power: [[-797.7, -1460.8, 'box', 0]],
     id: 'tawnyowl', name: 'Tawny Owl Square', town: 'Bracknell', key: 'tawnyowl-demo', centre: [-678, -1480],
     words: 'owlet falcon merlin plover siskin linnet wagtail swallow swift dunnock warbler lapwing kestrel puffin goshawk nuthatch jackdaw magpie curlew wren finch starling bullfinch goldcrest',
     sides: [1, 2, 1, 2, 2, 2, 2], ends: ['E', 'W'], calm: true,
@@ -69,9 +73,10 @@ export const places = {
     canopies: '', singleTrees: [],
     spots: [[-770, -1497, 6], [-779, -1466, 6], [-668, -1550, 7], [-596, -1511, 7], [-622, -1406, 6]],
     view: -1.05,                                               // from the west-south-west, over the square towards the lanes
-    vanAt: [-736.1, -1431.6], waits: [4, 2, 1], parkedFrom: [-727.6, -1517.5], bridgeAt: null,
+    vanAt: [-721.6, -1490.9], waits: [4, -2, 1], parkedFrom: [-727.6, -1517.5], bridgeAt: null,
     drives:true, anyDrive:true, narrow: 2.6, tallest: 10.5, drawn: [134, 150],
-    signAt: [[-737.6, -1441], -1], box: [-756.7, -1444.6],
+    signAt: [[-740, -1549], -1], box: [-756.7, -1444.6],
+    vanFrom: [[-788.7, -1674.8], [-775.8, -1651.1], [-759.4, -1629.1], [-753.7, -1615.1], [-752.5, -1600.5], [-747.8, -1579.3]],   // the van comes in at the far end of the road from the passing cars (Nathan's choice), by this way
     route: [[-777.5, -1295.4], [-758.7, -1343], [-753.6, -1357.5], [-753.8, -1369.8], [-752.3, -1379], [-746.5, -1397.5]],
     folk: [['E', 40, 1, 3.4], ['s0', 10, 1, .2], ['p0', 30, 1, .4], ['p0', 75, -1, -.4], ['W', 30, 1, 3.4], ['r3', 60, 1, 3.4], ['r3', 150, -1, -3.4], ['s1', 12, -1, .2], ['r4', 20, 1, 3.4], ['W', 80, -1, -3.4]],
     strolls: 'M-803 -1485.2L-784.7 -1479.5L-767.8 -1474.3L-748 -1475L-737 -1466L-727 -1459.5M-716.8 -1461.4L-694.1 -1453.1L-671.8 -1446.2L-660.8 -1442.8L-649.3 -1434',   // from the school gate across the square, and along past the shop
@@ -85,9 +90,10 @@ export const places = {
   },
   // a village in the Peak District, three rounds long. Its lanes, walls, hedges, ponds and stream come from data/parwich/ by way of tools/make-village.py. Metres here are British National Grid, from 418750, 354434
   parwich: {
-    id: 'parwich', name: 'Parwich', town: 'Derbyshire Dales', key: 'parwich-demo', centre: [0, 0], world: [-200, -192, 464, 384], village: true, mapped: true, loads: 7.5,
+    id: 'parwich', name: 'Parwich', town: 'Derbyshire Dales', key: 'parwich-demo', centre: [0, 0], world: [-200, -192, 464, 384], village: true, mapped: true, loads: 8.25,
     words: 'cottage steeple chapel smithy creamery limestone trough stile orchard shepherd fleece tractor barley hayloft dovecote milepost quarry dale beck cowslip tearoom bunting skittle heather',
     sides: [], ends: ['W', 'r11'], calm: true, tracks: '', stream: '', outer: [], woods: [], canopies: '', singleTrees: [],
+    power: [[-81.3, -50.9, 'hut', 1.22]],
     playArea: '-13,116.5 -19,121 -17,128 -8,129 -5,121',
     // mud on the lanes from one field to the next: which road, then for each end how far along it, which side (1 is the left) and how far the way in leans along the road, in degrees
     trails: [[6, 74, -1, 0, 126, 1, 0], [10, 12, -1, -20, 56, -1, 10], [5, 87, -1, 20, 127, 1, 10]], tractor: [[1, 0], [2]],   // tractor: the lanes it comes in by and leaves by, either end of the main road, counted in outer
@@ -97,15 +103,17 @@ export const places = {
     drives: true, anyDrive: false, narrow: 2.6, tallest: 11.5, drawn: [330, 200],
     signAt: [[294, 197], -1], box: [-13.8, 18.5],
     route: [[400, 253], [373, 235.2], [346, 216]],
-    folk: [['E', 60, 1, 3.4], ['s0', 20, 1, .3], ['W', 30, 1, 3.4], ['r5', 60, 1, -.7], ['r9', 40, 1, .6], ['s1', 12, 1, .2], ['r11', 40, -1, -.7], ['r6', 90, 1, .6], ['r7', 30, 1, 3], ['r2', 90, -1, -2.6]],
-    strolls: 'M244.8 176.6L237.1 171.8L231.1 163.8L224.2 153L216.2 139.3L209 126.4L205.3 123L173.4 111.3L158.6 102.3L145.3 100.1L120.9 92.7L114.5 88.9L96.7 72.5L72.4 67.3L51.1 62.8M-113.8 67.8L-100.4 69.9L-86.1 68.7L-75.2 66.4L-59.6 66.3L-45.9 68.6L-30.4 75L-12 85',   // the path past the church, and the one along the stream
+    folk: [['E', 60, 1, 3.4], ['p4', 20, 1, .3], ['W', 30, 1, 3.4], ['r5', 60, 1, -.7], ['r9', 40, 1, .6], ['t1', 12, 1, .2], ['r11', 40, -1, -.7], ['r6', 90, 1, .6], ['r7', 30, 1, 3], ['r2', 90, -1, -2.6]],
     cats: [['r9', 60, .5], ['r5', 128, -.4]],
     finds: [['A curly ram’s horn', 'r6', 70, .6], ['A bowls player’s hat', 'r3', 48, -.8], ['A lost walking boot', 'E', 120, 1.1], ['A tiny brass bell', 'r2', 60, .8], ['A stripy school scarf', 'r9', 34, -.5], ['Somebody’s raffle prize', 'r4', 36, .9]],
     map: { x: [-168, 232], z: [-152, 156], turn: 0 },
     outro: { x: 30, z: 0, across: 215, up: 290, yaw: 0 },
     rounds: ['The green', 'The lanes', 'School and Memorial Hall'], next: ['The green’s looking lovely. Next, the lanes: Creamery Lane, Croft Avenue and Kiln Lane.', 'That’s the lanes done. Last round: the school, the Memorial Hall and Dam Lane.'],
+    // ways that look open but aren't: what stands across each, where it meets the road (in the game's own units), which way it goes from there and how wide it is, then 0 for a gate on a footpath, then 1 where the angle is set by the walls it joins. 'drive' is a normal short drive, which needs nothing (see closed.js). The roads at the ends of the patch are added there
+    mend: [[199.38, 142.32, 198.4, 141.45]],   // wall ends moved so that the walls each side of a gate line up
+    shut: [['stile', 42.4, -140.24, -2.94, 3.1, 0, 1], ['gate', -60.04, -93.08, 2.8, 1.5, 0], ['gate', -54.5, -102.4, -0.78, 1.5, 0], ['tree', -115.43, -77.37, -1.87, 2.4], ['stile', -123.9, -40.68, -2.28, 3.1, 0, 1], ['tree', -69.08, 116.25, -0.2, 0.9], ['gate', 165.82, 1.27, 1.8, 1.5, 0], ['wicket', 51.6, 49.02, 0.46, 0.9], ['wicket', 35.65, 45.27, 0.26, 0.9], ['gate', 199.36, 141.38, 0.07, 1.75, 0, 1], ['gate', 125.41, 145.3, -0.56, 1.5, 0], ['chain', 54.28, -137.93, 2.91, 1.9], ['gate', -104.55, -99.75, -0.55, 1.9], ['drive', -52.5, -33.1, -0.69, 1.8], ['gate', -11.38, 1.7, 2.58, 1.9], ['gate', -19.83, 0.07, -0.5, 1.9], ['gate', 53.25, 30.58, 2.81, 1.9], ['gate', -126.26, 43.87, -1.36, 1.9], ['drive', -18.91, 76.62, -0.32, 1.7], ['gate', 55.81, 107.17, 2.77, 1.9], ['posts', -0.7, 98.8, 2.77, 12.5], ['gate', 65.09, 111.85, 2.91, 1.9], ['gate', 169.83, 7.87, 1.88, 1.9], ['gate', 207.51, 129.57, -2.14, 1.9], ['chain', 156.83, 140.06, -3.03, 1.9], ['gate', 141.41, 147.36, 0.4, 1.9], ['gate', 109, -47.3, -1.15, 1.9], ['road', 142, -47.93, 2.8, 2.6], ['road', 107.45, -146.39, 2.79, 2.6], ['road', 132.06, -67.31, 2.13, 2.3]],
     turnBack: 'This is as far as your patch goes, so turn round here.',
-    done: 'The green, the lanes and the school are swept, and the van’s nicely full.', fact: 'Nearly everything in Parwich is built of limestone from the hills around it. Parwich Hall stands out, because its front is red brick.', legend: 'Leaves still to sweep.', sticker: 'Sweep all three rounds',
+    done: 'The green, the lanes and the school are swept, and the van’s nicely full.', fact: 'Nearly everything in Parwich is built of limestone from the hills around it. Parwich Hall stands out, because its front is red brick.', legend: 'Leaves still to sweep. Dashed paths aren’t tarmac, so they stay leafy.', sticker: 'Sweep all three rounds',
   },
 };
 // which street is being played. The page remembers the choice and loads again to change it; the tools read STREET, for example STREET=holbeck

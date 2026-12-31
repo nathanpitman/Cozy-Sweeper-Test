@@ -91,7 +91,7 @@ float gOn=step(.3,vColor.r)*smoothstep(-.05,.05,uGlow-.1-.0072*vD.x);vec3 gWarm;
  diffuseColor.rgb=mix(dirty,clean,sw);}` }),
   tarpath: L({}, { ground: `
 {vec2 p=vW.xz;float sw=smoothstep(.15,.8,texture2D(uTrail,wuv(p)).r+(vn(p*5.)-.5)*.35);float g=vn(p*22.)*.5+vn(p*57.)*.5;
- vec3 dirty=leafy(vec3(.27,.235,.21)*(.82+.32*g),p,.24,5.);
+ vec3 dirty=leafy(vec3(.2,.195,.198)*(.82+.32*g),p,.18,5.);
  diffuseColor.rgb=mix(dirty,vec3(.17,.172,.19)*(.8+.35*g),sw);}` }),
   // pale paving slabs you can sweep: the middle of Tawny Owl Square
   slabs: L({}, { ground: `
@@ -100,6 +100,15 @@ float gOn=step(.3,vColor.r)*smoothstep(-.05,.05,uGlow-.1-.0072*vD.x);vec3 gWarm;
  vec3 dirty=leafy(leafy(slab*.72,p,.2,4.6),p+3.7,.14,6.5);diffuseColor.rgb=mix(dirty,slab*1.06,sw);}` }),
   track: L({}, { ground: `
 {vec2 p=vW.xz;float g=vn(p*9.)*.5+vn(p*31.)*.5;diffuseColor.rgb=leafy(leafy(vec3(.47,.35,.235)*(.72+.45*g),p,.34,4.),p+9.1,.3,5.5);}` }),
+  // a path you can drive but not sweep: stony wheel ruts, worn grass between, and no clean edge. vColor.r runs from one side to the other
+  rough: L({ vertexColors: true }, { ground: `
+{vec2 p=vW.xz;float x=abs(vColor.r-.5)*2.8,n=vn(p*1.7),f=vn(p*6.)*.6+vn(p*17.)*.4;if(x+(n-.5)*.7+(f-.5)*.3>1.2)discard;
+ float rut=smoothstep(.42,.2,abs(x-.62)+(vn(p*2.6+4.)-.5)*.3);vec2 q=p*7.,i=floor(q),r=h2(i);float st=smoothstep(.42,.3,length(fract(q)-.5+(r-.5)*.4));
+ vec3 stone=vec3(.56,.49,.385)*(.72+.4*f);stone=mix(stone,vec3(.74,.69,.6)*(.7+.45*r.y),st*step(.45,r.x));
+ vec3 grass=mix(vec3(.3,.33,.13),vec3(.42,.36,.18),n)*(.68+.55*f);diffuseColor.rgb=leafy(leafy(mix(grass,stone,rut),p,.2,4.),p+9.1,.16,5.5);}` }),
+  // the row of stones along a swept path
+  edging: L({ vertexColors: true }, { ground: `
+{vec2 p=vW.xz;float a=max(abs(fract(p.x*1.9)-.5),0.),b=abs(fract(p.y*1.9)-.5);diffuseColor.rgb*=(.84+.22*vn(p*13.))*(1.-.35*smoothstep(.44,.5,max(a,b)));}` }),
   paving: L({ vertexColors: true }, { ground: `
 {vec2 p=vW.xz;diffuseColor.rgb*=.86+.2*vn(p*14.)+.1*vn(p*1.1);diffuseColor.rgb=leafy(diffuseColor.rgb,p,.045,4.5);}` }),
   puddle: L({ vertexColors: true, transparent: true }, { ground: `
@@ -239,5 +248,6 @@ export function ribbon(w, hw, y, col, off = 0) {
   if (!off) for (const c of [pt[0], pt[N - 1]]) for (let k = 0; k < 20; k++) { const a = k / 20 * 6.2832, b = (k + 1) / 20 * 6.2832; p.push(c[0], y, c[1], c[0] + Math.sin(a) * hw, y, c[1] + Math.cos(a) * hw, c[0] + Math.sin(b) * hw, y, c[1] + Math.cos(b) * hw); }
   const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(p, 3));
   g.setAttribute('normal', new T.Float32BufferAttribute(p.map((_, i) => i % 3 === 1 ? 1 : 0), 3));
+  if (col === 'across') { g.setAttribute('color', new T.Float32BufferAttribute(p.map((_, i) => { const n = i / 3 | 0, strip = (N - 1) * 6; return n >= strip ? ((n - strip) % 3 ? 0 : .5) : [0, 1, 1, 0, 1, 0][n % 6]; }), 3)); return g; }   // 0 at one side to 1 at the other, for the ruts of a track
   const c = new T.Color(col || '#fff'); g.setAttribute('color', new T.Float32BufferAttribute(p.map((_, i) => [c.r, c.g, c.b][i % 3]), 3)); return g;
 }

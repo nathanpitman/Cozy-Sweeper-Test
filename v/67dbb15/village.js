@@ -5,6 +5,7 @@ import * as M from './map.js';
 import { rise as up } from './ground.js';
 import { Batch, G, TR, mats } from './gfx.js';
 import * as Farm from './farm.js';
+import * as Closed from './closed.js';
 import { dug, pondLevel } from './water.js';
 import { STONE, DRY, QUOIN, COPE, BRICK, TILE, PLAIN, FELT, BOARD } from './detail.js';
 const { near, village, rng } = M;
@@ -19,7 +20,7 @@ function runs(line, step, gap, homeAt) {
   for (let i = 0; i + 3 < line.length; i += 2) { const [a, b, c, d] = line.slice(i, i + 4), n = Math.max(1, Math.ceil(Math.hypot(c - a, d - b) / step));
     for (let k = i ? 1 : 0; k <= n; k++) { let x = a + (c - a) * k / n, z = b + (d - b) * k / n; const q = near(x, z); if (q.w && q.d < gap) { if (q.d < -.9) { end(); continue; } const l = Math.hypot(x - q.px, z - q.pz) || 1; x = q.px + (x - q.px) / l * (q.w.hw + gap); z = q.pz + (z - q.pz) / l * (q.w.hw + gap); if (near(x, z).d < gap * .4) { end(); continue; } }
       if (homeAt(x, z, -.05)) { end(); continue; }
-      const gate = Farm.inGateway(x, z), edge = () => { let p = was, q = [x, z]; for (let j = 0; j < 7; j++) { const m = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2]; Farm.inGateway(...m) === gate ? q = m : p = m; } return gate ? p : q; }, cross = was && Farm.inGateway(...was) !== gate;   // stop right at a field gate, and carry on from its other side
+      const shut = (x, z) => Farm.inGateway(x, z) || Closed.opening(x, z), gate = shut(x, z), edge = () => { let p = was, q = [x, z]; for (let j = 0; j < 7; j++) { const m = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2]; shut(...m) === gate ? q = m : p = m; } return gate ? p : q; }, cross = was && shut(...was) !== gate;   // stop right at a gate, and carry on from its other side
       if (gate) { if (cross) run.push(edge()); end(); } else { if (cross) run.push(edge()); run.push([x, z]); } was = [x, z]; } was = null; }
   end(); return out;
 }
@@ -120,7 +121,7 @@ export const rough = (x, z, lawns) => lawns.some(g => (g.x1 - g.x0) * (g.z1 - g.
 export function planting({ trees, bushes, houses, info, seen, data, homeAt, lampAt, treeTop, built, land }) {
   const r = rng(1213), pick = a => a[r() * a.length | 0], out = [], tuft = (x, z, k, c, y = k * .45, a = r() * 6.28) => out.push({ x, y, z, a, w: k * (1.3 + r() * .35), h: k * .86, d: k * (1.3 + r() * .35), c: new T.Color(c).multiplyScalar(.9 + r() * .22) });
   const B = 6, bins = new Map(), key = (x, z) => Math.floor(x / B) * 1000 + Math.floor(z / B), note = t => { const k = key(t.x, t.z); bins.has(k) || bins.set(k, []); bins.get(k).push(t); }, gap = (x, z) => { let d = B; for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const t of bins.get(key(x + a * B, z + b * B)) || []) d = Math.min(d, Math.hypot(t.x - x, t.z - z) - t.r); return d; };
-  const courts = [...village.bowls, ...village.tennis].map(q => [[q[0], q[1]], [q[2], q[3]], [q[4], q[5]], [q[6], q[7]]]), kept = [[info.sign, 3.4], [info.box, 2], [info.pubSign, 3.2], [info.bench, 2], [M.vanAt, 7], ...info.lamps.map(p => [p, 1.6]), ...lampAt.map(p => [p, 1.2]), ...(info.furniture || []).map(([, x, z]) => [[x, z], 1.5]), ...info.trampolines.map(t => [[t.x, t.z], t.R + .4]), ...(info.graves || []).map(p => [p, .5]), ...Farm.clear].filter(k => k[0]);
+  const courts = [...village.bowls, ...village.tennis].map(q => [[q[0], q[1]], [q[2], q[3]], [q[4], q[5]], [q[6], q[7]]]), kept = [[info.sign, 3.4], [info.box, 2], [info.pubSign, 3.2], [info.bench, 2], [M.vanAt, 7], ...info.lamps.map(p => [p, 1.6]), ...lampAt.map(p => [p, 1.2]), ...(info.furniture || []).map(([, x, z]) => [[x, z], 1.5]), ...info.trampolines.map(t => [[t.x, t.z], t.R + .4]), ...(info.graves || []).map(p => [p, .5]), ...Farm.clear, ...Closed.clear].filter(k => k[0]);
   const free = (x, z, m) => !homeAt(x, z, m) && !built(x, z, m) && !courts.some(q => M.inside(q, x, z)) && !kept.some(([p, d]) => Math.hypot(p[0] - x, p[1] - z) < d + m) && dug(x, z) < .02;
   // crowns as wide as the survey found them, but no wider than leaves the house beside them in the open
   const wide = new Map(seen.map(([x, z], i) => [Math.round(x * 10) * 1e5 + Math.round(z * 10), data.crowns[i]])); for (const t of trees) { if (t.sp !== 'x') continue; const w = wide.get(Math.round(t.x * 10) * 1e5 + Math.round(t.z * 10)); if (!w || t.k) continue; let k = Math.min(3.4, w * 1.08); while (k > t.r && homeAt(t.x, t.z, k * .55)) k -= .1; t.r = Math.max(t.r, k); }
