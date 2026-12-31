@@ -167,9 +167,12 @@ function start(hot, old) {
   const openMenu = () => { stick.on = false; $('palMenu').hidden = !team.on; if (team.on) $('palMenuTag').textContent = team.code; book.open(); };
   const paused = () => !$('menu').hidden;
 
-  // ------------------------------------------------ controls: drag anywhere, or arrow keys
+  // ------------------------------------------------ controls: drag anywhere, or arrow keys or WASD, Space for the horn, M for the map
   const stick = { on: false, id: 0, ox: 0, oy: 0, x: 0, y: 0 }, keys = {}; let lastBeep = -9, now = 0;
   // the pad rests in a bottom corner; press it there, or press anywhere else and it comes to your thumb
+  // a laptop with no touchscreen shows keycaps there instead. From then on it goes by what was used last: a steering key or the horn's brings the keycaps, a finger or pencil brings the pad
+  let byKeys = !(navigator.maxTouchPoints > 0 || matchMedia('(any-pointer: coarse)').matches); const useKeys = v => { byKeys = v; document.body.classList.toggle('keys', v); $('leftSay').textContent = v ? 'Steering keys on the left' : 'Steer with my left thumb'; }; useKeys(byKeys);
+  addEventListener('pointerdown', e => { if (byKeys && e.pointerType !== 'mouse') useKeys(false); }, true);
   const PR = 46, padHome = () => ({ x: S.opts.left ? 92 : innerWidth - 92, y: innerHeight - 98 });
   // let go and the knob springs back past the middle and settles; only then does a pad that was moved go home to its corner. The sweeper itself stops steering at once
   const knob = { x: 0, y: 0, u: 0, v: 0, px: null, py: 0, t: 9 };
@@ -183,12 +186,24 @@ function start(hot, old) {
     $('pad').style.transform = `translate(${K.px}px,${K.py}px)`; $('knob').style.transform = `translate(${K.x * PR}px,${K.y * PR}px)`; $('pad').classList.toggle('on', stick.on || K.t < .32);
   };
   const aim = e => { let x = e.clientX - stick.ox, y = e.clientY - stick.oy; const d = Math.hypot(x, y); if (d > PR) { x *= PR / d; y *= PR / d; } stick.x = x / PR; stick.y = y / PR; };   // the pad stays where it was put, however far the thumb goes
-  canvas.addEventListener('pointerdown', e => { if (S.mode === 'arrive') { arr = Math.max(arr, .999); return; } if (stick.on) return; stick.on = true; stick.id = e.pointerId; stick.x = stick.y = 0; const c = padHome(); const near = Math.hypot(e.clientX - c.x, e.clientY - c.y) < 88; stick.ox = near ? c.x : e.clientX; stick.oy = near ? c.y : e.clientY; aim(e); try { canvas.setPointerCapture(e.pointerId); } catch {} e.preventDefault(); });
+  canvas.addEventListener('pointerdown', e => { if (S.mode === 'arrive') { arr = Math.max(arr, .999); return; } if (stick.on) return; stick.on = true; stick.id = e.pointerId; stick.x = stick.y = 0; const c = padHome(); const near = !byKeys && Math.hypot(e.clientX - c.x, e.clientY - c.y) < 88; stick.ox = near ? c.x : e.clientX; stick.oy = near ? c.y : e.clientY; aim(e); try { canvas.setPointerCapture(e.pointerId); } catch {} e.preventDefault(); });
   canvas.addEventListener('pointermove', e => { if (stick.on && e.pointerId === stick.id) aim(e); });
   for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) canvas.addEventListener(t, e => { if (e.pointerId === stick.id) { stick.on = false; stick.x = stick.y = 0; } });
   const KEYS = { ArrowUp: 'u', KeyW: 'u', ArrowDown: 'd', KeyS: 'd', ArrowLeft: 'l', KeyA: 'l', ArrowRight: 'r', KeyD: 'r' };
-  addEventListener('keydown', e => { if (KEYS[e.code]) { keys[KEYS[e.code]] = 1; if (S.mode === 'play' && !paused()) e.preventDefault(); } if (e.code === 'Space' && S.mode === 'play' && !e.repeat && !paused()) { e.preventDefault(); beep(); } if (e.code === 'Escape' && paused()) book.shut(); });
-  addEventListener('keyup', e => { if (KEYS[e.code]) keys[KEYS[e.code]] = 0; }); addEventListener('blur', () => { for (const k in keys) keys[k] = 0; stick.on = false; stick.x = stick.y = 0; });
+  const press = (k, v) => { keys[k] = v; $('cap-' + k).classList.toggle('down', !!v); }, letGo = () => { for (const k of 'udlr') press(k, 0); };
+  // keys typed into a box, or held with Cmd, Ctrl or Alt, are left alone; so are Space and Enter while a board is up, as they press its buttons
+  addEventListener('keydown', e => {
+    // Esc is the close button of whichever board is up, or the button that carries on sweeping
+    if (e.code === 'Escape' && !e.repeat) { const b = document.querySelector('.sheet:not([hidden]):not(.going) :is([aria-label=Close],#stay,#palNo)'); if (b) { e.preventDefault(); b.click(); } return; }
+    if (e.metaKey || e.ctrlKey || e.altKey) return letGo(); if (e.target.matches?.('input:not([type=checkbox])')) return;
+    const k = KEYS[e.code], up = document.querySelector('.sheet:not([hidden])'), play = S.mode === 'play';
+    if (k) { press(k, 1); if (play && !paused()) { e.preventDefault(); if (!byKeys) useKeys(true); } }
+    if (e.code === 'Space' && play && !up) { e.preventDefault(); if (!e.repeat) { if (!byKeys) useKeys(true); beep(); held = true; } }
+    if (e.code === 'KeyM' && play && !e.repeat) { if (paused()) book.shut(); else if (!up) openMenu(); }
+    if (e.code === 'Enter' && S.mode === 'title' && !up && !e.repeat && !e.target.closest?.('button,a,summary')) $('go').click();
+  });
+  addEventListener('keyup', e => { if (KEYS[e.code]) press(KEYS[e.code], 0); if (e.code === 'Space' && held) { e.preventDefault(); held = false; push(false); } }); addEventListener('blur', () => { letGo(); if (held) { held = false; push(false); } stick.on = false; stick.x = stick.y = 0; });
+  for (const k of 'udlr') { const c = $('cap-' + k); c.addEventListener('pointerdown', e => { if (e.pointerType === 'mouse') { e.preventDefault(); press(k, 1); } }); for (const t of ['pointerup', 'pointercancel', 'pointerleave']) c.addEventListener(t, () => press(k, 0)); }
   let held = false; const push = v => $('beep').classList.toggle('down', v);   // the horn sits down for as long as it is held
   const beep = () => { audio.start(); if (now - lastBeep < .45) return; lastBeep = now; audio.do('beep'); if (team.on) team.beep(); push(true); if (!held) setTimeout(() => push(held), 140); let k = 0;
     for (const q of folk) { const d = Math.hypot(q.x - P.x, q.z - P.z); if (d < 13) { q.wave = 2.6 + Math.random(); if (k++ < 2) { say(q, S.dusk > .55 ? EVE[lineI++ % EVE.length] : LINES[lineI++ % LINES.length]); setTimeout(() => audio.do(q.dog ? 'woof' : 'reply'), 420 + k * 160); } if (!q.said) { q.said = true; S.waves++; tally('waves'); } } }
@@ -215,7 +230,7 @@ function start(hot, old) {
     if (!fresh) { parkVan(0); van.ramp.rotation.x = -.26; const been = saved && saved.x !== undefined && M.near(saved.x, saved.z, M.drivable).d < 0;
       if (!been && team.on && clearRamp()) { late = true; clk = ROLL + next_() - 1.6; arr = clk / off_(1); return; } S.mode = 'play'; const q = been ? saved : atVan(); P.x = q.x; P.z = q.z; P.a = q.a; enter(); } };
   const clearRamp = () => { const { x, z } = behind({}, SPOTS[0][0]), t = van.tr.position; return team.here.every(Q => [0, .5, 1].every(k => Math.hypot(lerp(t.x, x, k) - Q.x, lerp(t.z, z, k) - Q.z) > 3.2)); };
-  const enter = () => { S.mode = 'play'; P.y = 0; P.pop = 1; late = false; show('hud', true); hud(); refield(); if (refit()) news = false; if (news) { news = false; toast('While you were out, the leaves have been drifting back.', 6, 'blow'); } leafy = false; once('steer', 'Steer with the thumb pad. The brushes look after themselves.', 7); if (!ride || Math.hypot(cam.x - P.x, cam.z - P.z) > 12) snapCam(); ride = null; save(); };
+  const enter = () => { S.mode = 'play'; P.y = 0; P.pop = 1; late = false; show('hud', true); hud(); refield(); if (refit()) news = false; if (news) { news = false; toast('While you were out, the leaves have been drifting back.', 6, 'blow'); } leafy = false; once('steer', byKeys ? 'Steer with the arrow keys or WASD. The brushes look after themselves.' : 'Steer with the thumb pad. The brushes look after themselves.', 7, byKeys ? 'keys' : 'steer'); if (!ride || Math.hypot(cam.x - P.x, cam.z - P.z) > 12) snapCam(); ride = null; save(); };
   const home = () => { show('menu', false); show('ready', false); show('hud', false); $('toast').classList.remove('on'); S.mode = 'outro'; out = 0; fleet = [{ o: P, s: team.slot }, ...team.seen.map(o => ({ o, s: o.slot }))].sort((a, b) => a.s < b.s ? -1 : 1); for (const f of fleet) { f.from = { x: f.o.x, z: f.o.z, a: f.o.a }; f.o.pop = 1; f.o.show = false; } clunk = 0; save(); }; let fleet = [];   // everyone going home, in the order they came off
   const clear_ = () => { swept.fill(0); unblow(); lay(); for (const c of lots) { c.mesh.instanceMatrix.array.set(c.home); c.mesh.instanceMatrix.needsUpdate = true; } setClumps(); repuddle(); S.done = none_(); freshShift(); S.hop = S.bed = S.loads = S.waves = 0; if (team.on) team.zero(); S.finds = []; S.lit = []; S.cats = []; S.due = S.fin = S.owe = 0; S.best = {}; litter.at.forEach((p, i) => litter.show(i, true)); const t = S.told; S.told = { steer: t.steer }; folk.forEach(q => q.said = false); wipe(); S.asked = false; carBack(); cats.forEach(c => { if (c.reset) return c.reset(); c.t = -1; c.sleep.visible = true; c.up.visible = false; c.g.position.set(c.from.x, .07 + rise(c.from.x, c.from.z), c.from.z); }); S.dusk = 0; show('end', false); P.brush = 0; tip = 0; };
   const again = () => { const fin = S.fin, o = owed(); clear_(); S.owe = o; S.fin = fin; shuffle(); begin(true); };   // only on your own street
