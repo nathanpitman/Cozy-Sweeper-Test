@@ -48,6 +48,7 @@ export class Audio {
     if (name === 'whump') { this.puff(t, .5, .32, 300); this.tone(90, t, .3, .22, 'sine', this.sfx, null, 45); }
     if (name === 'tip') { this.puff(t, 2.1, .2, 2600, 'bandpass'); this.puff(t + .5, 1.5, .28, 700); this.tone(150, t, .7, .05, 'triangle', this.sfx, null, 230); }
     if (name === 'find') [659, 880, 1109].forEach((f, i) => this.tone(f, t + i * .11, .9, .08));
+    if (name === 'lane') [880, 1175, 1480].forEach((f, i) => { this.tone(f, t + i * .13, 1.5 + i * .3, .055); this.tone(f * 2.76, t + i * .13, .35, .012); });   // a small rising bell in D, as the music is: a road or path finished
     if (name === 'done') [440, 554, 659, 880, 1109].forEach((f, i) => this.tone(f, t + i * .16, 1.8, .08));
     if (name === 'pop') { this.tone(260, t, .16, .16, 'sine', this.sfx, this.revS, 720); this.puff(t, .22, .1, 2400); }
     if (name === 'knock') { this.tone(190, t, .07, .13, 'triangle', this.sfx, this.revS, 110); this.puff(t, .05, .08, 1800); }   // a hollow plastic cone
