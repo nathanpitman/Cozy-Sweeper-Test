@@ -50,6 +50,7 @@ export const places = {
     spots: [],                                                 // none by hand: the trees and the wind decide (see life.js)
     view: 2.05,                                                // from the east, where Holbeck leaves Great Hollands Road
     vanAt: [292, -537], waits: [2, -2, 1], parkedFrom: [252, -527.5], bridgeAt: null,
+    runOn: true,                                               // its footpaths are all tarmac, with bollards where the sweeper can't follow one (see courts.js)
     drives: false, tallest: 10.5, drawn: [134, 150],                    // homes on footpaths, flats among them. Homes further out than this are left off
     route: [[277.3, -693.3], [298.2, -646.6], [311.6, -606.9], [319, -581], [321.5, -562]],
     folk: [['p0', 20, 1, .4], ['p0', 60, -1, -.4], ['p2', 30, 1, .3], ['p2', 70, -1, -.3], ['p4', 25, 1, .4], ['p4', 60, -1, -.4], ['p7', 20, 1, .3], ['p7', 45, -1, -.3], ['s0', 12, 1, .2], ['s1', 20, -1, .3]],

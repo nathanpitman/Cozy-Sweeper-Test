@@ -57,7 +57,10 @@ export const mats = {
   // houses built by detail.js. vD is what the surface is, the height above the house's floor, and how far below the eaves it is
   house: L({ vertexColors: true }, { fade: true, det: true, ground: `
 {vec3 n=normalize(vN);float hl=max(length(n.xz),.05),K=vD.x;vec2 q=vec2(dot(vW.xz,vec2(n.z,-n.x)/hl),vD.y),w=vec2(fwidth(q.x),fwidth(vW.y));vec3 c=diffuseColor.rgb;   // w: size of a pixel on the wall, so a pattern fades out before it gets too fine to draw
- if(K>11.5){float f=fract(q.x/.19);c*=mix(1.,(1.05-.42*smoothstep(.8,1.,f))*(.94+.12*h1(vec2(floor(q.x/.19),3.))),1.-smoothstep(.05,.16,w.x));}
+ if(K>12.5){vec2 a=vec2(.975,-.222),b=vec2(.222,.975);if(K>13.5){vec2 t=a;a=b;b=t;}float u=dot(vW.xz,a),v=dot(vW.xz,b),e=fwidth(u),i=floor(u/.92),j=floor(v/2.3+h1(vec2(floor(u/7.),2.))),r=h1(vec2(i,j+4.)),f=fract(u/.23);   // corrugated sheets, the ridges running from front to back. 13 for a row that runs one way, 14 for the other: the estate has only two
+  c*=mix(1.,.7+.42*sin(f*3.1416),1.-smoothstep(.07,.2,e));c*=(.9+.17*r)*(1.-.3*smoothstep(.95,1.,fract(u/.92))*(1.-smoothstep(.04,.12,e)));c=mix(c,c*vec3(1.24,1.23,1.2),step(.93,h1(vec2(i*.5,j+9.))));   // a paler sheet here and there, where one was replaced
+  c*=.78+.34*vn(vW.xz*vec2(.8,.8))+.12*vn(vW.xz*7.);c=mix(c,vec3(.23,.135,.06)*(.7+.6*vn(vW.xz*5.)),.55*smoothstep(.8,1.05,vn(vW.xz*.33+13.)+.35*vn(vW.xz*2.6)));c=mix(c,vec3(.4,.41,.36),.4*smoothstep(.76,.9,vn(vW.xz*11.)));}   // moss and lichen
+ else if(K>11.5){float f=fract(q.x/.19);c*=mix(1.,(1.05-.42*smoothstep(.8,1.,f))*(.94+.12*h1(vec2(floor(q.x/.19),3.))),1.-smoothstep(.05,.16,w.x));}
  else if(K>10.5){float a=1.-smoothstep(.05,.14,w.x),i=floor(q.x/.17+h1(vec2(3.,floor(q.x)))*.3),f=abs(fract(q.x/.17)-.5);c*=mix(1.,.72+.5*h1(vec2(i,5.)),a)*(1.-.6*smoothstep(.34,.48,f)*a)*(.84+.3*vn(vW.xz*3.));}
  else if(K>9.5){float a=1.-smoothstep(.08,.26,w.y),i=floor(q.y/.34),f=fract(q.y/.34);c*=mix(1.,(.88+.24*h1(vec2(i,8.)))*(1.-.4*smoothstep(.88,.97,f)),a)*(.88+.22*vn(q*3.));}
  else if(K>7.5){bool dry=K>8.5;vec2 s=dry?vec2(.34,.15):vec2(.46,.21);float row=floor(q.y/s.y+.22*vn(vec2(q.x*1.7,floor(q.y/s.y))));float k=.72+.56*h1(vec2(row,2.));vec2 g=vec2(q.x/(s.x*k)+h1(vec2(row,6.))*5.,q.y/s.y+.22*vn(vec2(q.x*1.7,row))),a=1.-smoothstep(s*.25,s*.8,w),f=abs(fract(g)-.5),r=h2(floor(g)+4.);float m=max(smoothstep(.4,.49,f.x+.05*vn(q*9.)),smoothstep(.34,.48,f.y+.06*vn(q*7.)))*a.x*a.y;
@@ -70,7 +73,7 @@ export const mats = {
   float lip=smoothstep(.62,1.,f.y),j=smoothstep(.45-w.x/s.x*.5,.5,abs(f.x-.5));
   c*=mix(1.,.8+.34*r.x,a.x*a.y)*mix(1.,1.08-.5*lip,a.y)*(1.-.32*j*a.x);c=mix(c,c*vec3(1.25,1.,.82),step(.86,r.y)*.6*a.x*a.y);c*=.84+.32*vn(vW.xz*.9+vW.y);}
  else if(K<4.5){float f=fract(q.y/.2);c*=mix(1.,(1.05-.38*smoothstep(.8,1.,f))*(.95+.1*h1(vec2(floor(q.y/.2),3.))),1.-smoothstep(.05,.16,w.y));}
- if(((K>2.5||K<1.5)&&K<6.5)||(K>7.5&&K<8.5)||(K>9.5&&K<10.5)||K>11.5){c*=(.52+.48*smoothstep(-.15,.9,vD.y))*(.5+.5*smoothstep(.0,.85,vD.z));}
+ if(((K>2.5||K<1.5)&&K<6.5)||(K>7.5&&K<8.5)||(K>9.5&&K<10.5)||(K>11.5&&K<12.5)){c*=(.52+.48*smoothstep(-.15,.9,vD.y))*(.5+.5*smoothstep(.0,.85,vD.z));}
  diffuseColor.rgb=c;}` }),
   toy: L({ vertexColors: true }),                                                     // things that never dissolve
   window: L({ vertexColors: true, emissive: 0xffffff }, { fade: true }),
@@ -107,6 +110,16 @@ diffuseColor.rgb*=tone;}` }),
 {vec2 p=vW.xz;float sw=smoothstep(.15,.8,texture2D(uTrail,wuv(p)).r+(vn(p*5.)-.5)*.35);vec2 q=mat2(.958,-.287,.287,.958)*p*1.15;q.x+=.5*mod(floor(q.y),2.);vec2 f=abs(fract(q)-.5);float j=smoothstep(.455,.49,max(f.x,f.y)),g=vn(p*22.)*.5+vn(p*57.)*.5;
  vec3 slab=mix(vec3(.52,.45,.37),vec3(.46,.37,.3),h1(floor(q)))*(.84+.3*g);slab=mix(slab,slab*.62,j);
  vec3 dirty=leafy(leafy(slab*.72,p,.2,4.6),p+3.7,.14,6.5);diffuseColor.rgb=mix(dirty,slab*1.06,sw);}` }),
+  // cast concrete, as in the garage courts at Holbeck: big pale slabs with a dark joint round each, weeds in some of the joints, stains and old patches. The estate is laid out square to these two directions
+  concrete: L({}, { ground: `
+{vec2 p=vW.xz;float sw=smoothstep(.15,.8,texture2D(uTrail,wuv(p)).r+(vn(p*5.)-.5)*.35);vec2 q=vec2(dot(p,vec2(.975,-.222))/4.4,dot(p,vec2(.222,.975))/4.4),f=abs(fract(q)-.5)*4.4,i=floor(q);float g=vn(p*22.)*.5+vn(p*57.)*.5,d=2.2-max(f.x,f.y)+(vn(p*6.)-.5)*.05,j=smoothstep(.075,.03,d);
+ vec3 slab=mix(vec3(.6,.475,.345),vec3(.5,.41,.315),h1(i))*(.8+.28*g)*(.86+.28*vn(p*.55+3.));slab=mix(slab,vec3(.62,.53,.45),.5*smoothstep(.68,.74,vn(p*.5+21.)));slab*=1.-.22*smoothstep(.62,.85,vn(p*.8+40.));slab=mix(slab,slab*.36,j);slab=mix(slab,vec3(.2,.25,.07)*(.6+.8*g),smoothstep(.13,.05,d)*smoothstep(.6,.75,vn(p*1.3+8.))*.9);
+ vec3 dirty=leafy(leafy(slab*.74,p,.17,4.6),p+3.7,.12,6.5);diffuseColor.rgb=mix(dirty,slab*1.04,sw);}` }),
+  // red block paving: the lay-bys at Holbeck
+  blocks: L({}, { ground: `
+{vec2 p=vW.xz;float sw=smoothstep(.15,.8,texture2D(uTrail,wuv(p)).r+(vn(p*5.)-.5)*.35);vec2 s=vec2(.34,.17),q=vec2(dot(p,vec2(.975,-.222)),dot(p,vec2(.222,.975)))/s;q.x+=.5*mod(floor(q.y),2.);vec2 w=fwidth(q),f=abs(fract(q)-.5);float a=1.-smoothstep(.35,.9,max(w.x*.5,w.y)),j=max(smoothstep(.43,.48,f.x),smoothstep(.38,.47,f.y))*a,g=vn(p*22.)*.5+vn(p*57.)*.5;
+ vec3 b=mix(vec3(.46,.155,.105),vec3(.34,.115,.09),mix(.5,h1(floor(q)),a))*(.82+.3*g)*(.88+.24*vn(p*.7));b=mix(b,vec3(.3,.23,.17),j*.6);
+ vec3 dirty=leafy(leafy(b*.8,p,.17,4.6),p+3.7,.12,6.5);diffuseColor.rgb=mix(dirty,b*1.06,sw);}` }),
   track: L({}, { ground: `
 {vec2 p=vW.xz;float g=vn(p*9.)*.5+vn(p*31.)*.5;diffuseColor.rgb=leafy(leafy(vec3(.47,.35,.235)*(.72+.45*g),p,.34,4.),p+9.1,.3,5.5);}` }),
   // a path you can drive but not sweep: stony wheel ruts, worn grass between, and no clean edge. vColor.r runs from one side to the other

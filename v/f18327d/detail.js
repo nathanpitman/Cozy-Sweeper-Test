@@ -5,7 +5,7 @@ import * as T from './lib/three.js';
 import { Batch, G, TR, mats } from './gfx.js';
 import { rise } from './ground.js';
 
-export const PLAIN = 5, BRICK = 1, TILE = 2, HUNG = 3, BOARD = 4, SOLDIER = 6, FELT = 7, STONE = 8, DRY = 9, QUOIN = 10, COPE = 11, SLAT = 12;   // 8 to 11 are for villages: rubble walls, dry stone walls, dressed corners, and stones on edge. SLAT is boards that run up and down
+export const PLAIN = 5, BRICK = 1, TILE = 2, HUNG = 3, BOARD = 4, SOLDIER = 6, FELT = 7, STONE = 8, DRY = 9, QUOIN = 10, COPE = 11, SLAT = 12, SHEET = 13;   // 8 to 11 are for villages: rubble walls, dry stone walls, dressed corners, and stones on edge. SLAT is boards that run up and down. SHEET (and 14) is a corrugated roof
 const WHITE = '#efe9dc', GUTTER = '#4a4a4b', SAND = '#c9ac7c', SET = .15;                        // SET: how far windows and doors sit back
 
 // a wall face w wide from y0 to y1 with holes [x0, x1, y0, y1], its front at z = 0, with the sides of the holes and its own edges going back `deep`
@@ -75,7 +75,7 @@ export class Builder {
   // a row of n flat-roofed garages: the walls, then each door
   row(m, base, g, n, dig) {
     this.m = m; this.b.flat = base; this.k = BRICK; this.wall = new T.Color('#a3705a'); const cell = g.w / n, holes = Array.from({ length: n }, (_, i) => { const c = (i + .5) * cell - g.w / 2; return [c - cell / 2 + .14, c + cell / 2 - .14, 0, 1.53]; });
-    this.add(G.box, TR(0, (g.top - dig) / 2, -SET / 2, 0, g.w, g.top + dig, g.d - SET), this.wall, BRICK, g.top - .15); this.add(G.box, TR(0, -dig / 2, 0, 0, g.w, dig, g.d), this.wall, BRICK); this.add(face(g.w, 0, g.top, holes, SET), TR(0, 0, g.d / 2), this.wall, BRICK, g.top - .15); this.add(G.box, TR(0, g.top + .05, 0, 0, g.w + .16, .14, g.d + .16), '#5f5a57', FELT); this.foot({ a: 0, b: 0, w: g.w, d: g.d });
+    this.add(G.box, TR(0, (g.top - dig) / 2, -SET / 2, 0, g.w, g.top + dig, g.d - SET), this.wall, BRICK, g.top - .15); this.add(G.box, TR(0, -dig / 2, 0, 0, g.w, dig, g.d), this.wall, BRICK); this.add(face(g.w, 0, g.top, holes, SET), TR(0, 0, g.d / 2), this.wall, BRICK, g.top - .15); if (g.sheet) this.add(G.box, TR(0, g.top + .1, 0, 0, g.w + .2, .15, g.d + .3, -.05), '#918f89', Math.abs(g.dz) > .7 ? SHEET : SHEET + 1); else this.add(G.box, TR(0, g.top + .05, 0, 0, g.w + .16, .14, g.d + .16), '#5f5a57', FELT); this.foot({ a: 0, b: 0, w: g.w, d: g.d });
   }
   shutter(x, g, n, colour) { const w = g.w / n - .28; this.add(G.box, TR(x, .765, g.d / 2 - SET, 0, w, 1.53, .06), WHITE, PLAIN, 1.53); this.add(G.box, TR(x, .74, g.d / 2 - SET + .02, 0, w - .12, 1.47, .08), colour, BOARD, 1.53); }
   // an extension or second wing; door: width of a garage door in its front

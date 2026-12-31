@@ -36,6 +36,7 @@ import { touches } from './touches.js';
 import * as Joins from './joins.js';
 import { wear } from './wear.js';
 import { verge } from './verge.js';
+import * as Courts from './courts.js';
 import { landmark, inn, innGarden, inInnGarden, innClear, innCars, setOut, schoolYard, hallCars, hallPark } from './landmarks.js';
 import { estate } from './estate.js';
 import * as Quin from './quintilis.js';
@@ -82,7 +83,7 @@ export function build(scene) {
   const inHome = (h, x, z, m) => { const a = x - h.x, b = z - h.z; return Math.abs(a * h.dx + b * h.dz) < h.d / 2 + m && Math.abs(a * h.dz - b * h.dx) < h.w / 2 + m; };
   const houses = homes.map(([x, z, dx, dz, w, d, b, k, row, ridge, pl]) => ({ x, z, dx, dz, w, d, b, k, row, ridge, pl })), hBins = new Map();
   houses.forEach(h => h.parts = []); parts.forEach(([i, x, z, w, d, big], k) => { const h = houses[i], a = x - h.x, b = z - h.z; h.parts.push({ of: h, x, z, w, d, dx: h.dx, dz: h.dz, big, a: a * h.dz - b * h.dx, b: a * h.dx + b * h.dz, top: tall.partTops[k] }); });
-  const sheds = garages.map(([x, z, dx, dz, w, d, m]) => ({ x, z, dx, dz, w, d, top: Math.max(1.9, m * .86) })); info.sheds = sheds;
+  const sheds = garages.map(([x, z, dx, dz, w, d, m]) => ({ x, z, dx, dz, w, d, top: Math.max(1.9, m * .86), sheet: !!streets.mouths })); info.sheds = sheds;
   [...houses.flatMap(h => [h, ...h.parts]), ...sheds].forEach(h => { for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) { const k = (Math.floor(h.x / 12) + i) * 1000 + Math.floor(h.z / 12) + j; hBins.has(k) || hBins.set(k, []); hBins.get(k).push(h); } });
   // the school, the community centre and the shop (see landmarks in houses.js)
   const blocks = landmarks.map(([kind, top, p, tri]) => { const P = []; for (let i = 0; i < p.length; i += 2) P.push([p[i], p[i + 1]]); const xs = P.map(q => q[0]), zs = P.map(q => q[1]); return { kind, top: top * .86, P, tri, x0: Math.min(...xs), x1: Math.max(...xs), z0: Math.min(...zs), z1: Math.max(...zs) }; }); info.blocks = blocks;
@@ -213,9 +214,10 @@ export function build(scene) {
       else if (text) { const tx = label(text, 1024, 128, (c, w, h, t) => { c.fillStyle = col; c.fillRect(0, 0, w, h); c.fillStyle = '#fbf8ee'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = '700 84px Overpass, "Arial Narrow", Arial, sans-serif'; c.fillText(t, w / 2, h / 2 + 6, w - 60); }), p = new T.Mesh(new T.PlaneGeometry(w, w / 8), new T.MeshLambertMaterial({ map: tx })); p.position.set(x + s.nx * .2, base + 2.18, z + s.nz * .2); p.rotation.y = ry; scene.add(p); info.signs = [...info.signs || [], text]; } }
   }
   // Holbeck: a waist-high brick wall behind every row of parking places, between them and the footpath (from Nathan). It stops for any footpath that runs through the row. The sweeper can't drive through it (see main.js)
-  info.walls = []; if (hol) { const back = ([x, z, dx, dz, , w, d], u, o = .1) => [x - dx * (d / 2 + o) + dz * u * w / 2, z - dz * (d / 2 + o) - dx * u * w / 2], places = (streets.bays || []).filter(b => b[4] && near(b[0], b[1]).d < 60 && [-.8, 0, .8].every(u => { const [x, z] = back(b, u, .5); return within(paved, x, z); }));
+  info.walls = []; if (hol) { const back = ([x, z, dx, dz, , w, d], u, o = .1) => [x - dx * (d / 2 + o) + dz * u * w / 2, z - dz * (d / 2 + o) - dx * u * w / 2], places = (streets.bays || []).filter(b => b[4] && !b[7] && near(b[0], b[1]).d < 60 && [-.8, 0, .8].every(u => { const [x, z] = back(b, u, .5); return within(paved, x, z); }));
     const through = (x, z, b) => M.paths.some(p => p.pts.some(([a, c], i) => { if (!i) return false; const [e, f] = p.pts[i - 1], u = a - e, v = c - f, l = Math.hypot(u, v) || 1, t = Math.max(0, Math.min(1, ((x - e) * u + (z - f) * v) / l / l)); return Math.hypot(e + u * t - x, f + v * t - z) < p.hw + .2 && Math.abs(u * b[2] + v * b[3]) / l > .6; }));
     for (const b of places) { if (!places.some(o => o !== b && Math.hypot(o[0] - b[0], o[1] - b[1]) < b[5] * 1.35 && o[2] * b[2] + o[3] * b[3] > .97)) continue; const [cx, cz] = back(b, 0); if (through(cx, cz, b) || homeAt(cx, cz, .3)) continue; const y = up(cx, cz), ry = Math.atan2(b[2], b[3]); X.at(TR(cx, 0, cz, ry), y); X.add(G.box, TR(0, .25, 0, 0, b[5] + .05, .9, .2), '#bd7a55', BRICK); X.add(G.box, TR(0, .73, 0, 0, b[5] + .07, .08, .28), '#b3a899', COPE); info.walls.push([...back(b, -1), ...back(b, 1)]); } }
+  Courts.walls(X, info);
   solid.flat = win.flat = null;
   // ---------- garage rows round the back, and cars in the parking bays
   for (const g of sheds) { const m = TR(g.x, 0, g.z, Math.atan2(g.dx, g.dz)), at = (a, b) => up(g.x + g.dz * a + g.dx * b, g.z - g.dx * a + g.dz * b), n = Math.max(1, Math.round(g.w / 1.95)), A = (geo, t, c) => solid.add(geo, m.clone().multiply(t), c), hs = [-1, 0, 1].flatMap(a => [-1, 1].map(b => at(a * g.w / 2, b * g.d / 2))), lo = Math.min(...hs);
@@ -223,7 +225,7 @@ export function build(scene) {
     X.row(m, solid.flat, g, n, dig);  A(G.box, TR(0, g.top - .1, g.d / 2 + .05, 0, g.w + .16, .2, .1), '#e8dfcd');
     for (let i = 0; i < n; i++) X.shutter((i + .5) / n * g.w - g.w / 2, g, n, ['#5f7d8c', '#e9e4d6', '#7b8f72', '#8d4a3c', '#e9e4d6', '#48606b'][r() * 6 | 0]); }
   solid.flat = win.flat = null; info.bays = [];   // every car left in a bay is something to steer round; none right by the van
-  for (const [x, z, dx, dz, deep, w, d] of streets.bays || []) { if (r() < .45 && Math.hypot(x - M.vanAt[0], z - M.vanAt[1]) > 9) info.bays.push({ x: x + (deep ? dx * .12 : 0), z: z + (deep ? dz * .12 : 0), dx, dz, l: (deep ? d : w) / 2 + .1, w: (deep ? w : d) / 2 + .04, k: deep ? Math.min(.9, (d + .1) / 3.55) : .9 }) && parked.push({ m: TR(x + (deep ? dx * .12 : 0), 0, z + (deep ? dz * .12 : 0), Math.atan2(dx, dz) + (r() < .7 ? Math.PI : 0) + (r() - .5) * .05, deep ? Math.min(.9, (d + .1) / 3.55) : .9), c: paint[r() * 9 | 0], bay: 1 }); }
+  for (const [x, z, dx, dz, deep, w, d, red] of streets.bays || []) { if (r() < (red ? .62 : .45) && !(red && (near(x, z, q => q.kind === 'path').d < 1.3 || M.roads.some(w => [0, w.len].some(e => { const p = w.at(e); return Math.hypot(p.x - x, p.z - z) < 4; })))) && Math.hypot(x - M.vanAt[0], z - M.vanAt[1]) > 9) info.bays.push({ x: x + (deep ? dx * .12 : 0), z: z + (deep ? dz * .12 : 0), dx, dz, l: (deep ? d : w) / 2 + .1, w: (deep ? w : d) / 2 + .04, k: deep ? Math.min(.9, (d + .1) / 3.55) : .9 }) && parked.push({ m: TR(x + (deep ? dx * .12 : 0), 0, z + (deep ? dz * .12 : 0), Math.atan2(dx, dz) + (r() < .7 ? Math.PI : 0) + (r() - .5) * .05, deep ? Math.min(.9, (d + .1) / 3.55) : .9), c: paint[r() * 9 | 0], bay: 1 }); }
   for (const p of [...(info.inn ? innCars(info, paint) : []), ...(info.hallPark ? hallCars(paint) : [])]) { const e = p.m.elements, l = Math.hypot(e[8], e[10]); parked.push(p); info.bays.push({ x: e[12], z: e[14], dx: e[8] / l, dz: e[10] / l, l: 1.75, w: .8, k: .9 }); }   // solid, so the sweeper goes round them
   parked.forEach(p => car(solid, p.m, p.c, looks(p.m.elements[12], p.m.elements[14]))); if (parked.length) scene.add(shade(parked.map(p => p.m)));
   // garden fences along the real plot edges, open at the front
@@ -299,23 +301,24 @@ export function build(scene) {
   info.reached = 0; if (village) for (const s of strips) for (const e of [0, 1]) { const at = t => e ? [s.x0 + s.dx * (s.l + t), s.z0 + s.dz * (s.l + t)] : [s.x0 - s.dx * t, s.z0 - s.dz * t], grass = p => within(paved, ...p) && ![shape.foot, shape.gravel, shape.worn, shape.others, shape.yards].some(m => m && under(m, ...p)) && near(...p).d > .05; if (!grass(at(.12))) continue; let t = .12; while (t < 3 && near(...at(t)).d > -.05) t += .04; if (t >= 3) continue; const a = at(-.05), b = at(t); paving.add(G.box, TR((a[0] + b[0]) / 2, s.y, (a[1] + b[1]) / 2, Math.atan2(s.dx, s.dz), s.hw * 2, .012, t + .05), s.c); info.reached++; }
   paving.meshes(mats.paving, false).forEach(o => { o.geometry = Water.gap(drape(o.geometry)); scene.add(o); });
   if (shape.square) put(flat(shape.square, .054), mats.slabs);
-  if (shape.yards) { put(flat(shape.yards, .022), mats.asphalt); if (shape.bays) put(flat(shape.bays, .058), mats.asphalt); }
+  if (shape.yards) { put(flat(shape.yards, .022), mats.asphalt); if (shape.bays) put(flat(shape.bays, .058), shape.courts ? mats.concrete : mats.asphalt); Courts.surfaces({ put, flat, shape }); }
   if (shape.worn) put(flat(shape.worn, .024), mats.track, true); if (shape.gravel) put(flat(shape.gravel, .03, '#a79a85'), mats.paving, true);
   // not swept: two pale wheel ruts, grass between them, ragged edges. In the Quintilis woods, damp bark
   M.tracks.forEach(w => { put(ribbon(w, w.hw + .25, .027, 'across'), place.bark ? mats.earth : mats.rough, true); });
-  put(flat(shape.foot, .034, '#a59c90'), mats.paving); put(flat(shape.okerb, .046, '#cbc2b3'), mats.paving); put(flat(shape.kerb, .046, '#cbc2b3'), mats.paving); put(flat(shape.others, .055, place.turnBack ? undefined : '#6a625c'), place.turnBack ? mats.asphalt : mats.paving);   // the same road carrying on has the same tarmac; a main road that a street comes out on has its own
+  put(flat(shape.foot, .034, '#a59c90'), place.runOn ? mats.tarpath : mats.paving); put(flat(shape.okerb, .046, '#cbc2b3'), mats.paving); put(flat(shape.kerb, .046, '#cbc2b3'), mats.paving); put(flat(shape.others, .055, place.turnBack ? undefined : '#6a625c'), place.turnBack ? mats.asphalt : mats.paving);   // the same road carrying on has the same tarmac; a main road that a street comes out on has its own
   put(flat(shape.islands, .066, '#a59c90'), mats.paving);
   info.joins = Joins.lay({ put, under, mats, shape });   // swept paths: tarmac with a neat stone edge, and a straight dropped kerb where one meets a road
   info.roadMesh = put(flat(shape.road, .062), mats.asphalt);
   info.wear = wear({ put, mats, level: place.wear ?? .8 });   // cracks and patches, more of them on old lanes
   // where there is no kerb, the grass creeps over the edge of the tarmac
-  info.softEdges = verge({ put, mats, rings: [streets.road, streets.others], firm: (x, z) => [shape.kerb, shape.okerb, shape.foot, shape.gravel, shape.worn, shape.islands, shape.yards, shape.bays, shape.square].some(m => m && under(m, x, z)) || onStrip(x, z, .06) || near(x, z, w => w.kind === 'path' || w.kind === 'track').d < .24 || info.joins.some(j => j.line && j.line.some(p => Math.hypot(p[0] - x, p[1] - z) < .5)) || homeAt(x, z, .1), tar: (x, z) => M.kerb(x, z).d < .02 || under(shape.others, x, z) });
+  info.softEdges = verge({ put, mats, rings: [streets.road, streets.others], firm: (x, z) => [shape.kerb, shape.okerb, shape.foot, shape.gravel, shape.worn, shape.islands, shape.yards, shape.courts, shape.bays, shape.brick, shape.square].some(m => m && under(m, x, z)) || onStrip(x, z, .06) || near(x, z, w => w.kind === 'path' || w.kind === 'track').d < .24 || info.joins.some(j => j.line && j.line.some(p => Math.hypot(p[0] - x, p[1] - z) < .5)) || homeAt(x, z, .1), tar: (x, z) => M.kerb(x, z).d < .02 || under(shape.others, x, z) });
   const marks = new Batch(); for (const w of place.calm ? [] : M.outer) for (let s = 2; s < w.len; s += 5) { const p = w.at(s); marks.add(G.box, TR(p.x, .062, p.z, Math.atan2(p.dx, p.dz), .14, .008, 2.2), '#e9e2d2'); }
   // give way: two broken lines right at the edge of the main road, across the left half only, which is the side traffic comes out on. The other half stays clear for traffic turning in
   const mouth = info.joins.find(j => j.kind === 'mouth'); if (mouth) { const far = Math.min(mouth.l - .3, M.eastMain.hw + 1.5); for (const v of [.2, .52]) for (let u = .35; u + .3 < far; u += .92) { const [x, z] = mouth.at(-u - .3, v); marks.add(G.box, TR(x, .07, z, mouth.turn, .6, .008, .16), '#f1ebdc'); } }
   // where the patch simply stops and the road goes on: a broken line across, in front of the barrier (see closed.js)
   if (place.turnBack) for (const g of M.gates.filter(g => g.way.kind === 'road')) { const a = Math.atan2(g.dx, g.dz), P_ = (s, u) => [g.x + g.dx * s + g.dz * u, g.z + g.dz * s - g.dx * u]; for (const u of [-1.8, -.9, 0, .9, 1.8]) { const [x, z] = P_(-.1, u); marks.add(G.box, TR(x, .07, z, a, .6, .008, .16), '#f1ebdc'); } }
-  for (const [x, z, dx, dz, deep, w, d] of streets.bays || []) { const a = Math.atan2(dx, dz), l = deep ? d : w, u = deep ? w : d; for (const k of deep ? [-1, 1] : []) marks.add(G.box, TR(x + dz * k * u / 2, .064, z - dx * k * u / 2, a, .07, .006, l * .94), '#e9e2d2'); if (!deep) for (const k of [-1, 1]) marks.add(G.box, TR(x + dx * k * l / 2, .064, z + dz * k * l / 2, a, u * .9, .006, .07), '#e9e2d2'); }
+  for (const [x, z, dx, dz, deep, w, d, red] of streets.bays || []) { if (red) continue; const a = Math.atan2(dx, dz), l = deep ? d : w, u = deep ? w : d; for (const k of deep ? [-1, 1] : []) marks.add(G.box, TR(x + dz * k * u / 2, .064, z - dx * k * u / 2, a, .07, .006, l * .94), '#e9e2d2'); if (!deep) for (const k of [-1, 1]) marks.add(G.box, TR(x + dx * k * l / 2, .064, z + dz * k * l / 2, a, u * .9, .006, .07), '#e9e2d2'); }
+  if (streets.mouths) Courts.lines({ marks, scene, label }); if (place.runOn) Courts.bollards({ solid, info, foot: (x, z) => under(shape.foot, x, z) });
   if (place.entrance) Quin.lines({ marks, put, flat, mats });
   { const o = marks.mesh(mats.toy, false); o.geometry = drape(o.geometry); scene.add(o); }
 
