@@ -13,7 +13,7 @@ export function minimap({ L, N, S, P, swept, team, vanP, calm }) {
   const ground = () => {
     s.fillStyle = '#e9dfc3'; s.fillRect(M.X0, M.Z0, M.SX, M.SZ); s.lineCap = s.lineJoin = 'round';
     s.fillStyle = '#c3b27a'; for (const p of M.woods) { s.beginPath(); shape(p); s.fill(); }
-    streams.forEach(w => way(w, '#8fbccb', 1.4)); s.fillStyle = '#8fbccb'; for (const p of M.ponds) { s.beginPath(); shape(p); s.fill(); } M.outer.forEach(w => way(w, '#d2c8b0', w.hw * 2)); M.tracks.forEach(w => way(w, '#8d7448', .8, [1.6, 1.9])); M.paths.forEach(w => way(w, '#fffdf6', w.hw * 2));
+    streams.forEach(w => way(w, '#8fbccb', 1.4)); s.fillStyle = '#8fbccb'; for (const p of M.ponds) { s.beginPath(); shape(p); s.fill(); } M.outer.forEach(w => way(w, '#d2c8b0', w.hw * 2)); M.tracks.forEach(w => { way(w, '#cdb27c', 2); way(w, '#7d6338', .9, [1.6, 1.9]); }); M.paths.forEach(w => { way(w, '#8c877c', w.hw * 2 + .9); way(w, '#fffdf6', w.hw * 2 - .1); });
     s.fillStyle = '#fffdf6'; s.beginPath(); M.road.l.forEach(o => shape(o)); s.fill('evenodd'); s.fillStyle = '#5b8f4c'; s.beginPath(); shape(M.playArea); s.fill();
   };
   const sheet = () => { const c = document.createElement('canvas'); c.width = M.SX * PX; c.height = M.SZ * PX; const q = c.getContext('2d'); q.setTransform(PX, 0, 0, PX, -M.X0 * PX, -M.Z0 * PX); return [c, q]; };

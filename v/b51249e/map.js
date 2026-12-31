@@ -9,7 +9,8 @@ import * as parwichV from './parwich/village.js';
 import { place } from './places.js';
 export { place };
 export const shapes = { quintilis, holbeck, tawnyowl, parwich }, streets = shapes[place.id];
-export const village = { parwich: parwichV }[place.id];       // walls, hedges, ponds and the like, where a street has them (see tools/make-village.py)
+const V = { parwich: parwichV }[place.id], mend = l => { l = [...l]; for (const [a, b, c, d] of place.mend || []) for (const i of [0, l.length - 2]) if (Math.hypot(l[i] - a, l[i + 1] - b) < .1) { l[i] = c; l[i + 1] = d; } return l; };
+export const village = V && { ...V, walls: V.walls.map(mend) };       // walls, hedges, ponds and the like, where a street has them (see tools/make-village.py)
 export const SCALE = 0.7, [OX, OY] = place.centre;
 export const [X0, Z0, SX, SZ] = place.world || [-128, -192, 256, 384];      // world bounds covered by the ground maps
 export const toW = (x, y) => [(x - OX) * SCALE, (y - OY) * SCALE];
@@ -55,7 +56,7 @@ export const roads = streets.centres.map((c, i) => Object.assign(new Way(pairs(c
 export const [eastMain, westMain] = roads;
 // the footpaths the council lists under Quintilis, away from the road (the pavements beside it are part of the road's own shape)
 export const paths = streets.paths.map(([c, side]) => new Way(pairs(c), PATH, 'path', side));
-export const tracks = way(place.tracks, PATH, 'track', 0);
+export const tracks = [...way(place.tracks, PATH, 'track', 0), ...(streets.tracks || []).map(c => new Way(pairs(c), PATH, 'track', 0))];
 export const outer = [...place.outer.flatMap(([d, hw]) => way(d, hw, 'outer', 0)), ...(streets.outers || []).map(([p, hw]) => new Way(pairs(p), hw, 'outer', 0))];
 export const streams = [...way(place.stream, .7, 'stream', 0).slice(0, 1), ...(village?.streams || []).map(p => new Way(pairs(p), .7, 'stream', 0))], ponds = (village?.ponds || []).map(pairs), stream = { pts: streams.flatMap(w => w.pts) };
 export const strolls = way(place.strolls || '', .9, 'stroll', 0);          // only for walking: nothing is drawn or swept

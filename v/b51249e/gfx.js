@@ -57,7 +57,8 @@ export const mats = {
   // houses built by detail.js. vD is what the surface is, the height above the house's floor, and how far below the eaves it is
   house: L({ vertexColors: true }, { fade: true, det: true, ground: `
 {vec3 n=normalize(vN);float hl=max(length(n.xz),.05),K=vD.x;vec2 q=vec2(dot(vW.xz,vec2(n.z,-n.x)/hl),vD.y),w=vec2(fwidth(q.x),fwidth(vW.y));vec3 c=diffuseColor.rgb;   // w: size of a pixel on the wall, so a pattern fades out before it gets too fine to draw
- if(K>10.5){float a=1.-smoothstep(.05,.14,w.x),i=floor(q.x/.17+h1(vec2(3.,floor(q.x)))*.3),f=abs(fract(q.x/.17)-.5);c*=mix(1.,.72+.5*h1(vec2(i,5.)),a)*(1.-.6*smoothstep(.34,.48,f)*a)*(.84+.3*vn(vW.xz*3.));}
+ if(K>11.5){float f=fract(q.x/.19);c*=mix(1.,(1.05-.42*smoothstep(.8,1.,f))*(.94+.12*h1(vec2(floor(q.x/.19),3.))),1.-smoothstep(.05,.16,w.x));}
+ else if(K>10.5){float a=1.-smoothstep(.05,.14,w.x),i=floor(q.x/.17+h1(vec2(3.,floor(q.x)))*.3),f=abs(fract(q.x/.17)-.5);c*=mix(1.,.72+.5*h1(vec2(i,5.)),a)*(1.-.6*smoothstep(.34,.48,f)*a)*(.84+.3*vn(vW.xz*3.));}
  else if(K>9.5){float a=1.-smoothstep(.08,.26,w.y),i=floor(q.y/.34),f=fract(q.y/.34);c*=mix(1.,(.88+.24*h1(vec2(i,8.)))*(1.-.4*smoothstep(.88,.97,f)),a)*(.88+.22*vn(q*3.));}
  else if(K>7.5){bool dry=K>8.5;vec2 s=dry?vec2(.34,.15):vec2(.46,.21);float row=floor(q.y/s.y+.22*vn(vec2(q.x*1.7,floor(q.y/s.y))));float k=.72+.56*h1(vec2(row,2.));vec2 g=vec2(q.x/(s.x*k)+h1(vec2(row,6.))*5.,q.y/s.y+.22*vn(vec2(q.x*1.7,row))),a=1.-smoothstep(s*.25,s*.8,w),f=abs(fract(g)-.5),r=h2(floor(g)+4.);float m=max(smoothstep(.4,.49,f.x+.05*vn(q*9.)),smoothstep(.34,.48,f.y+.06*vn(q*7.)))*a.x*a.y;
   vec3 b=c*(.78+.4*r.x);b=mix(b,c*vec3(1.1,1.,.82),step(.7,r.y)*.8);b=mix(b,c*vec3(.78,.8,.86),step(r.y,.2)*.8);c=mix(c,b,a.x*a.y);c=mix(c,dry?c*.32:c*1.1+vec3(.05,.045,.035),m*(dry?.85:.6));c*=.84+.3*vn(q*.9)*1.1;if(dry)c=mix(c,c*vec3(.72,.86,.5),smoothstep(.55,.8,vn(q*1.3+20.))*.6);}
@@ -69,7 +70,7 @@ export const mats = {
   float lip=smoothstep(.62,1.,f.y),j=smoothstep(.45-w.x/s.x*.5,.5,abs(f.x-.5));
   c*=mix(1.,.8+.34*r.x,a.x*a.y)*mix(1.,1.08-.5*lip,a.y)*(1.-.32*j*a.x);c=mix(c,c*vec3(1.25,1.,.82),step(.86,r.y)*.6*a.x*a.y);c*=.84+.32*vn(vW.xz*.9+vW.y);}
  else if(K<4.5){float f=fract(q.y/.2);c*=mix(1.,(1.05-.38*smoothstep(.8,1.,f))*(.95+.1*h1(vec2(floor(q.y/.2),3.))),1.-smoothstep(.05,.16,w.y));}
- if(((K>2.5||K<1.5)&&K<6.5)||(K>7.5&&K<8.5)||(K>9.5&&K<10.5)){c*=(.52+.48*smoothstep(-.15,.9,vD.y))*(.5+.5*smoothstep(.0,.85,vD.z));}
+ if(((K>2.5||K<1.5)&&K<6.5)||(K>7.5&&K<8.5)||(K>9.5&&K<10.5)||K>11.5){c*=(.52+.48*smoothstep(-.15,.9,vD.y))*(.5+.5*smoothstep(.0,.85,vD.z));}
  diffuseColor.rgb=c;}` }),
   toy: L({ vertexColors: true }),                                                     // things that never dissolve
   window: L({ vertexColors: true, emissive: 0xffffff }, { fade: true }),
@@ -90,7 +91,7 @@ float gOn=step(.3,vColor.r)*smoothstep(-.05,.05,uGlow-.1-.0072*vD.x);vec3 gWarm;
  diffuseColor.rgb=mix(dirty,clean,sw);}` }),
   tarpath: L({}, { ground: `
 {vec2 p=vW.xz;float sw=smoothstep(.15,.8,texture2D(uTrail,wuv(p)).r+(vn(p*5.)-.5)*.35);float g=vn(p*22.)*.5+vn(p*57.)*.5;
- vec3 dirty=leafy(vec3(.27,.235,.21)*(.82+.32*g),p,.24,5.);
+ vec3 dirty=leafy(vec3(.2,.195,.198)*(.82+.32*g),p,.18,5.);
  diffuseColor.rgb=mix(dirty,vec3(.17,.172,.19)*(.8+.35*g),sw);}` }),
   // pale paving slabs you can sweep: the middle of Tawny Owl Square
   slabs: L({}, { ground: `
@@ -99,6 +100,15 @@ float gOn=step(.3,vColor.r)*smoothstep(-.05,.05,uGlow-.1-.0072*vD.x);vec3 gWarm;
  vec3 dirty=leafy(leafy(slab*.72,p,.2,4.6),p+3.7,.14,6.5);diffuseColor.rgb=mix(dirty,slab*1.06,sw);}` }),
   track: L({}, { ground: `
 {vec2 p=vW.xz;float g=vn(p*9.)*.5+vn(p*31.)*.5;diffuseColor.rgb=leafy(leafy(vec3(.47,.35,.235)*(.72+.45*g),p,.34,4.),p+9.1,.3,5.5);}` }),
+  // a path you can drive but not sweep: stony wheel ruts, worn grass between, and no clean edge. vColor.r runs from one side to the other
+  rough: L({ vertexColors: true }, { ground: `
+{vec2 p=vW.xz;float x=abs(vColor.r-.5)*2.8,n=vn(p*1.7),f=vn(p*6.)*.6+vn(p*17.)*.4;if(x+(n-.5)*.7+(f-.5)*.3>1.2)discard;
+ float rut=smoothstep(.42,.2,abs(x-.62)+(vn(p*2.6+4.)-.5)*.3);vec2 q=p*7.,i=floor(q),r=h2(i);float st=smoothstep(.42,.3,length(fract(q)-.5+(r-.5)*.4));
+ vec3 stone=vec3(.56,.49,.385)*(.72+.4*f);stone=mix(stone,vec3(.74,.69,.6)*(.7+.45*r.y),st*step(.45,r.x));
+ vec3 grass=mix(vec3(.3,.33,.13),vec3(.42,.36,.18),n)*(.68+.55*f);diffuseColor.rgb=leafy(leafy(mix(grass,stone,rut),p,.2,4.),p+9.1,.16,5.5);}` }),
+  // the row of stones along a swept path
+  edging: L({ vertexColors: true }, { ground: `
+{vec2 p=vW.xz;float a=max(abs(fract(p.x*1.9)-.5),0.),b=abs(fract(p.y*1.9)-.5);diffuseColor.rgb*=(.84+.22*vn(p*13.))*(1.-.35*smoothstep(.44,.5,max(a,b)));}` }),
   paving: L({ vertexColors: true }, { ground: `
 {vec2 p=vW.xz;diffuseColor.rgb*=.86+.2*vn(p*14.)+.1*vn(p*1.1);diffuseColor.rgb=leafy(diffuseColor.rgb,p,.045,4.5);}` }),
   puddle: L({ vertexColors: true, transparent: true }, { ground: `
@@ -238,5 +248,6 @@ export function ribbon(w, hw, y, col, off = 0) {
   if (!off) for (const c of [pt[0], pt[N - 1]]) for (let k = 0; k < 20; k++) { const a = k / 20 * 6.2832, b = (k + 1) / 20 * 6.2832; p.push(c[0], y, c[1], c[0] + Math.sin(a) * hw, y, c[1] + Math.cos(a) * hw, c[0] + Math.sin(b) * hw, y, c[1] + Math.cos(b) * hw); }
   const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(p, 3));
   g.setAttribute('normal', new T.Float32BufferAttribute(p.map((_, i) => i % 3 === 1 ? 1 : 0), 3));
+  if (col === 'across') { g.setAttribute('color', new T.Float32BufferAttribute(p.map((_, i) => { const n = i / 3 | 0, strip = (N - 1) * 6; return n >= strip ? ((n - strip) % 3 ? 0 : .5) : [0, 1, 1, 0, 1, 0][n % 6]; }), 3)); return g; }   // 0 at one side to 1 at the other, for the ruts of a track
   const c = new T.Color(col || '#fff'); g.setAttribute('color', new T.Float32BufferAttribute(p.map((_, i) => [c.r, c.g, c.b][i % 3]), 3)); return g;
 }

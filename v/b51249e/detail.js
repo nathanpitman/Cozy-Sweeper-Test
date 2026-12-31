@@ -5,7 +5,7 @@ import * as T from './lib/three.js';
 import { Batch, G, TR, mats } from './gfx.js';
 import { rise } from './ground.js';
 
-export const PLAIN = 5, BRICK = 1, TILE = 2, HUNG = 3, BOARD = 4, SOLDIER = 6, FELT = 7, STONE = 8, DRY = 9, QUOIN = 10, COPE = 11;   // the last four are for villages: rubble walls, dry stone walls, dressed corners, and stones on edge
+export const PLAIN = 5, BRICK = 1, TILE = 2, HUNG = 3, BOARD = 4, SOLDIER = 6, FELT = 7, STONE = 8, DRY = 9, QUOIN = 10, COPE = 11, SLAT = 12;   // 8 to 11 are for villages: rubble walls, dry stone walls, dressed corners, and stones on edge. SLAT is boards that run up and down
 const WHITE = '#efe9dc', GUTTER = '#4a4a4b', SAND = '#c9ac7c', SET = .15;                        // SET: how far windows and doors sit back
 
 // a wall face w wide from y0 to y1 with holes [x0, x1, y0, y1], its front at z = 0, with the sides of the holes and its own edges going back `deep`
@@ -48,7 +48,7 @@ export class Builder {
   // starts house h, standing at height `base`. covered(a, b) says if a spot, measured from the middle of the house, is inside this house or a neighbour
   start(h, i, m, base, look, covered, far = false) {
     const v = k => { const s = Math.sin((i + 1) * k) * 43758.5453; return s - Math.floor(s) - .5; }, vary = (c, a) => new T.Color(c).offsetHSL(v(12.99) * .02, v(78.23) * .08, v(37.72) * a);     // each house its own shade
-    this.k = look.stone ? STONE : BRICK; Object.assign(this, { h, m, covered, far, wall: vary(look.wall, .07), roof: vary(look.roof, .06), trim: look.trim, pipe: h.b % 4 ? WHITE : GUTTER, front: [], back: [], clad: null }); this.b.flat = base;
+    this.k = look.stone ? STONE : look.render ? PLAIN : BRICK; Object.assign(this, { h, m, covered, far, wall: vary(look.wall, .07), roof: vary(look.roof, .06), trim: look.trim, pipe: h.b % 4 ? WHITE : GUTTER, front: [], back: [], clad: null }); this.b.flat = base;
   }
   at(m, base) { this.m = m; this.b.flat = base; }                // for anything that isn't a house: where it stands
   // eave: height of the roof edge above, for the shade under it; along: only on walls facing this way, across the house (0) or front and back (1), so gable ends stay clear
@@ -93,17 +93,28 @@ export class Builder {
     W(at(0, 0, -deep + .02, w, t, .06), WHITE); const pw = (w - .1) / (bars + 1);
     for (let i = 0; i <= bars; i++) { const c = -w / 2 + .05 + pw * (i + .5); pane(at(c, 0, -deep + .04, pw - .07, t - .16, .06)); if (i && w > 1) W(at(c, t * .2, -deep + .06, pw - .07, .05, .06), WHITE); }
     if (this.far) return; W(at(0, -t / 2 - .035, on + .02, w + .2, .07, .16), '#d9d0c0');                                                                                  // sill
-    if (this.k === STONE) { const over = Math.max(.04, Math.min(.2, this.eave - .14 - y - t / 2)); W(at(0, t / 2 + over / 2 - .01, .01, w + .34, over, .05), SAND); for (const s of [-1, 1]) W(at(s * (w / 2 + .07), 0, .01, .14, t, .05), SAND); } else if (!on) this.add(G.box, at(0, t / 2 + .08, .005, w + .2, .16, .02), this.wall.clone().multiplyScalar(.86), SOLDIER, this.eave, this.h.ridge ? 1 : 0);              // bricks on end over the top
+    if (this.k === STONE) { const over = Math.max(.04, Math.min(.2, this.eave - .14 - y - t / 2)); W(at(0, t / 2 + over / 2 - .01, .01, w + .34, over, .05), SAND); for (const s of [-1, 1]) W(at(s * (w / 2 + .07), 0, .01, .14, t, .05), SAND); } else if (!on && this.k !== PLAIN) this.add(G.box, at(0, t / 2 + .08, .005, w + .2, .16, .02), this.wall.clone().multiplyScalar(.86), SOLDIER, this.eave, this.h.ridge ? 1 : 0);              // bricks on end over the top
   }
   door(x, w, t, colour, pane, at) {                             // at: how far forward the wall is there. On an extension it stands on the wall, with no hole
     const f = this.h.d / 2, set = at < f + .02, out = set ? f : at + SET - .02, W = (dx, y, dz, sx, sy, sz, c) => this.add(G.box, TR(x + dx, y, out + dz, 0, sx, sy, sz), c, PLAIN); if (set) this.hole(1, x, t / 2, w, t);
     W(0, t / 2, -SET + .01, w, t, .06, WHITE); W(0, t / 2 - .03, -SET + .03, w - .16, t - .08, .08, colour); W(-w * .3, t * .5, -SET + .085, .05, .12, .04, '#d9c48a'); pane(TR(x, t * .77, out - SET + .05, 0, w * .4, .32, .06)); W(0, .04, set ? .1 : 0, w + .16, .1, .3, '#b7ab9b');
   }
+  // the lean-to by the door of a Holbeck terrace: a boarded store from x0 to x1, coming `out` from the wall, under a flat roof that carries on over the door
+  store(x0, x1, out, door, e = 1.82) {
+    const f = this.h.d / 2, w = x1 - x0, x = (x0 + x1) / 2, a = Math.min(x0, door - .62), b = Math.max(x1, door + .62), W = '#e9e5db'; this.add(G.box, TR(x, e / 2, f + out / 2, 0, w, e, out), W, BOARD, e); this.foot({ a: x, b: f + out / 2, w, d: out });
+    this.add(G.box, TR(x, e + .06, f + out / 2 + .03, 0, w + .12, .16, out + .06), W); this.add(G.box, TR(x, e + .15, f + out / 2 + .02, 0, w + .04, .03, out), '#77736d', FELT); this.add(G.box, TR((a + b) / 2, e + .07, f + .34, 0, b - a, .13, .68), W); this.add(G.box, TR((a + b) / 2, e + .145, f + .33, 0, b - a - .06, .03, .64), '#77736d', FELT);
+  }
+  // the white boarding that runs up the front and back of the flats, round one column of windows. Call it once the windows are in
+  panel(side, x, w, y0, y1) { const l = side > 0 ? this.front : this.back, u = side * x, f = this.h.d / 2; this.add(face(w, y0, y1, l.map(([a, b, c, d]) => [a - u, b - u, c, d]), .05), side > 0 ? TR(x, 0, f + .045) : TR(x, 0, -f - .045, Math.PI), '#e9e5db', SLAT, this.eave); }
+  // a window in the front of the roof, under a little flat roof of its own
+  dormer(x, pane) { const { h, hh, rise: R } = this, s = h.d / 2, z = s * .6, y = hh + R * .4 - .12, t = 1.2, back = Math.min(z, t / R * s + .1); this.add(G.box, TR(x, y + t / 2, z - back / 2, 0, 1.35, t, back), this.roof.clone().multiplyScalar(.9)); this.add(G.box, TR(x, y + t / 2, z + .01, 0, 1.35, t, .06), WHITE); for (const d of [-.29, .29]) pane(TR(x + d, y + t / 2 + .02, z + .05, 0, .5, .84, .06)); this.add(G.box, TR(x, y + t + .05, z - back / 2 + .1, 0, 1.6, .11, back + .32), WHITE); this.add(G.box, TR(x, y + t + .115, z - back / 2 + .1, 0, 1.52, .03, back + .26), '#6d7176', FELT); }
+  // a way through the ground floor of the flats, dark inside
+  arch(x, w, t) { this.hole(1, x, t / 2, w, t); this.add(G.box, TR(x, t / 2, this.h.d / 2 - SET + .02, 0, w, t, .04), '#2c2622', PLAIN, .5); this.add(G.box, TR(x, t + .09, this.h.d / 2 + .005, 0, w + .24, .18, .03), '#d9d3c4'); }
   chimney(x, y, z) { this.add(G.box, TR(x, y, z, 0, .58, 1.4, .58), this.wall, this.k); if (this.far) return; this.add(G.box, TR(x, y + .62, z, 0, .7, .12, .7), this.wall.clone().multiplyScalar(.8), PLAIN); for (const d of [-.13, .13]) this.add(G.pole, TR(x + d, y + .85, z, 0, .2, .32, .2), '#b9623f'); }
   finish() {
     const { h, hh, eave } = this, f = h.d / 2, R = TR(0, 0, -f, Math.PI), way = h.ridge ? 1 : 0;
     this.add(G.box, TR(0, hh / 2, 0, 0, h.w, hh, h.d - SET * 2), this.wall, this.k, eave, way); this.add(face(h.w, 0, hh, this.front, SET), TR(0, 0, f), this.wall, this.k, eave, way); this.add(face(h.w, 0, hh, this.back, SET), R, this.wall, this.k, eave, way);
-    if (this.clad) { const tiles = this.clad === 'tiles', c = !tiles ? (this.boards ? new T.Color(this.boards) : this.trim) : this.hung ? this.roof.clone().lerp(new T.Color(this.hung), .8) : this.roof.clone().lerp(new T.Color('#a5563c'), .35), k = tiles ? HUNG : BOARD; this.add(face(h.w - .04, 1.92, hh, this.front, .06), TR(0, 0, f + .06), c, k, eave, way);
+    if (this.clad) { const tiles = this.clad === 'tiles', c = !tiles ? (this.boards ? new T.Color(this.boards) : this.trim) : this.hung ? this.roof.clone().lerp(new T.Color(this.hung), .8) : this.roof.clone().lerp(new T.Color('#a5563c'), .35), k = tiles ? HUNG : this.upright ? SLAT : BOARD; this.add(face(h.w - .04, 1.92, hh, this.front, .06), TR(0, 0, f + .06), c, k, eave, way);
       // tiles or boards that carry on round the ends and up the gables
       if (this.hung && h.ridge) for (const s of [-1, 1]) { this.add(G.box, TR(s * (h.w / 2 + .02), (1.92 + hh) / 2, .02, 0, .05, hh - 1.92, h.d + .08), c, k); this.add(G.gable, TR(s * (h.w / 2 + .02), hh, 0, 0, .05, this.rise, h.d), c, k); } }
     if (h.ridge && !this.far) for (const s of [-1, 1]) { const x = [h.w / 2 - .16, .16 - h.w / 2].find(x => ![-.12, .12].some(d => this.covered(x + d, s * (f + .15)))); if (x !== undefined) this.add(G.pole, TR(x, eave / 2, s * (f + (s > 0 && this.clad ? .11 : .05)), 0, .08, eave, .08), this.pipe); }                       // downpipes
