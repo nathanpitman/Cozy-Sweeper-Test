@@ -4,6 +4,7 @@ import * as T from './lib/three.js';
 import * as M from './map.js';
 import { place } from './places.js';
 import { shut } from './closed.js';
+import { openings } from './courts.js';
 const EDGE = .16, KERB = .3, REACH = 3.4, RAYS = 6;
 
 const sheet = (tris, y, col) => { const v = tris.flat(), c = new T.Color(col || '#fff'), g = new T.BufferGeometry(); const up = []; for (let i = 0; i < v.length; i += 3) { const [a, b, d] = [v[i], v[i + 1], v[i + 2]], k = (b[1] - a[1]) * (d[0] - a[0]) - (b[0] - a[0]) * (d[1] - a[1]) > 0; for (const p of k ? [a, b, d] : [a, d, b]) up.push(p[0], y, p[1]); }
@@ -12,7 +13,7 @@ const quad = (a, b, c, d) => [[a, b, c], [a, c, d]], band = (l, m) => l.slice(1)
 
 // under(mesh, x, z): whether a mapped surface is there. put(geometry, material) lays it on the ground
 export function lay({ put, under, mats, shape }) {
-  const found = [], road = (x, z) => M.kerb(x, z).d < 0, tar = (x, z) => road(x, z) || under(shape.others, x, z), kerbs = [], sides = [], tops = [], seams = [], ends = [];
+  const found = [], road = (x, z) => M.kerb(x, z).d < 0, tar = (x, z) => road(x, z) || under(shape.others, x, z), kerbs = [], tops = [], seams = [], ends = []; let sides = [];
   for (const w of M.paths) {
     let from = 0, to = w.len; const add = [];
     for (const e of [0, 1]) {
@@ -33,6 +34,8 @@ export function lay({ put, under, mats, shape }) {
     const l = [], r = [], L = [], R = []; const n = Math.max(1, Math.ceil(to - from)); for (let i = 0; i <= n; i++) { const p = w.at(from + (to - from) * i / n), o = k => [p.x + p.dz * k, p.z - p.dx * k]; l.push(o(w.hw)); r.push(o(-w.hw)); L.push(o(w.hw + EDGE)); R.push(o(-w.hw - EDGE)); }
     tops.push(...band(l, r), ...add); sides.push(...band(L, R));
   }
+  // where a path carries on beyond the part that is swept (Holbeck), the tarmac runs through, with no stone edge across it (see courts.js)
+  if (place.runOn) { const open_ = openings((x, z) => under(shape.foot, x, z)).flatMap(o => o.edge), mid = q => [0, 1].map(k => (q[0][k] + q[1][k] + q[2][k]) / 3); sides = sides.filter(q => { const [x, z] = mid(q); return !open_.some(p => Math.hypot(p[0] - x, p[1] - z) < .6); }); }
   if (M.paths.length) { put(sheet(sides, .05, '#c4bbab'), mats.edging); put(sheet(tops, .056), mats.tarpath); }
   // roads that carry on past a barrier: the map gives no change of surface there, so it is one stretch of tarmac (town.js lays both in the same material). The sides taper to the width it goes on at,
   // and where a side road leaves the edge of a road running past, the corners are eased round
