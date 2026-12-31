@@ -9,7 +9,7 @@ export const places = {
   quintilis: {
     greener: { borders: .3 },   // made-up planting on top of what the survey finds (see greenery.js)
     power: [[253.6, 208.1, 'hut', 1.19]],
-    id: 'quintilis', name: 'Quintilis', town: 'Bracknell', key: 'quintilis-demo', centre: [235, 290],
+    oneFence: true, id: 'quintilis', name: 'Quintilis', town: 'Bracknell', key: 'quintilis-demo', centre: [235, 290],
     words: 'acorn birch conker maple hazel robin badger bramble willow pippin crumble teapot biscuit mitten puddle hedgehog rowan beech custard bobble bonfire toffee wellie pumpkin',
     sides: [1, 2, 1, 1, 2],                                    // which round each road belongs to, in the order of streets.js
     tracks: "M299 452L279 434L259 401L256 399L246 392L242 389L239 366L246 325L249 307L241 287L249 248L254 230M256 399L256 389L261 369L264 363L270 359M246 392L241 399L240 403L237 404L233 406L224 405L212 405.8L200 405.6L194.5 407.5L191.3 412.5L187.4 423.5L184.6 432L185.4 436L188 438",
@@ -39,7 +39,7 @@ export const places = {
   holbeck: {
     greener: { greens: .5, borders: .45 },   // made-up planting on top of what the survey finds (see greenery.js)
     power: [[237.1, -533.4, 'box', 0.26], [104.6, -658.7, 'box', 0.22], [353.1, -370.4, 'box', 2.46]],
-    id: 'holbeck', name: 'Holbeck', town: 'Bracknell', key: 'holbeck-demo', centre: [222, -515],
+    oneFence: true, id: 'holbeck', name: 'Holbeck', town: 'Bracknell', key: 'holbeck-demo', centre: [222, -515],
     words: 'otter heron pebble lantern mushroom squirrel thistle clover marmalade muffin dumpling cobble barrow bobbin sparrow whistle kettle crumpet walnut sycamore blanket nettle parsnip scarf',
     sides: [1, 2, 1, 1, 1, 1, 2, 2, 2, 2],
     tracks: '', stream: '',
@@ -93,7 +93,7 @@ export const places = {
   },
   // a village in the Peak District, three rounds long. Its lanes, walls, hedges, ponds and stream come from data/parwich/ by way of tools/make-village.py. Metres here are British National Grid, from 418750, 354434
   parwich: {
-    id: 'parwich', name: 'Parwich', town: 'Derbyshire Dales', key: 'parwich-demo', centre: [0, 0], world: [-200, -192, 464, 384], village: true, mapped: true, loads: 8.25,
+    oneFence: true, id: 'parwich', name: 'Parwich', town: 'Derbyshire Dales', key: 'parwich-demo', centre: [0, 0], world: [-200, -192, 464, 384], village: true, mapped: true, loads: 8.25,
     wear: 1.9,                                                 // old lanes, much patched (Nathan's choice); the estates get the lighter .8
     words: 'cottage steeple chapel smithy creamery limestone trough stile orchard shepherd fleece tractor barley hayloft dovecote milepost quarry dale beck cowslip tearoom bunting skittle heather',
     sides: [], ends: ['W', 'r11'], calm: true, tracks: '', stream: '', outer: [], woods: [], canopies: '', singleTrees: [],

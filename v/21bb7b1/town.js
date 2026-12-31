@@ -390,7 +390,9 @@ export function build(scene) {
   // where a lane that isn't yours joins, a cone on each side of its mouth
   if (village) for (const w of M.outer) for (const e of [0, 1]) { const at = (d, u) => w.at(e ? w.len - d : d, u), hits = d => { const p = at(d, 0); return near(p.x, p.z, q => q.kind === 'road').d; }; if (hits(0) > .6 || M.gates.some(g => Math.hypot(g.x - at(0, 0).x, g.z - at(0, 0).z) < 7)) continue; let d = 0; while (hits(d) < .5 && d < 9) d += .2; for (const u of [-1, 1]) { const { x, z } = at(d, u * Math.max(.5, w.hw - .35)); if (near(x, z, q => q.kind === 'road').d < .25 || homeAt(x, z, .2)) continue; solid.add(G.box, TR(x, .1, z, .3, .42, .07, .42), '#d9541f'); solid.add(G.cone, TR(x, .42, z, 0, .34, .66, .34), '#ea6a24'); solid.add(G.cyl, TR(x, .4, z, 0, .21, .13, .21), '#f7f4ea'); } }
   if (Water.any) {
-    Water.furnish({ solid, X, info, over: crossed, clear: (x, z) => Math.hypot(x - info.bridge.x, z - info.bridge.z) > 1.9 && !homeAt(x, z, .3) }); }
+    const path = (x, z) => { let b = null; const try_ = (px, pz, dx, dz, hw, track, ends) => { const d = Math.hypot(px - x, pz - z) - hw; if (d < .3 && (!b || d < b.d)) b = { d, at: [px, pz], to: [dx, dz], hw, track, ends }; };
+      for (const w of M.tracks) { const q = near(x, z, o => o === w); if (q.w) try_(q.px, q.pz, q.dx, q.dz, w.hw, true); } for (const s of strips) { const t = (x - s.x0) * s.dx + (z - s.z0) * s.dz; if (t > -.3 && t < s.l + .3) try_(s.x0 + s.dx * t, s.z0 + s.dz * t, s.dx, s.dz, s.hw, false, [-t, s.l - t]); } return b && { at: b.at, d: b.to, hw: b.hw, track: b.track, ends: b.ends }; };
+    Water.furnish({ solid, X, info, over: crossed, path, homeAt, clear: (x, z) => Math.hypot(x - info.bridge.x, z - info.bridge.z) > 1.9 && !homeAt(x, z, .3) }); }
   const pubTufts = [];
   if (info.inn) innGarden({ S: (g, t, c) => solid.add(g, t, c), scene, info, tufts: pubTufts });
   if (info.schoolAt || info.hallPark) { const sheets = [], lay = (l, y, c) => { const a = (l[1][1] - l[0][1]) * (l[2][0] - l[0][0]) - (l[1][0] - l[0][0]) * (l[2][1] - l[0][1]); sheets.push(flat([l.flat(), a > 0 ? [0, 1, 2, 0, 2, 3] : [0, 2, 1, 0, 3, 2]], y, c)); }, S = (g, t, c) => solid.add(g, t, c); if (info.schoolAt) schoolYard({ S, lay, X, info }); if (info.hallPark) hallPark({ S, lay, X, info });
@@ -512,6 +514,7 @@ export function makeLeaves(info) {
   const leafTo = (i, t) => { if (!squares.size) for (let j = 0; j < first; j++) if (roams(j)) { const k = square(X[j], Z[j], L.side[j]); squares.has(k) || squares.set(k, []); squares.get(k).push(j); }
     const q = rng(i * 13 + t * 7919 + 1), k = square(X[i], Z[i], L.side[i]), l = squares.get(k); q(); for (let n = 0; n < 9; n++) { const j = l[q() * l.length | 0], x = X[j] + (q() - .5) * 1.4, z = Z[j] + (q() - .5) * 1.4; if (n < 6 && q() > .15 + 1.3 * Math.abs(Math.sin((x + z * .6) * .37 + t * 2.1) * Math.sin((x * .7 - z) * .33 + t * 4.7))) continue; if (square(x, z, L.side[i]) !== k || hid(x, z) || M.held(x, z) <= .1) continue; const e = near(x, z, M.tarmac); if (e.w && e.w.side === L.side[i] && e.d < -.06) return [x, z]; } return [X[i], Z[i]]; };
   const wet = L.x.map((x, i) => bank[i] ? 0 : info.puddles.some(p => Math.hypot(p.x - x, p.z - L.z[i]) < p.R * .72) ? 1 : 0);
-  if (Water.any) L.x.forEach((x, i) => { if (!L.tar[i]) L.y[i] -= Water.sunk(x, L.z[i]); });   // those by the water lie on its banks or float
+  const onBridge = (x, z) => (info.bridges || []).some(b => { const p = x - b.x, q = z - b.z, t = p * b.dx + q * b.dz; return t > b.a && t < b.b && Math.abs(p * b.dz - q * b.dx) < b.hw; });
+  if (Water.any) L.x.forEach((x, i) => { if (!L.tar[i]) L.y[i] -= onBridge(x, L.z[i]) ? -.03 : Water.sunk(x, L.z[i]); });   // those by the water lie on its banks or float
   return { ...L, wet, n: L.x.length, targets: L.tar.reduce((a, b) => a + b, 0), first, bank, banks, clog, sites, pile, pileTo, roams, leafTo };
 }

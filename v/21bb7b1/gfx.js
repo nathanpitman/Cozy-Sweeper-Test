@@ -319,7 +319,9 @@ export function trails(ways, more, y) {
   const lay = (pt, hw, n, sides = [0, 1]) => { const N = pt.length, rows = pt.map((q, i) => { const a = pt[Math.max(0, i - 1)], b = pt[Math.min(N - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, nx = (b[1] - a[1]) / l, nz = -(b[0] - a[0]) / l; return sides.map(r => [q[0] + nx * hw * (1 - 2 * r), q[1] + nz * hw * (1 - 2 * r), r]); }); for (let i = 1; i < N; i++) { const [a, b] = rows[i - 1], [d, c] = rows[i]; strips.push({ n, t: [a, b, c] }, { n, t: [a, c, d] }); } };
   const turns = []; ways.forEach((w, n) => { const hw = w.hw + more, back = Math.min(BACK, w.len / 2), cut = [0, 1].map(e => { const q = w.pts[e ? w.pts.length - 1 : 0], o = ways.find((o, m) => { const [d, k] = nearest(o, q); return m !== n && d < o.hw * 2 && k > 2 && k < o.pts.length - 3; }); if (!o) return 0;
       const k = nearest(o, q)[1], from = w.at(e ? w.len - back : back), J = o.pts[k], s = along(o, k), pair = [-1, 1].map(sd => { const to = o.at(Math.min(o.len, Math.max(0, s + sd * ALONG))), f = .62, l = Math.hypot(to.x - J[0], to.z - J[1]) * f, A = [from.x, from.z], B = [A[0] + (J[0] - A[0]) * f, A[1] + (J[1] - A[1]) * f], C = [to.x - to.dx * sd * l, to.z - to.dz * sd * l], D = [to.x, to.z]; return Array.from({ length: 15 }, (_, i) => { const t = i / 14, u = 1 - t; return [0, 1].map(m => u * u * u * A[m] + 3 * u * u * t * B[m] + 3 * u * t * t * C[m] + t * t * t * D[m]); }); }); turns.push([...pair, hw]); return back; });
-    const a = w.at(cut[0]), b = w.at(w.len - cut[1]), pt = [[a.x, a.z], ...w.pts.filter((_, i) => { const s = along(w, i); return s > cut[0] + .2 && s < w.len - cut[1] - .2; }), [b.x, b.z]]; if (cut[0] + cut[1] < w.len - .1) lay(pt, hw, n);
+    const a = w.at(cut[0]), b = w.at(w.len - cut[1]), pt = [[a.x, a.z], ...w.pts.filter((_, i) => { const s = along(w, i); return s > cut[0] + .2 && s < w.len - cut[1] - .2; }), [b.x, b.z]];
+    for (let i = 1; i < pt.length - 1; i++) { const [p, q, r] = [pt[i - 1], pt[i], pt[i + 1]], a = [q[0] - p[0], q[1] - p[1]], b = [r[0] - q[0], r[1] - q[1]], la = Math.hypot(...a), lb = Math.hypot(...b); if (Math.min(la, lb) < .6 && a[0] * b[0] + a[1] * b[1] < .4 * la * lb) pt.splice(i--, 1); }   // a tiny zigzag in the map would leave a notch
+    if (cut[0] + cut[1] < w.len - .1) lay(pt, hw, n);
     for (const e of [0, 1]) if (!cut[e]) { const c = pt[e ? pt.length - 1 : 0]; for (let k = 0; k < 20; k++) { const at = k => [c[0] + Math.sin(k / 20 * 6.2832) * hw, c[1] + Math.cos(k / 20 * 6.2832) * hw, 0]; ends.push({ n, end: true, t: [[...c, .5], at(k), at(k + 1)] }); } } });
   // each turn keeps only the half on its own corner's side; the ground between the two is all middle
   turns.forEach(([a, b, hw], i) => { const n = ways.length + i, z = a.length - 1, mid = v => [...v, .5];
@@ -343,6 +345,6 @@ export function trails(ways, more, y) {
     }
     left.forEach(p => add(p, [n]));
   }
-  for (const o of pieces) if (!o.gone) for (let k = 2; k < o.p.length; k++) P.push(o.p[0], o.p[k - 1], o.p[k]);
+  for (const o of pieces) if (!o.gone) { const p = area(o.p) > 0 ? o.p.reverse() : o.p; for (let k = 2; k < p.length; k++) P.push(p[0], p[k - 1], p[k]); }   // all facing up, or they aren't drawn
   const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P.flatMap(v => [v[0], y, v[1]]), 3)); g.setAttribute('normal', new T.Float32BufferAttribute(P.flatMap(() => [0, 1, 0]), 3)); g.setAttribute('color', new T.Float32BufferAttribute(P.flatMap(v => v.slice(2)), 4)); return g;
 }

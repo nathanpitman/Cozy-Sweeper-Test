@@ -6,6 +6,7 @@ import * as M from './map.js';
 import { rise, grid } from './ground.js';
 import { G, TR, mats } from './gfx.js';
 import { BRICK, DRY } from './detail.js';
+import { bridge } from './bridges.js';
 const { step: C, x0: X, z0: Z, nx: NX, nz: NZ } = grid, FINE = 8, WIDE = .72, REACH = 3.4, DROP = .64;
 const smooth = (a, b, v) => { v = Math.max(0, Math.min(1, (v - a) / (b - a))); return v * v * (3 - 2 * v); }, hash = (i, j) => { const s = Math.sin(i * 127.1 + j * 311.7) * 43758.5453; return s - Math.floor(s); };
 const noise = (x, z) => { const i = Math.floor(x), j = Math.floor(z), u = smooth(0, 1, x - i), v = smooth(0, 1, z - j); return (hash(i, j) * (1 - u) + hash(i + 1, j) * u) * (1 - v) + (hash(i, j + 1) * (1 - u) + hash(i + 1, j + 1) * u) * v; };
@@ -75,7 +76,7 @@ export const pondLevel = k => pools[k].level;
 export function dig(free, homeAt) {
   keep = free; open = null; settle(homeAt); cache.clear(); const out = new Set(), beds = new Map(), waters = new Map(), f = C / FINE;
   if (!any) return { out, meshes: [] };
-  const touch = new Set(), mark = (x, z, R) => { for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const i = Math.floor((x + a * R - X) / C), j = Math.floor((z + b * R - Z) / C); if (i >= 0 && j >= 0 && i < NX - 1 && j < NZ - 1) touch.add(j * NX + i); } };
+  const touch = new Set(), mark = (x, z, R) => { for (let i = Math.floor((x - R - X) / C); i <= (x + R - X) / C; i++) for (let j = Math.floor((z - R - Z) / C); j <= (z + R - Z) / C; j++) { if (i >= 0 && j >= 0 && i < NX - 1 && j < NZ - 1) touch.add(j * NX + i); } };   // every square within reach: one missed leaves a slit in the bank with the sky showing through
   for (const r of runs) for (let i = 0; i <= r.n; i++) { const p = r.w.at(Math.min(r.w.len, i * .5)); mark(p.x, p.z, REACH + .8); } for (const q of pools) for (let x = q.box[0]; x < q.box[1] + 2; x += 2) for (let z = q.box[2]; z < q.box[3] + 2; z += 2) if (edge(q.p, x, z) < 1) mark(x, z, REACH);
   const cells = []; for (const k of touch) { const i = k % NX, j = k / NX | 0; let deep = false; for (let b = 0; b <= FINE && !deep; b++) for (let a = 0; a <= FINE && !deep; a++) deep = dug(X + (i * FINE + a) * f, Z + (j * FINE + b) * f) > .002; if (deep) { out.add(k); cells.push([i, j]); } }
   open = out;
@@ -102,14 +103,14 @@ export function gap(g) {
   const r = new T.BufferGeometry(); names.forEach((n, m) => r.setAttribute(n, new T.Float32BufferAttribute(out[m], at[m].itemSize))); return r;
 }
 
-// ---------- what stands by the water. over(x, z): is there a path lying here
-export function furnish({ solid, X: B, info, over, clear }) {
-  const pebble = new T.IcosahedronGeometry(.56, 0), r = M.rng(4417), slab = () => ['#b0a692', '#a89e8a', '#b5ac98'][r() * 3 | 0], stone = () => ['#a39a86', '#8f887a', '#b3aa95', '#7f7b72'][r() * 4 | 0], village = !!M.village, rock = (x, z, y, k) => { solid.flat = y; solid.add(pebble, TR(x, 0, z, r() * 3, k * (1.2 + r() * .5), k * (.7 + r() * .4), k * (.95 + r() * .4)), stone()); solid.flat = null; };
-  info.culverts = []; info.slabs = []; info.reeds = []; const was = [B.m, B.b.flat];
+// ---------- what stands by the water. over(x, z): is there a path lying here. path(x, z): the middle of it, which way it goes and half its width, if it is known
+export function furnish({ solid, X: B, info, over, path, homeAt, clear }) {
+  const pebble = new T.IcosahedronGeometry(.56, 0), r = M.rng(4417), stone = () => ['#a39a86', '#8f887a', '#b3aa95', '#7f7b72'][r() * 4 | 0], village = !!M.village, rock = (x, z, y, k) => { solid.flat = y; solid.add(pebble, TR(x, 0, z, r() * 3, k * (1.2 + r() * .5), k * (.7 + r() * .4), k * (.95 + r() * .4)), stone()); solid.flat = null; };
+  info.culverts = []; info.slabs = []; info.bridges = []; info.reeds = []; const was = [B.m, B.b.flat];
   runs.forEach(({ w, n, L }, k) => {
-    // a flat stone bridge wherever a path goes over
-    for (let s = 0; s < w.len; s += .25) { const on = q => { const p = w.at(q); return over(p.x, p.z); }; if (!on(s)) continue; let e = s; while (e < w.len && on(e)) e += .25; const m = (s + e) / 2, p = w.at(m), wide = Math.min(4, e - s + .5), a = Math.atan2(p.dx, p.dz), y = Math.max(rise(p.x, p.z), ...[-1.5, 1.5].map(q => rise(p.x + p.dz * q, p.z - p.dx * q))); s = e; if (dug(p.x, p.z) < .15) continue; info.slabs.push([p.x, p.z]);
-      const parts = Math.max(1, Math.round(wide / .9)); for (let i = 0; i < parts; i++) { const q = w.at(m + ((i + .5) / parts - .5) * wide); for (const t of [-1, 1]) { const h = rise(q.x + q.dz * t * .75, q.z - q.dx * t * .75); solid.flat = h; solid.add(G.box, TR(q.x + q.dz * t * .78, .0, q.z - q.dx * t * .78, a, 1.62, .13, wide / parts - .04), slab()); } solid.flat = L[Math.round(m * 2)]; solid.add(G.box, TR(q.x, .06, q.z, a, .3, Math.max(.2, y - solid.flat - .02), wide / parts - .1), stone()); solid.flat = null; } }
+    // a stone bridge wherever a path goes over
+    for (let s = 0; s < w.len; s += .25) { const on = q => { const p = w.at(q); return over(p.x, p.z); }; if (!on(s)) continue; let e = s; while (e < w.len && on(e)) e += .25; const m = (s + e) / 2, p = w.at(m), way = path(p.x, p.z), across = way || { at: [p.x, p.z], d: [p.dz, -p.dx], hw: Math.min(.7, (e - s) / 2) }; s = e; if (dug(p.x, p.z) < .15) continue; info.slabs.push([p.x, p.z]);
+      info.bridges.push(bridge({ solid, X: B, ...across, flow: [p.dx, p.dz], level: L[Math.max(0, Math.min(n, Math.round(m * 2)))], dug, homeAt })); }
     // where it goes underground: a wall with a dark round mouth
     [0, w.len].forEach((s, e) => { const p = w.at(s), q = [p.x, p.z]; if (pools.some(o => edge(o.p, ...q) < 1.5)) return; let i = 0; const inn = e ? -1 : 1; while (i < 5 && dug(...(o => [o.x, o.z])(w.at(s + inn * i))) < .4) i += .1; if (i >= 5) return;
       const f = w.at(s + inn * i), level = L[Math.max(0, Math.min(n, Math.round((s + inn * i) * 2)))], top = Math.max(rise(f.x, f.z), ...[-1, 1].map(t => rise(f.x + f.dz * t, f.z - f.dx * t))) + .2, a = Math.atan2(f.dx * inn, f.dz * inn), m = TR(f.x, 0, f.z, a), high = top - level + .4; info.culverts.push([f.x, f.z]);
