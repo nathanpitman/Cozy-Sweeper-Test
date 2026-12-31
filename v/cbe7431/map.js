@@ -5,10 +5,11 @@ import * as quintilis from './streets.js';
 import * as holbeck from './holbeck/streets.js';
 import * as tawnyowl from './tawnyowl/streets.js';
 import * as parwich from './parwich/streets.js';
+import { streets as depot } from './depot/data.js';
 import * as parwichV from './parwich/village.js';
 import { place } from './places.js';
 export { place };
-export const shapes = { quintilis, holbeck, tawnyowl, parwich }, streets = shapes[place.id];
+export const shapes = { quintilis, holbeck, tawnyowl, parwich, depot }, streets = shapes[place.id];
 const V = { parwich: parwichV }[place.id], mend = l => { l = [...l]; for (const [a, b, c, d] of place.mend || []) for (const i of [0, l.length - 2]) if (Math.hypot(l[i] - a, l[i + 1] - b) < .1) { l[i] = c; l[i + 1] = d; } return l; };
 export const village = V && { ...V, walls: V.walls.map(mend) };       // walls, hedges, ponds and the like, where a street has them (see tools/make-village.py)
 export const SCALE = 0.7, [OX, OY] = place.centre;
@@ -110,8 +111,8 @@ export function near(x, z, ok = () => true) {
 export const rim = (w, s, sd) => { if (w.kind !== 'road') return w.hw; for (let o = .6; o < w.hw + 1.3; o += .1) { const p = w.at(s, sd * o); if (kerb(p.x, p.z).d > 0) return o; } return w.hw + 1.3; };
 // where the sweeper must stop: the give way line at the end of Quintilis, and the end of any path that comes out on another road. d points back into the estate
 export const gates = (() => {
-  const g = roads[0].at(3.6), out = [{ x: g.x, z: g.z, dx: g.dx, dz: g.dz, w: 9, way: roads[0] }];
-  for (const n of place.ends || []) { const w = named(n), p = w.at(w.len - 3.6); out.push({ x: p.x, z: p.z, dx: -p.dx, dz: -p.dz, w: 9, way: w }); }   // a road that carries on out of the map at its far end too
+  const WIDE = place.gateWide || 9, g = roads[0].at(3.6), out = [{ x: g.x, z: g.z, dx: g.dx, dz: g.dz, w: WIDE, way: roads[0] }];
+  for (const n of place.ends || []) { const w = named(n), p = w.at(w.len - 3.6); out.push({ x: p.x, z: p.z, dx: -p.dx, dz: -p.dz, w: WIDE, way: w }); }   // a road that carries on out of the map at its far end too
   for (const w of paths) for (const e of [0, 1]) { let s = 0, hit = -1; for (; s < 8 && s < w.len / 2; s += .1) { const p = w.at(e ? w.len - s : s), o = near(p.x, p.z, q => q.kind === 'outer'); if (o.w && o.d < 0) hit = s; } if (hit >= 0) { const p = w.at(e ? w.len - hit - .3 : hit + .3), k = e ? -1 : 1; out.push({ x: p.x, z: p.z, dx: p.dx * k, dz: p.dz * k, w: 2.2, way: w }); } }
   return out;
 })();
