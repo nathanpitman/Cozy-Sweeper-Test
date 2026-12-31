@@ -79,14 +79,14 @@ for (const w of all) for (let i = 1; i < w.pts.length; i++) {
       const k = cx * 1000 + cz; bins.has(k) || bins.set(k, []); bins.get(k).push(g);
     }
 }
-// outlines, with their edges sorted into squares for quick lookup: the road between its kerbs, and all the sweeper may use (road and pavements)
-const EC = 6, sorted = rings => { const l = rings.flat().map(pairs), bin = new Map(); for (const r of l) r.forEach((p, i) => { const q = r[(i + 1) % r.length], n = Math.ceil(Math.hypot(q[0] - p[0], q[1] - p[1]) / 2) || 1; for (let k = 0; k < n; k++) { const a = [p[0] + (q[0] - p[0]) * k / n, p[1] + (q[1] - p[1]) * k / n], b = [p[0] + (q[0] - p[0]) * (k + 1) / n, p[1] + (q[1] - p[1]) * (k + 1) / n], c = Math.floor(a[0] / EC) * 1000 + Math.floor(a[1] / EC); bin.has(c) || bin.set(c, []); bin.get(c).push([a[0], a[1], b[0], b[1]]); } }); return { l, bin }; };
-export const road = sorted(streets.road), wide = sorted(streets.drive), inShape = (o, x, z) => o.l.reduce((a, r) => a !== inside(r, x, z), false);
+// outlines, with their edges sorted into squares (and, for telling inside from outside, into rows 2 m deep) for quick lookup: the road between its kerbs, and all the sweeper may use (road and pavements)
+const EC = 6, sorted = rings => { const l = rings.flat().map(pairs), bin = new Map(), rows = new Map(); for (const r of l) r.forEach((p, i) => { const q = r[(i + 1) % r.length], o = r[(i || r.length) - 1]; for (let k = Math.floor(Math.min(p[1], o[1]) / 2); k <= Math.floor(Math.max(p[1], o[1]) / 2); k++) { rows.has(k) || rows.set(k, []); rows.get(k).push([p, o]); } const n = Math.ceil(Math.hypot(q[0] - p[0], q[1] - p[1]) / 2) || 1; for (let k = 0; k < n; k++) { const a = [p[0] + (q[0] - p[0]) * k / n, p[1] + (q[1] - p[1]) * k / n], b = [p[0] + (q[0] - p[0]) * (k + 1) / n, p[1] + (q[1] - p[1]) * (k + 1) / n], c = Math.floor(a[0] / EC) * 1000 + Math.floor(a[1] / EC); bin.has(c) || bin.set(c, []); bin.get(c).push([a[0], a[1], b[0], b[1]]); } }); return { l, bin, rows }; };
+export const road = sorted(streets.road), wide = sorted(streets.drive), inShape = (o, x, z) => { let r = false; for (const [a, b] of o.rows.get(Math.floor(z / 2)) || []) if ((a[1] > z) !== (b[1] > z) && x < (b[0] - a[0]) * (z - a[1]) / (b[1] - a[1]) + a[0]) r = !r; return r; };
 // signed distance to an outline's edge (negative inside), with the nearest point on it and which way the edge runs
 export function kerb(x, z, o = road) {
   let d = 1e9, bx = x, bz = z, tx = 0, tz = 1; const cx = Math.floor(x / EC), cz = Math.floor(z / EC);
   for (let R = 1; R <= 3 && d > 1e8; R++) for (let i = -R; i <= R; i++) for (let j = -R; j <= R; j++) for (const [ax, az, ex, ez] of o.bin.get((cx + i) * 1000 + cz + j) || []) {
-    const ux = ex - ax, uz = ez - az, l2 = ux * ux + uz * uz || 1e-9, t = Math.max(0, Math.min(1, ((x - ax) * ux + (z - az) * uz) / l2)), px = ax + ux * t, pz = az + uz * t, q = Math.hypot(x - px, z - pz);
+    const ux = ex - ax, uz = ez - az, l2 = ux * ux + uz * uz || 1e-9, t = Math.max(0, Math.min(1, ((x - ax) * ux + (z - az) * uz) / l2)), px = ax + ux * t, pz = az + uz * t, X = x - px, Z = z - pz; if (X * X + Z * Z > d * d * 1.000001) continue; const q = Math.hypot(X, Z);   // further off than the nearest so far: no need for the exact distance
     if (q < d) { const l = Math.sqrt(l2); d = q; bx = px; bz = pz; tx = ux / l; tz = uz / l; }
   }
   return { d: inShape(o, x, z) ? -d : d, bx, bz, tx, tz };
@@ -98,7 +98,8 @@ export function near(x, z, ok = () => true) {
   for (const g of bins.get(Math.floor(x / CELL) * 1000 + Math.floor(z / CELL)) || []) {
     const ux = g.bx - g.ax, uz = g.bz - g.az, l2 = ux * ux + uz * uz || 1e-6;
     const t = Math.max(0, Math.min(1, ((x - g.ax) * ux + (z - g.az) * uz) / l2)), px = g.ax + ux * t, pz = g.az + uz * t;
-    const d = Math.hypot(x - px, z - pz) - g.w.hw, isRoad = g.w.kind === 'road'; if (isRoad && d < ad) { ad = d; all = g.w; }
+    const isRoad = g.w.kind === 'road', X = x - px, Z = z - pz, far = (isRoad ? Math.max(ad, rd) : best.d) + g.w.hw; if (far > 0 && X * X + Z * Z > far * far * 1.000001) continue;   // can't be the closest
+    const d = Math.hypot(X, Z) - g.w.hw; if (isRoad && d < ad) { ad = d; all = g.w; }
     if (!ok(g.w)) continue;
     const l = Math.sqrt(l2); if (isRoad) { if (d < rd) { rd = d; road = { d, w: g.w, px, pz, dx: ux / l, dz: uz / l }; } } else if (d < best.d) best = { d, w: g.w, px, pz, dx: ux / l, dz: uz / l };
   }
