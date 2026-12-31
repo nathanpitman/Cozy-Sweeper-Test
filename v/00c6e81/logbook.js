@@ -13,14 +13,22 @@ export function logbook({ S, finds, litter, sides, goal, have, drawMap, kit, tap
   const got = s => S.st.includes(s.id), far = s => Math.min(goal(s), have[s.id]());
   const stickers = () => {
     $('stCount').textContent = `${S.st.length} of ${STICKERS.length}`;
-    $('stickers').replaceChildren(...STICKERS.map(s => { const b = el('button', got(s) ? 'got' : '', picture(s)); b.setAttribute('aria-label', s.n + (got(s) ? ', earned' : '')); b.setAttribute('aria-pressed', s === picked); b.onclick = () => { tap(); picked = s; [...$('stickers').children].forEach(e => e.setAttribute('aria-pressed', e === b)); about(); }; return b; }));
+    $('stickers').replaceChildren(...STICKERS.map(s => { const b = el('button', got(s) ? 'got' : '', picture(s)); b.setAttribute('aria-label', s.n + (got(s) ? ', earned' : '')); b.setAttribute('aria-pressed', s === picked); b.onclick = () => { tap(); picked = s; [...$('stickers').children].forEach(e => e.setAttribute('aria-pressed', e === b)); about(); say(b, s.n); }; return b; }));
   };
   const about = () => { const s = picked, n = goal(s); $('stSay').replaceChildren(el('b', '', s.n), `${s.how}.`, ...got(s) ? [el('span', '', 'Got it! It’s on the side of your sweeper too.')] : n > 1 ? [` ${far(s)} so far.`, bar(far(s), n)] : []); };
-  const lost = () => {
-    const have = i => S.finds.includes(i), names = finds.filter((_, i) => have(i)).map(f => f.n); $('lostCount').textContent = `${names.length} of ${finds.length} found`;
-    $('finds').replaceChildren(...finds.map((f, i) => have(i) ? badge(f.n) : el('i', 'pic no', '?'))); $('findNames').textContent = names.length ? names.map((n, i) => i ? n[0].toLowerCase() + n.slice(1) : n).join(', ') + '.' : 'They’re somewhere under the leaves.';
+  // a little white bubble over whatever was tapped, with its name in. Tapping the same one again, or anywhere else, puts it away
+  const pop = $('pop'); let over = null; const hush = () => { over = null; pop.hidden = true; };
+  const say = (b, words) => {
+    if (over === b) return hush(); over = b; pop.textContent = words; pop.hidden = false; const pg = pop.parentElement, p = pg.getBoundingClientRect(), r = b.getBoundingClientRect(), mid = r.left + r.width / 2 - p.left, w = pop.offsetWidth, x = Math.max(8, Math.min(pg.clientWidth - w - 8, mid - w / 2));
+    pop.style.left = x + 'px'; pop.style.setProperty('--at', mid - x + 'px');
+    const y = r.top - p.top + pg.scrollTop - pop.offsetHeight - 9; pop.style.top = y + 'px'; if (y < pg.scrollTop + 4) pg.scrollTop = y - 4;   // never cut off at the top of a scrolled page
   };
-  const pick = (t, focus) => { for (const o of tabs) { o.setAttribute('aria-selected', o === t); o.tabIndex = o === t ? 0 : -1; page(o).hidden = o !== t; } page(t).scrollTop = 0; if (focus) t.focus({ preventScroll: true }); if (t === tabs[0]) street(); };
+  sheet.addEventListener('click', e => { if (!e.target.closest('#stickers button, #finds button')) hush(); });
+  const lost = () => {
+    const have = i => S.finds.includes(i), n = finds.filter((_, i) => have(i)).length; $('lostCount').textContent = `${n} of ${finds.length} found`;
+    $('finds').replaceChildren(...finds.map((f, i) => { const b = el('button', '', have(i) ? badge(f.n) : el('i', 'pic no', '?')), words = have(i) ? f.n : 'Still under the leaves'; b.setAttribute('aria-label', words); b.onclick = () => { tap(); say(b, words); }; return b; }));
+  };
+  const pick = (t, focus) => { for (const o of tabs) { o.setAttribute('aria-selected', o === t); o.tabIndex = o === t ? 0 : -1; page(o).hidden = o !== t; } page(t).scrollTop = 0; hush(); if (focus) t.focus({ preventScroll: true }); if (t === tabs[0]) street(); };
   tabs.forEach((t, i) => { t.onclick = () => { tap(); pick(t); }; t.onkeydown = e => { const d = { ArrowLeft: 3, ArrowRight: 1 }[e.code]; if (d) { e.preventDefault(); pick(tabs[(i + d) % 4], true); } }; });
   const shut = () => away(sheet);
   $('close').onclick = () => { tap(); shut(); }; sheet.onclick = e => { if (e.target === sheet) shut(); }; swipe(sheet, shut, $('menuGrip'));

@@ -65,8 +65,8 @@ const FRIEND = {
 };
 const known = k => /^round\d$/.test(k) ? 'east' : k;   // a street with three rounds says what's next twice
 export const drawn = k => Object.hasOwn(ALL, known(k)) || Object.hasOwn(FRIEND, k);
-// the picture on its round badge. `slot` is your own place when two are playing: A's friend drives the second sweeper
+// the picture on its round badge. `slot` is the place of the friend it's about, for the colour of their sweeper
 export function badge(k, slot) {
-  const e = document.createElement('i'), f = slot === 'B' ? machines.TEAM?.A || G : '#2f7fc4'; e.className = 'pic'; e.dataset.pic = k; e.setAttribute('aria-hidden', 'true');
+  const e = document.createElement('i'), f = machines.TEAM?.[slot] || '#2f7fc4'; e.className = 'pic'; e.dataset.pic = k; e.setAttribute('aria-hidden', 'true');
   e.innerHTML = `<svg viewBox="-50 -50 100 100">${Object.hasOwn(FRIEND, k) ? FRIEND[k](f) : ALL[drawn(k) ? known(k) : 'lost']}</svg>`; return e;
 }
