@@ -239,6 +239,7 @@ export class Batch {
   constructor(cell = 0, ao = false, hill = false, tight = false) { this.tight = tight; this.cell = cell; this.ao = ao; this.hill = hill; this.flat = null;   // hill: stands on the ground, each corner following it, or all at one height when flat is set
     this.m = new Map(); }
   add(geo, mat, col, key) {
+    this.log?.add(geo, mat, this.flat, this.log.house);         // solid things are noted, so that no bush grows through them (see bushes.js)
     geo = weld(geo); const P = geo.attributes.position, N = geo.attributes.normal, e = mat.elements;
     key ??= this.cell ? Math.floor(e[12] / this.cell) + ',' + Math.floor(e[14] / this.cell) : '0';
     let b = this.m.get(key); if (!b) this.m.set(key, b = { p: [], n: [], c: [], d: [], i: [] });

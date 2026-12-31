@@ -12,7 +12,7 @@ const barriers = M.village ? [...M.village.walls, ...M.village.hedges, ...M.vill
 function entrance(w, s, sd, lean) {
   const c = w.at(s), nx = c.dz * sd, nz = -c.dx * sd, a = lean * Math.PI / 180, fx = nx * Math.cos(a) + c.dx * Math.sin(a), fz = nz * Math.cos(a) + c.dz * Math.sin(a); let d = 9;
   for (const l of barriers) for (let i = 0; i + 3 < l.length; i += 2) { const ex = l[i + 2] - l[i], ez = l[i + 3] - l[i + 1], k = fx * ez - fz * ex; if (Math.abs(k) < 1e-6) continue; const px = l[i] - c.x, pz = l[i + 1] - c.z, t = (px * ez - pz * ex) / k, u = (px * fz - pz * fx) / k; if (t > 0 && t < d && u > -.02 && u < 1.02) d = t; }
-  const open = d > w.hw + 3.4; d = open ? w.hw + .9 : Math.max(d, w.hw + .5);   // open: no wall on the map here, so the gate gets a length of fence each side
+  const open = d > w.hw + 3.4; d = open ? w.hw + .9 : Math.max(d, w.hw + .5);   // open: no wall on the map here, so sides.js puts a fence each side of the gate
   return { x: c.x + fx * d, z: c.z + fz * d, fx, fz, w, s, open };
 }
 export const trails = (place.trails || []).map(([i, s0, d0, a0, s1, d1, a1]) => { const w = M.roads[i]; return { w, s0, s1, ends: [entrance(w, s0, d0, a0), entrance(w, s1, d1, a1)] }; });
@@ -35,8 +35,7 @@ export function furnish(scene, { solid, info, homeAt }) {
     // bare earth in the gateway, tucked under the edge of the lane
     const v = [], c = [], spot = (i, j) => { const [x, z] = into(e, -1.9 + i * .9, j * (1.55 - Math.abs(i - 2) * .12)); v.push(x, .03, z); const k = j || i === 6 ? 0 : 1; c.push(k, k, k); }; for (let i = 0; i < 6; i++) for (const j of [-1, 0]) for (const [a, b] of [[0, 0], [0, 1], [1, 1], [0, 0], [1, 1], [1, 0]]) spot(i + a, j + b);
     const g = new T.BufferGeometry(); for (const [n, l] of [['position', v], ['normal', v.map((_, i) => i % 3 === 1 ? 1 : 0)], ['color', c]]) g.setAttribute(n, new T.Float32BufferAttribute(l, 3)); const earth = new T.Mesh(drape(g), mats.tread); earth.receiveShadow = true; scene.add(earth);
-    const ry = Math.atan2(e.fx, e.fz); for (const k of [-1, 1]) { const [x, z] = into(e, 0, k * WIDE); S(G.box, TR(x, .55, z, ry, .24, 1.1, .24), '#a79d87'); S(G.box, TR(x, 1.13, z, ry, .28, .08, .28), '#bdb39c');
-      if (e.open) for (let q = 0; q < 2; q++) { const [a, b] = into(e, 0, k * (WIDE + .8 + q * 1.5)), [c, d] = into(e, 0, k * (WIDE + 1.55 + q * 1.5)); if (M.near(c, d).d < .3 || homeAt(c, d, .3)) break; for (const y of [.34, .68]) S(G.box, TR(a, y, b, ry, 1.5, .08, .05), '#8a7660'); S(G.box, TR(c, .4, d, ry, .11, .86, .11), '#7d6a55'); } }
+    const ry = Math.atan2(e.fx, e.fz); for (const k of [-1, 1]) { const [x, z] = into(e, 0, k * WIDE); S(G.box, TR(x, .55, z, ry, .24, 1.1, .24), '#a79d87'); S(G.box, TR(x, 1.13, z, ry, .28, .08, .28), '#bdb39c'); }
     // a five-barred gate, swung open into the field
     const [hx, hz] = into(e, .15, WIDE - .1), a = ry + 1.74, m = TR(hx, 0, hz, a), L = WIDE * 2 - .25, A = (t, c = wood) => S(G.box, m.clone().multiply(t), c); for (let i = 0; i < 5; i++) A(TR(-L / 2, .24 + i * .185, 0, 0, L, .075, .05)); for (const x of [-.04, -L + .04]) A(TR(x, .6, 0, 0, .09, .95, .07)); A(TR(-L / 2, .6, .035, 0, .07, Math.hypot(L, .74), .03, 0, Math.atan2(L, .74)));
   }

@@ -24,7 +24,7 @@ export const opening = (x, z) => shut.some(s => { if (s.kind !== 'gate' && s.kin
 export const clear = shut.flatMap(s => (s.kind === 'posts' ? [-.8, -.4, 0, .4, .8] : [0]).flatMap(k => [[s.x + s.dz * s.hw * k, s.z - s.dx * s.hw * k], [s.x + s.dz * s.hw * k + Math.sin(M.VIEW) * 1.6, s.z - s.dx * s.hw * k + Math.cos(M.VIEW) * 1.6]]).map(p => [p, s.kind === 'posts' ? 1.2 : s.hw + .5]));
 
 export function furnish(scene, { info, label }) {
-  const all = new Batch(60, true, true); let feet = []; const solid = { add(g, m, c) { all.add(g, m, c); feet.push([m.elements[12], m.elements[14]]); } };   // feet: where everything stands, for tools/check-closed.mjs
+  const all = new Batch(60, true, true); all.log = info.rigid; let feet = []; const solid = { add(g, m, c) { all.add(g, m, c); feet.push([m.elements[12], m.elements[14]]); } };   // feet: where everything stands, for tools/check-closed.mjs
   info.shut = shut; info.leaves = []; if (!shut.length) return; const boards = { road: [], private: [] };
   const face = (list, x, y, z, a, tilt = 0) => { for (const k of [0, Math.PI]) list.push(TR(x + Math.sin(a + k) * .035, y, z + Math.cos(a + k) * .035, a + k, 1, 1, 1, k ? tilt : -tilt)); };
   // a five-barred gate, shut, between two posts: c is its middle and hw half its width
