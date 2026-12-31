@@ -5,6 +5,7 @@
 const SLOW = .0235, LOOK = 80, TRY = 30;
 export class Quality {
   constructor(pr) { this.top = this.pr = pr; this.bar = SLOW; this.helps = false; this.trial = this.back = this.good = 0; this.wait = 10; this.goes = 3; this.reset(); }
+  get idle() { return !this.trial && !this.back; }   // not in the middle of trying another sharpness
   reset(skip = 0) { this.sum = this.n = 0; this.skip = skip; }
   set(pr) { const was = this.pr; this.pr = pr; this.reset(4); return pr !== was; }   // the first frames at a new size are slow in themselves
   // call with each frame's length in seconds. True when pr has changed

@@ -2,8 +2,14 @@ import * as T from './lib/three.js';
 import { Batch, G, TR, mats } from './gfx.js';
 const glassM = new T.MeshLambertMaterial({ color: '#1b2630', transparent: true, opacity: .62, emissive: '#26333d' });
 const GREEN = '#4c9a3b', WHITE = '#f3f1ea', DARK = '#2b2d30';
-export const lampM = new T.MeshBasicMaterial({ color: '#fff3cf' }), beaconM = new T.MeshBasicMaterial({ color: '#ff9a2a' }), beacon2M = beaconM.clone();
+export const lampM = new T.MeshBasicMaterial({ color: '#fff3cf' }), beaconM = new T.MeshBasicMaterial({ color: '#ff7a0a' }), beacon2M = beaconM.clone();
 const wheel = (b, x, z, r = .34, w = .28) => { b.add(G.cyl, TR(x, r, z, 0, r * 2, w, r * 2, 0, Math.PI / 2), '#1e1d1f'); b.add(G.cyl, TR(x + Math.sign(x) * w * .45, r, z, 0, r * 1.15, .06, r * 1.15, 0, Math.PI / 2), '#c9c7c0'); };
+
+// The warning light's glow as it gets dark: a soft halo that always faces the camera, and two beams that sweep round on the ground
+const spot = (n, f) => { const c = document.createElement('canvas'); c.width = c.height = n; const x = c.getContext('2d'), d = x.createImageData(n, n); for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const u = (i + .5) / n * 2 - 1, v = (j + .5) / n * 2 - 1, k = (j * n + i) * 4; d.data[k] = d.data[k + 1] = d.data[k + 2] = 255; d.data[k + 3] = 255 * f(Math.hypot(u, v), Math.atan2(v, u)); } x.putImageData(d, 0, 0); return new T.CanvasTexture(c); };
+const haloT = spot(64, r => Math.max(0, 1 - r) ** 2.4), sweepT = spot(128, (r, a) => Math.max(0, 1 - r) ** 1.3 * Math.min(1, r * 5) * (.16 + .84 * Math.cos(a) ** 6));
+const shine = (map, color) => new T.MeshBasicMaterial({ map, color, transparent: true, blending: T.AdditiveBlending, depthWrite: false, opacity: 0 });
+const at = new T.Vector3(), size = new T.Vector3(), off = new T.Vector3();
 
 // The sweeper: round headlight eyes, mirror ears, two yellow brushes. Faces +z.
 // With two playing, the first player's has a red roof, stripe and hat and the second's has blue ones, with a blue beacon. Alone, it's white and green.
@@ -25,6 +31,8 @@ export function makeSweeper(slot) {
   const gl = new T.Group(), P = (w, h, x, y, z, rx, ry) => { const m = new T.Mesh(new T.PlaneGeometry(w, h), glassM); m.position.set(x, y, z); m.rotation.set(rx, ry, 0); gl.add(m); }; P(1.2, 1.12, 0, 1.55, 1.04, -.1, 0); P(1.1, 1, .69, 1.58, .36, 0, Math.PI / 2); P(1.1, 1, -.69, 1.58, .36, 0, -Math.PI / 2); body.add(gl);
   for (const x of [-.5, .5]) { const e = new T.Mesh(new T.SphereGeometry(.17, 14, 10), lampM); e.scale.z = .5; e.position.set(x, .9, 1.21); body.add(e); }
   const bc = new T.Mesh(new T.CylinderGeometry(.09, .11, .17, 10), second ? beacon2M : beaconM); bc.position.set(-.35, 2.29, .1); body.add(bc);
+  const tone = second ? '#2f8fff' : '#ff7a0a', halo = new T.Mesh(new T.PlaneGeometry(2.6, 2.6), shine(haloT, tone)), sweep = new T.Mesh(new T.PlaneGeometry(11, 11).rotateX(-Math.PI / 2), shine(sweepT, tone)); halo.position.copy(bc.position); sweep.position.set(bc.position.x, .1, bc.position.z); body.add(halo); g.add(sweep);
+  halo.onBeforeRender = (r, s, cam) => { const m = halo.matrixWorld; size.setScalar(m.getMaxScaleOnAxis()); at.setFromMatrixPosition(m).addScaledVector(off.set(0, 0, 1).applyQuaternion(cam.quaternion), .6 * size.x); m.compose(at, cam.quaternion, size); };   // a little nearer the camera, so the roof doesn't cut it
   // hopper, hinged at the back so it can tip
   const hop = new T.Group(), hb = new Batch(); hop.position.set(0, .8, -1.55); hb.add(G.round, TR(0, .58, .6, 0, 1.4, 1.16, 1.22), WHITE); for (const y of [.42, .66, .9]) for (const x of [-.71, .71]) hb.add(G.box, TR(x, y, .6, 0, .03, .04, 1.1), '#cfccc2'); for (const x of [-.715, .715]) { hb.add(G.box, TR(x, .17, .6, 0, .03, .17, 1.12), STRIPE); } hb.add(G.box, TR(0, .6, -.03, 0, 1.1, .8, .04), DARK); hop.add(hb.mesh()); body.add(hop);
   // the compactor: a plate on two rams that lifts off the top of the hopper, then squashes what's inside. The hopper stays the same size
@@ -37,7 +45,7 @@ export function makeSweeper(slot) {
   const N = 128, len = 8.5, across = 6.4, c = document.createElement('canvas'); c.width = c.height = N; const x = c.getContext('2d'), gr = x.createImageData(N, N);
   for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const v = j / (N - 1), half = .7 + v * 2.3, u = Math.abs(i / (N - 1) - .5) * across / half, q = Math.max(0, 1 - u ** (5 - v * 3)) ** (1 + v) * (1 - v) ** 1.5 * Math.min(1, v * 25), k = (j * N + i) * 4; gr.data[k] = 255; gr.data[k + 1] = 214; gr.data[k + 2] = 140; gr.data[k + 3] = q * 215; } x.putImageData(gr, 0, 0);
   const beam = new T.Mesh(new T.PlaneGeometry(across, len).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ map: new T.CanvasTexture(c), transparent: true, blending: T.AdditiveBlending, depthWrite: false, opacity: 0 })); beam.position.set(0, .11, 1.1 + len / 2); g.add(beam);
-  return { g, body, hop, press, wide, rolls, brushes, beam };
+  return { g, body, hop, press, wide, rolls, brushes, beam, halo, sweep };
 }
 // Tipper van and trailer. Faces +z; the van group is the van alone.
 export function makeVan() {
