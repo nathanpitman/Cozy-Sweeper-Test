@@ -37,7 +37,6 @@ export function makeSweeper(slot) {
   const beam = new T.Mesh(new T.PlaneGeometry(wide, len).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ map: new T.CanvasTexture(c), transparent: true, blending: T.AdditiveBlending, depthWrite: false, opacity: 0 })); beam.position.set(0, .11, 1.1 + len / 2); g.add(beam);
   return { g, body, hop, press, brushes, beam };
 }
-export const EXTRA = 3.8;   // how much longer the trailer is for two
 // Tipper van and trailer. Faces +z; the van group is the van alone.
 export function makeVan() {
   const van = new T.Group(), b = new Batch(), A = (q, m, c) => b.add(q, m, c);
@@ -47,11 +46,9 @@ export function makeVan() {
   const bed = -1.0; A(G.box, TR(0, .84, bed, 0, 1.8, .1, 2.7), '#6b6f72'); for (const x of [-.9, .9]) { A(G.box, TR(x, 1.2, bed, 0, .07, .7, 2.7), WHITE); A(G.box, TR(x * 1.045, 1.1, bed, 0, .02, .18, 2.6), GREEN); A(G.box, TR(x, 1.72, bed, 0, .05, .05, 2.7), '#9a9d9e'); for (let k = -1.3; k < 1.4; k += .52) A(G.box, TR(x, 1.55, bed + k, 0, .04, .36, .04), '#9a9d9e'); } A(G.box, TR(0, 1.3, bed + 1.33, 0, 1.8, .9, .07), WHITE); A(G.box, TR(0, 1.15, bed - 1.33, 0, 1.8, .6, .07), WHITE);
   A(G.box, TR(0, 2.24, 1.1, 0, .7, .1, .2), '#ff9a2a'); van.add(b.mesh());
   const heap = new T.Group(); heap.position.set(0, .88, bed); van.add(heap);
-  // the trailer has a short deck for one sweeper and a long one for two, both hitched in the same place
-  const tr = new T.Group(), deck = (len, wheels) => { const t = new Batch(), mid = 1.65 - len / 2; t.add(G.box, TR(0, .42, mid, 0, 1.8, .12, len), '#7d6a55'); for (const x of [-.95, .95]) { t.add(G.box, TR(x, .56, mid, 0, .08, .26, len), '#4c5053'); for (const z of wheels) wheel(t, x * 1.08, z, .3, .22); } t.add(G.box, TR(0, .42, 2.0, 0, .12, .1, 1.0), '#4c5053'); for (const x of [-.7, .7]) t.add(G.box, TR(x, .45, 1.62 - len, 0, .3, .12, .05), '#b3261e'); const m = t.mesh(); tr.add(m); return m; }, short = deck(3.3, [-.2]), long = deck(3.3 + EXTRA, [-2, -2.75]); long.visible = false;
+  const tr = new T.Group(), t = new Batch(); t.add(G.box, TR(0, .42, 0, 0, 1.8, .12, 3.3), '#7d6a55'); for (const x of [-.95, .95]) { t.add(G.box, TR(x, .56, 0, 0, .08, .26, 3.3), '#4c5053'); wheel(t, x * 1.08, -.2, .3, .22); } t.add(G.box, TR(0, .42, 2.0, 0, .12, .1, 1.0), '#4c5053'); for (const x of [-.7, .7]) t.add(G.box, TR(x, .45, -1.68, 0, .3, .12, .05), '#b3261e'); tr.add(t.mesh());
   const ramp = new T.Group(), q = new Batch(); for (const x of [-.55, .55]) { q.add(G.box, TR(x, 0, -.85, 0, .5, .06, 1.7), '#8f9497'); for (let k = .2; k < 1.7; k += .25) q.add(G.box, TR(x, .04, -k, 0, .5, .03, .05), '#5d6265'); } ramp.add(q.mesh()); ramp.position.set(0, .42, -1.65); tr.add(ramp);
-  const stretch = on => { short.visible = !on; long.visible = on; ramp.position.z = on ? -1.65 - EXTRA : -1.65; };
-  return { van, heap, tr, ramp, stretch };
+  return { van, heap, tr, ramp };
 }
 const skin = ['#e8b796', '#c98d67', '#8a5a3f', '#f0c9ac'];
 export function makePerson(i, small) {

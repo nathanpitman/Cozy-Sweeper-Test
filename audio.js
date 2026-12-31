@@ -46,6 +46,7 @@ export class Audio {
     if (name === 'tip') { this.puff(t, 2.1, .2, 2600, 'bandpass'); this.puff(t + .5, 1.5, .28, 700); this.tone(150, t, .7, .05, 'triangle', this.sfx, null, 230); }
     if (name === 'find') [659, 880, 1109].forEach((f, i) => this.tone(f, t + i * .11, .9, .08));
     if (name === 'done') [440, 554, 659, 880, 1109].forEach((f, i) => this.tone(f, t + i * .16, 1.8, .08));
+    if (name === 'pop') { this.tone(260, t, .16, .16, 'sine', this.sfx, this.revS, 720); this.puff(t, .22, .1, 2400); }
     if (name === 'clunk') { this.tone(120, t, .16, .22, 'triangle', this.sfx, this.revS, 70); this.puff(t, .12, .12, 1200); }
     if (name === 'gurgle') { for (let i = 0; i < 11; i++) { const f = 330 - i * 15 + Math.random() * 90; this.tone(f, t + i * .13 + Math.random() * .05, .11, .07, 'sine', this.sfx, this.revS, f * 1.7); } this.puff(t, 1.7, .07, 900, 'bandpass'); }
     if (name === 'sticker') { this.puff(t, .06, .16, 1800); [784, 988, 1175, 1568].forEach((f, i) => this.tone(f, t + .1 + i * .085, .7, .07)); this.tone(150, t + 1.55, .1, .16, 'triangle', this.sfx, this.revS, 90); }

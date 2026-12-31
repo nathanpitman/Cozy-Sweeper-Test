@@ -16,7 +16,7 @@ export const tidyCode = s => String(s).toLowerCase().replace(/[^a-z0-9]/g, '').s
 export function together(g) {
   const { S, P, N, first, swept, spread } = g, FLAG = FLAG_(N), $ = id => document.getElementById(id), blank = () => ({ A: [0, 0, 0], B: [0, 0, 0] });
   const Q = { x: 0, z: 0, y: 0, a: 0, v: 0, brush: 0, hop: 0, steer: 0, tip: 0, w: 0, vx: 0, vz: 0, here: false, size: 0, kit: 0 };   // the friend's sweeper
-  const team = { on: false, slot: 'A', code: '', ep: 1, Q, mode: '' };
+  const team = { on: false, slot: 'A', code: '', ep: 1, Q, mode: '', show: false };   // show: the friend is being unloaded by this phone, not drawn from what is heard
   const mine = new Map();   // leaves this phone swept in the last few seconds. Side by side, both sweepers can get the same leaf before either hears of it, so the second player's lets it go
   let room = null, count = blank(), last = [0, 0, 0], recent = [], page = 0, sendT = 0, beeps = 0, go = 0, no = 0, met = false, pages = new Set(), track = [], play = null, peer = null, heard = -99, F = null, off = [], begun = false, known = false;
   const nS = Math.ceil(N / PAGE), nAll = nS + Math.ceil((N - first) / PAGE), me = () => count[team.slot], other = () => team.slot === 'A' ? 'B' : 'A';
@@ -87,7 +87,7 @@ export function together(g) {
   function send() {
     const t = g.now(); recent = recent.filter(e => t - e[0] < .75); for (const [i, at] of mine) { if (t - at < 5) break; mine.delete(i); } let q = ''; for (const [, v] of recent.slice(-320)) q += AB[v >> 12] + AB[v >> 6 & 63] + AB[v & 63];
     const k = page++, turn = k % 4 === 3, n = (k - (k >> 2)) % nAll, a = n < nS ? n * PAGE : first + (n - nS) * PAGE;
-    const m = { v: 1, n: N, s: team.slot, dv: device, e: team.ep, m: S.mode === 'title' ? 'wait' : S.mode, fr: g.fresh() ? 1 : 0, t: r2(t), p: [P.x, P.z, P.y, P.a, P.v, P.brush, P.steer, S.hop, g.tip()].map(r2), q, g: turn ? null : [n, n < nS ? packBits(swept, a, Math.min(N, a + PAGE)) : packBits(spread, a, Math.min(N, a + PAGE))], w: turn && team.leads() ? g.world() : null, c: count, f: mask(S.finds), l: mask(S.lit), k: mask(S.cats), b: beeps, go, no, left: S.left ? 1 : 0, st: S.st, kit: g.kit() };
+    const m = { v: 1, n: N, s: team.slot, dv: device, e: team.ep, m: S.mode === 'title' || !g.out() ? 'wait' : S.mode, fr: g.fresh() ? 1 : 0, t: r2(t), p: [P.x, P.z, P.y, P.a, P.v, P.brush, P.steer, S.hop, g.tip()].map(r2), q, g: turn ? null : [n, n < nS ? packBits(swept, a, Math.min(N, a + PAGE)) : packBits(spread, a, Math.min(N, a + PAGE))], w: turn && team.leads() ? g.world() : null, c: count, f: mask(S.finds), l: mask(S.lit), k: mask(S.cats), b: beeps, go, no, left: S.left ? 1 : 0, st: S.st, kit: g.kit() };
     room.presence(m).catch(e => { if (e && ['revoked', 'not_granted'].includes(e.code)) lost(e); });
   }
 
@@ -119,12 +119,12 @@ export function together(g) {
     if (!here && Q.here) { Q.here = false; Q.tip = 0; if (begun && S.mode === 'play') g.toast('Your friend has popped off. Carry on, nothing’s lost.', 6, 'mug'); }
     if (!begun && here && F) { const both = g.fresh() && F.fr && ['wait', 'arrive'].includes(F.m); if (both || pages.size === nAll) start(); else note('Found them. Catching up with the street…', true); }
     // the friend's sweeper follows a moment behind what was last heard, so it moves smoothly
-    if (track.length && !(S.mode === 'arrive' || S.mode === 'outro' || S.mode === 'end')) {
+    if (track.length && !(team.show || S.mode === 'outro' || S.mode === 'end')) {
       const n = track.at(-1), want = n.t - .16; if (play === null || Math.abs(play - want) > 1.2) play = want; else play += dt + (want - play) * Math.min(1, dt * 1.5); while (track.length > 2 && track[1].t < play) track.shift();
       const a = track[0], b = track[1] || a, k = b.t > a.t ? Math.max(0, Math.min(1.8, (play - a.t) / (b.t - a.t))) : 1, ox = Q.x, oz = Q.z, mix = f => a[f] + (b[f] - a[f]) * k; const far = Math.hypot(b.x - a.x, b.z - a.z) > 6;
       Q.x = far ? b.x : mix('x'); Q.z = far ? b.z : mix('z'); Q.y = Math.max(0, mix('y')); Q.a = wrap(a.a + wrap(b.a - a.a) * k); for (const f of ['v', 'steer']) Q[f] = mix(f); Q.brush = Math.max(0, Math.min(1, mix('brush'))); Q.hop = b.hop; Q.tip = here ? b.tip : 0; Q.vx = (Q.x - ox) / dt; Q.vz = (Q.z - oz) / dt;
     }
-    const seen = here && F && F.m !== 'wait' && S.mode !== 'title'; Q.size += ((seen ? 1 : 0) - Q.size) * (1 - Math.exp(-5 * dt)); if (Q.size < .02) Q.size = 0; if (F) g.friendStickers(F.st);
+    const seen = here && F && (team.show || F.m !== 'wait') && S.mode !== 'title'; Q.size += ((seen ? 1 : 0) - Q.size) * (1 - Math.exp(-5 * dt)); if (Q.size < .02) Q.size = 0; if (F) g.friendStickers(F.st);
     // heading home is agreed between the two of you
     if (S.mode === 'play' && begun) { $('palGo').hidden = !(here && F && F.go && !go); if (go && (!here || F.go)) { $('palGo').hidden = true; g.outro(); } } else $('palGo').hidden = true;
     if (room && (sendT -= dt) <= 0) { sendT = room.thrifty && !others().length ? 1 : SEND; send(); }
