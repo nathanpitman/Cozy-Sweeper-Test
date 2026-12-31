@@ -110,6 +110,11 @@ diffuseColor.rgb*=tone;}` }),
 {vec2 p=vW.xz;float sw=smoothstep(.15,.8,texture2D(uTrail,wuv(p)).r+(vn(p*5.)-.5)*.35);vec2 q=mat2(.958,-.287,.287,.958)*p*1.15;q.x+=.5*mod(floor(q.y),2.);vec2 f=abs(fract(q)-.5);float j=smoothstep(.455,.49,max(f.x,f.y)),g=vn(p*22.)*.5+vn(p*57.)*.5;
  vec3 slab=mix(vec3(.52,.45,.37),vec3(.46,.37,.3),h1(floor(q)))*(.84+.3*g);slab=mix(slab,slab*.62,j);
  vec3 dirty=leafy(leafy(slab*.72,p,.2,4.6),p+3.7,.14,6.5);diffuseColor.rgb=mix(dirty,slab*1.06,sw);}` }),
+  // roads laid in small blocks, in the colour of each piece: Tawny Owl Square (see `paving` in make-streets.py). It lies over the plain tarmac and any cracks in it
+  pavers: L({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }, { ground: `
+{vec2 p=vW.xz;float sw=smoothstep(.15,.8,texture2D(uTrail,wuv(p)).r+(vn(p*5.)-.5)*.35);vec2 s=vec2(.44,.22),q=mat2(.788,-.616,.616,.788)*p,w=fwidth(q);float row=floor(q.y/s.y);vec2 g=vec2(q.x/s.x+mod(row,2.)*.5,q.y/s.y),a=1.-smoothstep(s*.25,s*.8,w),f=smoothstep(s*.5-.03-w,s*.5-.008,abs(fract(g)-.5)*s),r=h2(floor(g)+5.);
+ float n=vn(p*22.)*.5+vn(p*57.)*.5,b=vn(p*.6),k=a.x*a.y;vec3 c=diffuseColor.rgb*(.82+.26*n+.16*b);c*=mix(1.,.8+.38*r.x,k);c=mix(c,c*vec3(.8,.78,.84),step(.86,r.y)*.7*k);c*=1.-.42*max(f.x,f.y)*k;
+ float ty=texture2D(uTyre,wuv(p)).r;vec3 dirty=mix(c,vec3(.235,.205,.185)*(.8+.4*n),.3)*.8*(1.-.13*ty);dirty=leafy(dirty,p,.2*(1.-.9*ty),4.6);dirty=leafy(dirty,p+3.7,.16*(1.-.9*ty),6.5);diffuseColor.rgb=mix(dirty,c*1.05,sw);}` }),
   // cast concrete, as in the garage courts at Holbeck: big pale slabs with a dark joint round each, weeds in some of the joints, stains and old patches. The estate is laid out square to these two directions
   concrete: L({}, { ground: `
 {vec2 p=vW.xz;float sw=smoothstep(.15,.8,texture2D(uTrail,wuv(p)).r+(vn(p*5.)-.5)*.35);vec2 q=vec2(dot(p,vec2(.975,-.222))/4.4,dot(p,vec2(.222,.975))/4.4),f=abs(fract(q)-.5)*4.4,i=floor(q);float g=vn(p*22.)*.5+vn(p*57.)*.5,d=2.2-max(f.x,f.y)+(vn(p*6.)-.5)*.05,j=smoothstep(.075,.03,d);
@@ -122,15 +127,15 @@ diffuseColor.rgb*=tone;}` }),
  vec3 dirty=leafy(leafy(b*.8,p,.17,4.6),p+3.7,.12,6.5);diffuseColor.rgb=mix(dirty,b*1.06,sw);}` }),
   track: L({}, { ground: `
 {vec2 p=vW.xz;float g=vn(p*9.)*.5+vn(p*31.)*.5;diffuseColor.rgb=leafy(leafy(vec3(.47,.35,.235)*(.72+.45*g),p,.34,4.),p+9.1,.3,5.5);}` }),
-  // a path you can drive but not sweep: stony wheel ruts, worn grass between, and no clean edge. vColor.r runs from one side to the other
+  // a path you can drive but not sweep: stony wheel ruts, worn grass between, and no clean edge. vColor.r runs from one side to the other, and .g, .b and .a do the same for tracks that cross it
   rough: L({ vertexColors: true }, { ground: `
-{vec2 p=vW.xz;float x=abs(vColor.r-.5)*2.8,n=vn(p*1.7),f=vn(p*6.)*.6+vn(p*17.)*.4;if(x+(n-.5)*.7+(f-.5)*.3>1.2)discard;
- float rut=smoothstep(.42,.2,abs(x-.62)+(vn(p*2.6+4.)-.5)*.3);vec2 q=p*7.,i=floor(q),r=h2(i);float st=smoothstep(.42,.3,length(fract(q)-.5+(r-.5)*.4));
+{vec2 p=vW.xz;vec4 X=abs(vColor-.5)*2.8;float x=min(min(X.r,X.g),min(X.b,X.a)),n=vn(p*1.7),f=vn(p*6.)*.6+vn(p*17.)*.4;if(x+(n-.5)*.7+(f-.5)*.3>1.2)discard;
+ vec4 R=abs(X-.62);float rut=smoothstep(.42,.2,min(min(R.r,R.g),min(R.b,R.a))+(vn(p*2.6+4.)-.5)*.3);vec2 q=p*7.,i=floor(q),r=h2(i);float st=smoothstep(.42,.3,length(fract(q)-.5+(r-.5)*.4));
  vec3 stone=vec3(.56,.49,.385)*(.72+.4*f);stone=mix(stone,vec3(.74,.69,.6)*(.7+.45*r.y),st*step(.45,r.x));
  vec3 grass=mix(vec3(.3,.33,.13),vec3(.42,.36,.18),n)*(.68+.55*f);diffuseColor.rgb=leafy(leafy(mix(grass,stone,rut),p,.2,4.),p+9.1,.16,5.5);}` }),
   // the same in the Quintilis woods (from Nathan): damp, dark bark chippings, soggy in patches, and leaves drifting in over soft edges
   earth: L({ vertexColors: true }, { ground: `
-{vec2 p=vW.xz;float x=abs(vColor.r-.5)*2.6,n=vn(p*1.3),f=vn(p*7.)*.6+vn(p*23.)*.4,e=x+(n-.5)*.6+(f-.5)*.35;if(e>1.16)discard;
+{vec2 p=vW.xz;vec4 X=abs(vColor-.5)*2.6;float x=min(min(X.r,X.g),min(X.b,X.a)),n=vn(p*1.3),f=vn(p*7.)*.6+vn(p*23.)*.4,e=x+(n-.5)*.6+(f-.5)*.35;if(e>1.16)discard;
  float m=smoothstep(1.05,.7,e),wet=smoothstep(.42,.72,vn(p*.8+17.)+(f-.5)*.2);
  vec3 bark=vec3(.22,.115,.062)*(.7+.35*n);for(int k=0;k<2;k++){float a=k==0?.6:2.1;vec2 q=mat2(cos(a),-sin(a),sin(a),cos(a))*p*vec2(4.2,9.5)+float(k)*5.3;q.x+=h1(vec2(floor(q.y),float(k)))*7.;vec2 i=floor(q),r=h2(i),u=abs(fract(q)-.5+(r-.5)*.3);bark=mix(bark,mix(vec3(.36,.19,.095),vec3(.12,.06,.035),r.x)*(.8+.4*r.y),step(max(u.x,u.y),.36)*step(.3,r.y)*.85);}
  vec3 c=bark*mix(1.,.62,wet*m);diffuseColor.rgb=leafy(leafy(c,p,mix(.4,.015,m),4.),p+9.1,mix(.3,.01,m),5.5);}` }),
@@ -304,15 +309,40 @@ export class Batch {
   }
   mesh(mat = mats.toy, cast, recv) { return this.meshes(mat, cast, recv)[0]; }
 }
-// flat strip along a way, with round ends
-export function ribbon(w, hw, y, col, off = 0) {
-  const p = [], pt = w.pts, N = pt.length, L = [], R = [];
-  for (let i = 0; i < N; i++) { const a = pt[Math.max(0, i - 1)], b = pt[Math.min(N - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, nx = (b[1] - a[1]) / l, nz = -(b[0] - a[0]) / l;
-    L.push([pt[i][0] + nx * (off + hw), y, pt[i][1] + nz * (off + hw)]); R.push([pt[i][0] + nx * (off - hw), y, pt[i][1] + nz * (off - hw)]); }
-  for (let i = 1; i < N; i++) p.push(...L[i - 1], ...R[i - 1], ...R[i], ...L[i - 1], ...R[i], ...L[i]);
-  if (!off) for (const c of [pt[0], pt[N - 1]]) for (let k = 0; k < 20; k++) { const a = k / 20 * 6.2832, b = (k + 1) / 20 * 6.2832; p.push(c[0], y, c[1], c[0] + Math.sin(a) * hw, y, c[1] + Math.cos(a) * hw, c[0] + Math.sin(b) * hw, y, c[1] + Math.cos(b) * hw); }
-  const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(p, 3));
-  g.setAttribute('normal', new T.Float32BufferAttribute(p.map((_, i) => i % 3 === 1 ? 1 : 0), 3));
-  if (col === 'across') { g.setAttribute('color', new T.Float32BufferAttribute(p.map((_, i) => { const n = i / 3 | 0, strip = (N - 1) * 6; return n >= strip ? ((n - strip) % 3 ? 0 : .5) : [0, 1, 1, 0, 1, 0][n % 6]; }), 3)); return g; }   // 0 at one side to 1 at the other, for the ruts of a track
-  const c = new T.Color(col || '#fff'); g.setAttribute('color', new T.Float32BufferAttribute(p.map((_, i) => [c.r, c.g, c.b][i % 3]), 3)); return g;
+// The unswept tracks as one flat shape that never lies over itself: two layers at the same height flicker, as each pixel is drawn from one or
+// the other by chance. Where tracks cross, the ground is cut into pieces that know how far across each track they are (red the first, green
+// the second, then blue and alpha; 0 is off its edge), so the surface can show both sets of ruts. A track that ends on another opens out into it, with one rut
+// curving round each corner, as if some had turned left there and some right, and grass between them.
+export function trails(ways, more, y) {
+  const P = [], pieces = [], cells = new Map(), S = 4, BACK = 4, ALONG = 5, strips = [], ends = [];   // a corner is x, z and how far across each track
+  const nearest = (w, q) => { let d = 1e9, k = 0; w.pts.forEach((p, i) => { const e = Math.hypot(p[0] - q[0], p[1] - q[1]); if (e < d) { d = e; k = i; } }); return [d, k]; }, along = (w, k) => { let s = 0; for (let i = 1; i <= k; i++) s += Math.hypot(w.pts[i][0] - w.pts[i - 1][0], w.pts[i][1] - w.pts[i - 1][1]); return s; };
+  const lay = (pt, hw, n, sides = [0, 1]) => { const N = pt.length, rows = pt.map((q, i) => { const a = pt[Math.max(0, i - 1)], b = pt[Math.min(N - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, nx = (b[1] - a[1]) / l, nz = -(b[0] - a[0]) / l; return sides.map(r => [q[0] + nx * hw * (1 - 2 * r), q[1] + nz * hw * (1 - 2 * r), r]); }); for (let i = 1; i < N; i++) { const [a, b] = rows[i - 1], [d, c] = rows[i]; strips.push({ n, t: [a, b, c] }, { n, t: [a, c, d] }); } };
+  const turns = []; ways.forEach((w, n) => { const hw = w.hw + more, back = Math.min(BACK, w.len / 2), cut = [0, 1].map(e => { const q = w.pts[e ? w.pts.length - 1 : 0], o = ways.find((o, m) => { const [d, k] = nearest(o, q); return m !== n && d < o.hw * 2 && k > 2 && k < o.pts.length - 3; }); if (!o) return 0;
+      const k = nearest(o, q)[1], from = w.at(e ? w.len - back : back), J = o.pts[k], s = along(o, k), pair = [-1, 1].map(sd => { const to = o.at(Math.min(o.len, Math.max(0, s + sd * ALONG))), f = .62, l = Math.hypot(to.x - J[0], to.z - J[1]) * f, A = [from.x, from.z], B = [A[0] + (J[0] - A[0]) * f, A[1] + (J[1] - A[1]) * f], C = [to.x - to.dx * sd * l, to.z - to.dz * sd * l], D = [to.x, to.z]; return Array.from({ length: 15 }, (_, i) => { const t = i / 14, u = 1 - t; return [0, 1].map(m => u * u * u * A[m] + 3 * u * u * t * B[m] + 3 * u * t * t * C[m] + t * t * t * D[m]); }); }); turns.push([...pair, hw]); return back; });
+    const a = w.at(cut[0]), b = w.at(w.len - cut[1]), pt = [[a.x, a.z], ...w.pts.filter((_, i) => { const s = along(w, i); return s > cut[0] + .2 && s < w.len - cut[1] - .2; }), [b.x, b.z]]; if (cut[0] + cut[1] < w.len - .1) lay(pt, hw, n);
+    for (const e of [0, 1]) if (!cut[e]) { const c = pt[e ? pt.length - 1 : 0]; for (let k = 0; k < 20; k++) { const at = k => [c[0] + Math.sin(k / 20 * 6.2832) * hw, c[1] + Math.cos(k / 20 * 6.2832) * hw, 0]; ends.push({ n, end: true, t: [[...c, .5], at(k), at(k + 1)] }); } } });
+  // each turn keeps only the half on its own corner's side; the ground between the two is all middle
+  turns.forEach(([a, b, hw], i) => { const n = ways.length + i, z = a.length - 1, mid = v => [...v, .5];
+    for (const [c, o] of [[a, b], [b, a]]) lay(c, hw, n, (c[z][0] - o[z][0]) * (c[1][1] - c[0][1]) - (c[z][1] - o[z][1]) * (c[1][0] - c[0][0]) > 0 ? [0, .5] : [.5, 1]);
+    for (let j = 1; j <= z; j++) strips.push({ n, t: [a[j - 1], b[j - 1], b[j]].map(mid) }, { n, t: [a[j - 1], b[j], a[j]].map(mid) }); });
+  const area = p => { let s = 0; for (let i = 2; i < p.length; i++) s += (p[i - 1][0] - p[0][0]) * (p[i][1] - p[0][1]) - (p[i][0] - p[0][0]) * (p[i - 1][1] - p[0][1]); return s / 2; }, big = p => p.length > 2 && Math.abs(area(p)) > 1e-5;
+  // the part of p where f, which changes evenly, is above nought
+  const where = (p, f) => { const o = [], d = p.map(f); p.forEach((v, i) => { const j = (i + 1) % p.length; if (d[i] >= 0) o.push(v); if ((d[i] > 0 && d[j] < 0) || (d[i] < 0 && d[j] > 0)) { const t = d[i] / (d[i] - d[j]); o.push(v.map((q, m) => q + (p[j][m] - q) * t)); } }); return o; };
+  const split = (p, t) => { const g = Math.sign(area(t)), out = []; for (let k = 0; k < t.length; k++) { const a = t[k], b = t[(k + 1) % t.length]; if (Math.hypot(b[0] - a[0], b[1] - a[1]) < 1e-4) continue; const f = v => g * ((b[0] - a[0]) * (v[1] - a[1]) - (b[1] - a[1]) * (v[0] - a[0])); const o = where(p, v => -f(v)); if (big(o)) out.push(o); p = where(p, f); if (!big(p)) return [null, out]; } return [p, out]; };
+  const box = p => { const x = p.map(v => v[0]), z = p.map(v => v[1]); return [Math.min(...x), Math.min(...z), Math.max(...x), Math.max(...z)]; }, squares = (b, f) => { for (let i = Math.floor(b[0] / S); i <= Math.floor(b[2] / S); i++) for (let j = Math.floor(b[1] / S); j <= Math.floor(b[3] / S); j++) f(i * 1e4 + j); };
+  const add = (p, who) => { if (!big(p)) return; const o = { p, who, box: box(p) }; pieces.push(o); squares(o.box, k => { cells.has(k) || cells.set(k, new Set()); cells.get(k).add(o); }); }, drop = o => { o.gone = true; squares(o.box, k => cells.get(k).delete(o)); };
+  // how far across a track the corner v is, going by one of its triangles
+  const across = ([a, b, c]) => { const D = (b[1] - c[1]) * (a[0] - c[0]) + (c[0] - b[0]) * (a[1] - c[1]); return v => { const i = ((b[1] - c[1]) * (v[0] - c[0]) + (c[0] - b[0]) * (v[1] - c[1])) / D, j = ((c[1] - a[1]) * (v[0] - c[0]) + (a[0] - c[0]) * (v[1] - c[1])) / D; return Math.min(1, Math.max(0, i * a[2] + j * b[2] + (1 - i - j) * c[2])); }; };
+  for (const { n, end, t } of [...strips, ...ends]) {
+    if (!big(t)) continue; const B = box(t), under = new Set(); squares(B, k => { for (const o of cells.get(k) || []) if (o.box[0] < B[2] && o.box[2] > B[0] && o.box[1] < B[3] && o.box[3] > B[1]) under.add(o); });
+    let left = [t.map(v => [v[0], v[1], v[2], 0, 0, 0])]; const f = across(t);
+    for (const o of under) {
+      const [both, rest] = split(o.p, t); if (!both) continue; left = left.flatMap(p => split(p, o.p)[1]);
+      const ch = o.who.length; if (end || ch > 3 || o.who.includes(n)) continue;   // round ends, and a track's own bends, add nothing
+      drop(o); rest.forEach(p => add(p, o.who)); add(both.map(v => { const q = [...v]; q[2 + ch] = f(v); return q; }), [...o.who, n]);
+    }
+    left.forEach(p => add(p, [n]));
+  }
+  for (const o of pieces) if (!o.gone) for (let k = 2; k < o.p.length; k++) P.push(o.p[0], o.p[k - 1], o.p[k]);
+  const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P.flatMap(v => [v[0], y, v[1]]), 3)); g.setAttribute('normal', new T.Float32BufferAttribute(P.flatMap(() => [0, 1, 0]), 3)); g.setAttribute('color', new T.Float32BufferAttribute(P.flatMap(v => v.slice(2)), 4)); return g;
 }

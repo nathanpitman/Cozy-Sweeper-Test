@@ -27,7 +27,7 @@ import { sheltered, flows, dips } from './life.js';
 import { tyres } from './tyres.js';
 import { rise as up, drape, sheet } from './ground.js';
 import { Builder, BOARD, BRICK, TILE, FELT, COPE, storeys, columns, afar } from './detail.js';
-import { Batch, G, TR, U, mats, ribbon, canopyGeo, firGeo } from './gfx.js';
+import { Batch, G, TR, U, mats, trails, canopyGeo, firGeo } from './gfx.js';
 import * as V from './village.js';
 import * as Closed from './closed.js';
 import * as Farm from './farm.js';
@@ -39,6 +39,7 @@ import { verge } from './verge.js';
 import * as Courts from './courts.js';
 import { landmark, inn, innGarden, inInnGarden, innClear, innCars, setOut, schoolYard, hallCars, hallPark } from './landmarks.js';
 import { estate } from './estate.js';
+import { carports, BLOCKS } from './carports.js';
 import * as Quin from './quintilis.js';
 import * as Water from './water.js';
 import * as Power from './substations.js';
@@ -224,8 +225,10 @@ export function build(scene) {
     solid.flat = Math.max(...[-1, 0, 1].map(a => at(a * g.w / 2, g.d / 2))); const dig = solid.flat - lo + .1;
     X.row(m, solid.flat, g, n, dig);  A(G.box, TR(0, g.top - .1, g.d / 2 + .05, 0, g.w + .16, .2, .1), '#e8dfcd');
     for (let i = 0; i < n; i++) X.shutter((i + .5) / n * g.w - g.w / 2, g, n, ['#5f7d8c', '#e9e4d6', '#7b8f72', '#8d4a3c', '#e9e4d6', '#48606b'][r() * 6 | 0]); }
+  if (streets.ports) carports({ info, scene, ports: streets.ports });
   solid.flat = win.flat = null; info.bays = [];   // every car left in a bay is something to steer round; none right by the van
-  for (const [x, z, dx, dz, deep, w, d, red] of streets.bays || []) { if (r() < (red ? .62 : .45) && !(red && (near(x, z, q => q.kind === 'path').d < 1.3 || M.roads.some(w => [0, w.len].some(e => { const p = w.at(e); return Math.hypot(p.x - x, p.z - z) < 4; })))) && Math.hypot(x - M.vanAt[0], z - M.vanAt[1]) > 9) info.bays.push({ x: x + (deep ? dx * .12 : 0), z: z + (deep ? dz * .12 : 0), dx, dz, l: (deep ? d : w) / 2 + .1, w: (deep ? w : d) / 2 + .04, k: deep ? Math.min(.9, (d + .1) / 3.55) : .9 }) && parked.push({ m: TR(x + (deep ? dx * .12 : 0), 0, z + (deep ? dz * .12 : 0), Math.atan2(dx, dz) + (r() < .7 ? Math.PI : 0) + (r() - .5) * .05, deep ? Math.min(.9, (d + .1) / 3.55) : .9), c: paint[r() * 9 | 0], bay: 1 }); }
+  for (const [x, z, dx, dz, deep, w, d, red] of [...(streets.bays || []), ...(streets.stalls || [])]) { if (r() < (red ? .62 : .45) && !(red && (near(x, z, q => q.kind === 'path').d < 1.3 || M.roads.some(w => [0, w.len].some(e => { const p = w.at(e); return Math.hypot(p.x - x, p.z - z) < 4; })))) && Math.hypot(x - M.vanAt[0], z - M.vanAt[1]) > 9) info.bays.push({ x: x + (deep ? dx * .12 : 0), z: z + (deep ? dz * .12 : 0), dx, dz, l: (deep ? d : w) / 2 + .1, w: (deep ? w : d) / 2 + .04, k: deep ? Math.min(.9, (d + .1) / 3.55) : .9 }) && parked.push({ m: TR(x + (deep ? dx * .12 : 0), 0, z + (deep ? dz * .12 : 0), Math.atan2(dx, dz) + (r() < .7 ? Math.PI : 0) + (r() - .5) * .05, deep ? Math.min(.9, (d + .1) / 3.55) : .9), c: paint[r() * 9 | 0], bay: 1 }); }
+  if (streets.stalls) (info.off ||= []).push(...info.bays.map(b => ({ x: b.x, z: b.z, dx: b.dx, dz: b.dz, l: b.l, w: b.w + .5 })));   // in a tight parking court no leaf lies hard up against a car, where the brushes can't get at it
   for (const p of [...(info.inn ? innCars(info, paint) : []), ...(info.hallPark ? hallCars(paint) : [])]) { const e = p.m.elements, l = Math.hypot(e[8], e[10]); parked.push(p); info.bays.push({ x: e[12], z: e[14], dx: e[8] / l, dz: e[10] / l, l: 1.75, w: .8, k: .9 }); }   // solid, so the sweeper goes round them
   parked.forEach(p => car(solid, p.m, p.c, looks(p.m.elements[12], p.m.elements[14]))); if (parked.length) scene.add(shade(parked.map(p => p.m)));
   // garden fences along the real plot edges, open at the front
@@ -304,11 +307,12 @@ export function build(scene) {
   if (shape.yards) { put(flat(shape.yards, .022), mats.asphalt); if (shape.bays) put(flat(shape.bays, .058), shape.courts ? mats.concrete : mats.asphalt); Courts.surfaces({ put, flat, shape }); }
   if (shape.worn) put(flat(shape.worn, .024), mats.track, true); if (shape.gravel) put(flat(shape.gravel, .03, '#a79a85'), mats.paving, true);
   // not swept: two pale wheel ruts, grass between them, ragged edges. In the Quintilis woods, damp bark
-  M.tracks.forEach(w => { put(ribbon(w, w.hw + .25, .027, 'across'), place.bark ? mats.earth : mats.rough, true); });
+  if (M.tracks.length) info.unswept = put(trails(M.tracks, .25, .027), place.bark ? mats.earth : mats.rough, true);
   put(flat(shape.foot, .034, '#a59c90'), place.runOn ? mats.tarpath : mats.paving); put(flat(shape.okerb, .046, '#cbc2b3'), mats.paving); put(flat(shape.kerb, .046, '#cbc2b3'), mats.paving); put(flat(shape.others, .055, place.turnBack ? undefined : '#6a625c'), place.turnBack ? mats.asphalt : mats.paving);   // the same road carrying on has the same tarmac; a main road that a street comes out on has its own
   put(flat(shape.islands, .066, '#a59c90'), mats.paving);
   info.joins = Joins.lay({ put, under, mats, shape });   // swept paths: tarmac with a neat stone edge, and a straight dropped kerb where one meets a road
   info.roadMesh = put(flat(shape.road, .062), mats.asphalt);
+  for (const k in BLOCKS) if (shape['blocks_' + k]) put(flat(shape['blocks_' + k], .0636, BLOCKS[k]), mats.pavers);   // red brick, and other paving in small blocks
   info.wear = wear({ put, mats, level: place.wear ?? .8 });   // cracks and patches, more of them on old lanes
   // where there is no kerb, the grass creeps over the edge of the tarmac
   info.softEdges = verge({ put, mats, rings: [streets.road, streets.others], firm: (x, z) => [shape.kerb, shape.okerb, shape.foot, shape.gravel, shape.worn, shape.islands, shape.yards, shape.courts, shape.bays, shape.brick, shape.square].some(m => m && under(m, x, z)) || onStrip(x, z, .06) || near(x, z, w => w.kind === 'path' || w.kind === 'track').d < .24 || info.joins.some(j => j.line && j.line.some(p => Math.hypot(p[0] - x, p[1] - z) < .5)) || homeAt(x, z, .1), tar: (x, z) => M.kerb(x, z).d < .02 || under(shape.others, x, z) });
@@ -464,7 +468,7 @@ export function makeLeaves(info) {
   const tr = rng(515), tracks = info.tyres, on = (x, z) => M.kerb(x, z).d < -.06;
   for (let i = 0; i < L.x.length; i++) {
     const x = L.x[i], z = L.z[i], t = L.tar[i] && on(x, z) && tracks.at(x, z); if (!t || tr() > .92 * t.clear) continue;
-    for (let k = 0; k < 4; k++) { const u = tr() < .35 ? t.between + (tr() - .5) * .4 : t.inner ? (tr() - .5) * .4 : t.h - .04 - tr() * .25, o = t.sd * u - t.sd * t.u, a = x + t.p.dz * o, b = z - t.p.dx * o; if (!on(a, b) || hid(a, b) || M.held(a, b) <= .1 || near(a, b, M.tarmac).w.side !== L.side[i]) continue; L.x[i] = a; L.z[i] = b; break; }
+    for (let k = 0; k < 4; k++) { const u = tr() < .35 ? t.between + (tr() - .5) * .4 : t.inner ? (tr() - .5) * .4 : t.h - .04 - tr() * .25, o = t.sd * u - t.sd * t.u, a = x + t.p.dz * o, b = z - t.p.dx * o; const n = near(a, b, M.tarmac); if (!on(a, b) || hid(a, b) || M.held(a, b) <= .1 || n.d > 0 || n.w.side !== L.side[i]) continue; L.x[i] = a; L.z[i] = b; break; }
   }
   // ---------- leaves washed down to each drain and stuck there
   const dr = rng(808), clog = drains.map(([x, z, nx, nz], k) => { const ids = [], q = near(x, z, M.tarmac), on = M.paths.length && k === drains.length - 1; for (let i = 0, n = Math.round(26 * flows[k]); i < n; i++) { const u = (dr() + dr() - 1) * (on ? .6 : 1.25 * flows[k]), v = on ? (dr() + dr() - 1) * .6 : dr() * dr() * .95 - .15, a = x + nz * u + nx * v, b = z - nx * u + nz * v, n = near(a, b, M.tarmac); if (!n.w || n.d > -.06) continue; const free_ = !hid(a, b); push(a, b, .09 + .16 * Math.exp(-(u * u + v * v) * 3) * dr(), (q.w || n.w).side, free_ ? 1 : 0); if (free_) ids.push(L.x.length - 1); } return ids; });
