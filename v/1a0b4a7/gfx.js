@@ -83,11 +83,20 @@ float gOn=step(.3,vColor.r)*smoothstep(-.05,.05,uGlow-.1-.0072*vD.x);vec3 gWarm;
  diffuseColor.rgb=mix(glass,gWarm*.3,gOn);}` }),
   canopy: null, trunk: L({ vertexColors: true }, { fade: true, sway: true }),
   leaf: L({ side: T.DoubleSide }, {}),
+  // the same tarmac for cracks and patches: the colour of each piece says how much darker or lighter it is (see wear.js)
+  worn: L({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }, { ground: `
+{vec3 tone=diffuseColor.rgb;
+{vec2 p=vW.xz;float sw=smoothstep(.15,.8,texture2D(uTrail,wuv(p)).r+(vn(p*5.)-.5)*.35);
+ float g=vn(p*22.)*.5+vn(p*57.)*.5,b=vn(p*.6);
+ vec3 dirty=vec3(.235,.205,.185)*(.8+.32*g+.2*b);float ty=texture2D(uTyre,wuv(p)).r;dirty*=1.-.13*ty;dirty=leafy(dirty,p,.2*(1.-.9*ty),4.6);dirty=leafy(dirty,p+3.7,.16*(1.-.9*ty),6.5);   // thin where the wheels run
+ float old=vn(p*.17+31.)*.6+vn(p*.9+7.)*.4,chip=step(.8,vn(p*41.))*.16;vec3 clean=vec3(.125,.134,.158)*(.8+.32*g+.2*b)*(.82+.42*old+chip);   // bleached in places, with pale stone showing
+ diffuseColor.rgb=mix(dirty,clean,sw);}
+diffuseColor.rgb*=tone;}` }),
   asphalt: L({}, { ground: `
 {vec2 p=vW.xz;float sw=smoothstep(.15,.8,texture2D(uTrail,wuv(p)).r+(vn(p*5.)-.5)*.35);
  float g=vn(p*22.)*.5+vn(p*57.)*.5,b=vn(p*.6);
  vec3 dirty=vec3(.235,.205,.185)*(.8+.32*g+.2*b);float ty=texture2D(uTyre,wuv(p)).r;dirty*=1.-.13*ty;dirty=leafy(dirty,p,.2*(1.-.9*ty),4.6);dirty=leafy(dirty,p+3.7,.16*(1.-.9*ty),6.5);   // thin where the wheels run
- vec3 clean=vec3(.125,.134,.158)*(.8+.32*g+.2*b);
+ float old=vn(p*.17+31.)*.6+vn(p*.9+7.)*.4,chip=step(.8,vn(p*41.))*.16;vec3 clean=vec3(.125,.134,.158)*(.8+.32*g+.2*b)*(.82+.42*old+chip);   // bleached in places, with pale stone showing
  diffuseColor.rgb=mix(dirty,clean,sw);}` }),
   tarpath: L({}, { ground: `
 {vec2 p=vW.xz;float sw=smoothstep(.15,.8,texture2D(uTrail,wuv(p)).r+(vn(p*5.)-.5)*.35);float g=vn(p*22.)*.5+vn(p*57.)*.5;
