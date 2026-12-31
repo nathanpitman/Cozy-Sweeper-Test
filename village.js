@@ -37,11 +37,11 @@ export function hedges(homeAt, free) {
 }
 
 // windows on the walls a plain house leaves blank: its gable ends, and every side of a second wing. They sit in stone frames on the face of the wall
-export function sideWindows(X, p, eaves, ends, pane) {
+export function sideWindows(X, p, floors, ends, pane, note) {
   const gone = (a, b) => X.covered(a, b);
   for (const [ux, uz] of ends) { const L = ux ? p.d : p.w, off = (ux ? p.w : p.d) / 2, n = Math.floor((L - .6) / 2.7); if (n < 1) continue; const ry = Math.atan2(ux, uz);
-    for (const y of eaves > 5 ? [1.2, 2.75, 4.3] : eaves > 3.1 ? [1.2, 2.6] : [1.2]) for (let i = 0; i < n; i++) { const u = (i + .5) * L / n - L / 2, a = p.a + ux * off + uz * u, b = p.b + uz * off - ux * u; if ([-.55, 0, .55].some(k => gone(a + ux * .3 + uz * k, b + uz * .3 - ux * k)) || y + .5 > eaves) continue;
-      const q = TR(a, y, b, ry), A = (t, c) => X.add(G.box, q.clone().multiply(t), c); A(TR(0, 0, 0, 0, 1.12, 1.16, .08), SAND); A(TR(0, 0, .03, 0, .86, .9, .06), '#efe9dc'); const put = pane(); for (const k of [-.2, .2]) put(q.clone().multiply(TR(k, 0, .045, 0, .34, .78, .06))); } }
+    for (const [y, h] of floors) for (let i = 0; i < n; i++) { const u = (i + .5) * L / n - L / 2, a = p.a + ux * off + uz * u, b = p.b + uz * off - ux * u; if ([-.55, 0, .55].some(k => gone(a + ux * .3 + uz * k, b + uz * .3 - ux * k))) continue;
+      const q = TR(a, y, b, ry), t = h - .2, A = (t, c) => X.add(G.box, q.clone().multiply(t), c); A(TR(0, 0, 0, 0, 1.12, t + .26, .08), SAND); A(TR(0, 0, .03, 0, .86, t, .06), '#efe9dc'); const put = pane(); for (const k of [-.2, .2]) put(q.clone().multiply(TR(k, 0, .045, 0, .34, t - .12, .06))); note(ux ? 3 + ux : 6 + uz, a * uz * uz + b * ux * ux, y, .86, t); } }
 }
 
 // ---------- everything else that makes it a village

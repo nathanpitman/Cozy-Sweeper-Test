@@ -1,10 +1,11 @@
 // what the player has earned for their sweeper, kept across every street. It comes from one lifetime total, the leaves weighed in at the van, which only goes up
 import { places, KIT } from './places.js';
 export const PER_KG = 100;
-// in the order they are earned, and how much more each gives: a compactor, so half as many leaves again fit in the hopper, after about a street and a half, then a road gear, over a third faster with the brushes up, after three or four
+// in the order they are earned, and how much more each gives: a compactor, so half as many leaves again fit in the hopper, after about a street and a half, then a road gear, over a third faster with the brushes up, after three or four, then brushes that slide out up to 1.4 m further each side, with a roller between them, after seven or eight
 export const UPGRADES = [
   { id: 'press', at: 300 * PER_KG, more: 1.5, n: 'Compactor', a: 'a compactor', fitted: 'It squashes the leaves, so half as many again fit in.' },
   { id: 'gear', at: 700 * PER_KG, more: 1.35, n: 'Road gear', a: 'road gear', fitted: 'You’ll go a good third faster with the brushes up.' },
+  { id: 'wide', at: 1500 * PER_KG, more: 1.4, n: 'Wide brushes', a: 'wide brushes', fitted: 'They slide out to the kerbs, with a roller in the middle.' },
 ];
 export const upgrade = id => UPGRADES.find(u => u.id === id);
 export const kilos = n => Math.round(n / PER_KG).toLocaleString('en-GB');

@@ -15,7 +15,7 @@ export const tidyCode = s => String(s).toLowerCase().replace(/[^a-z0-9]/g, '').s
 
 export function together(g) {
   const { S, P, N, first, swept, spread } = g, FLAG = FLAG_(N), $ = id => document.getElementById(id), blank = () => ({ A: [0, 0, 0], B: [0, 0, 0] });
-  const Q = { x: 0, z: 0, y: 0, a: 0, v: 0, brush: 0, hop: 0, steer: 0, tip: 0, w: 0, vx: 0, vz: 0, here: false, size: 0, kit: 0 };   // the friend's sweeper
+  const Q = { x: 0, z: 0, y: 0, a: 0, v: 0, brush: 0, hop: 0, steer: 0, tip: 0, w: 0, vx: 0, vz: 0, here: false, size: 0, kit: 0, wide: false, arm: [0, 0], room: [0, 0] };   // the friend's sweeper
   const team = { on: false, slot: 'A', code: '', ep: 1, Q, mode: '', show: false };   // show: the friend is being unloaded by this phone, not drawn from what is heard
   const mine = new Map();   // leaves this phone swept in the last few seconds. Side by side, both sweepers can get the same leaf before either hears of it, so the second player's lets it go
   let room = null, count = blank(), last = [0, 0, 0], recent = [], page = 0, sendT = 0, beeps = 0, go = 0, no = 0, met = false, pages = new Set(), track = [], play = null, peer = null, heard = -99, F = null, off = [], begun = false, known = false;
@@ -65,7 +65,7 @@ export function together(g) {
   const joinCode = () => busyWith(async () => { g.tap(); const c = tidyCode($('palCode').value); if (web ? !/^[a-z]{4,9}\d{4}$/.test(c) : c.length < 3) { say('Type the code your friend has on their screen.'); return; } const p = codeFor(c); if (p && p !== place) { elsewhere(p, c, true); return; } const s = team.stored(), mine = s && s.team.code === c ? s : null; await open(c, mine ? mine.team.slot : 'B', mine); if (team.on) note('Looking for your friend…', true); });
   $('palForm').onsubmit = e => { e.preventDefault(); $('palCode').blur(); joinCode(); };
   $('palBack').onclick = () => busyWith(async () => { g.tap(); const s = team.stored(); if (s) await open(s.team.code, s.team.slot, s); });
-  $('palAlone').onclick = () => { g.tap(); start(); }; $('palStop').onclick = () => team.leave(); $('palLeave').onclick = $('endLeave').onclick = () => team.leave();
+  $('palAlone').onclick = () => { g.tap(); start(); }; $('palStop').onclick = () => team.leave(); $('palLeave').onclick = () => team.leave();
   $('palNew').textContent = `Start a shift on ${place.name}`; $('pal').hidden = !meta('game-link') || !(web || window.claude && window.claude.use); if (web) { $('palHint').hidden = true; $('palCode').placeholder = 'maple2749'; } $('pal').onclick = () => { g.tap(); openSheet(); };
   const shut = () => { if (busy) return false; g.tap(); away($('pals'), () => { if (team.on) team.leave(); }); }; $('palShut').onclick = shut; swipe($('pals'), shut, $('pals').querySelector('.grip'));
   team.leave = () => { if (!team.on) return; g.save(); team.on = false; Q.here = false; off.forEach(f => f && f()); off = []; const r = room; room = null; if (r) r.leave().catch(() => {}); for (const id of ['pals', 'palGo']) $(id).hidden = true; g.leave(); };
@@ -75,7 +75,8 @@ export function together(g) {
   // phones may close the page while you're off in Messages, so the code is remembered first
   const hold = () => { if (!begun) team.keep(g.pack()); };
   document.querySelectorAll('.invite').forEach(e => { e.querySelector('.text').addEventListener('click', hold); const b = e.querySelector('.copy'); b.onclick = async () => { g.tap(); hold(); try { await navigator.clipboard.writeText(words()); b.textContent = 'Copied. Paste it into a message'; } catch { const r = document.createRange(), s = getSelection(); r.selectNodeContents(e.querySelector('.msg')); s.removeAllRanges(); s.addRange(r); b.textContent = 'Press and hold the words above to copy them'; } }; });
-  const openSheet = () => { connect(); const s = team.stored(); $('palBack').hidden = !s; if (s) $('palBack').textContent = 'Carry on with ' + s.team.code; say(''); view('start'); $('pals').hidden = false; $('pals').querySelector('.paper').scrollTop = 0; };
+  const openSheet = () => { connect(); const t = team.stored(), s = t && !t.fin ? t : null;   // a finished street has nothing to carry on with
+     $('palBack').hidden = !s; if (s) $('palBack').textContent = 'Carry on with ' + s.team.code; say(''); view('start'); $('pals').hidden = false; $('pals').querySelector('.paper').scrollTop = 0; };
   // arriving by an invite link: the code is filled in, and Join is one tap away
   const invited = () => { let kept = ''; try { kept = sessionStorage.getItem(JOIN) || ''; sessionStorage.removeItem(JOIN); } catch {} const c = tidyCode(kept || location.hash), p = codeFor(c), w = !!p; $('palStart').classList.toggle('asked', w); if (!w || team.on || S.mode !== 'title' || $('pal').hidden) return; openSheet(); $('palCode').value = c; if (p !== place) { if (!kept) elsewhere(p, c); return; } if (kept.endsWith('!')) joinCode(); };
   addEventListener('hashchange', invited); setTimeout(invited);
@@ -87,7 +88,7 @@ export function together(g) {
   function send() {
     const t = g.now(); recent = recent.filter(e => t - e[0] < .75); for (const [i, at] of mine) { if (t - at < 5) break; mine.delete(i); } let q = ''; for (const [, v] of recent.slice(-320)) q += AB[v >> 12] + AB[v >> 6 & 63] + AB[v & 63];
     const k = page++, turn = k % 4 === 3, n = (k - (k >> 2)) % nAll, a = n < nS ? n * PAGE : first + (n - nS) * PAGE;
-    const m = { v: 1, n: N, s: team.slot, dv: device, e: team.ep, m: S.mode === 'title' || !g.out() ? 'wait' : S.mode, fr: g.fresh() ? 1 : 0, t: r2(t), p: [P.x, P.z, P.y, P.a, P.v, P.brush, P.steer, S.hop, g.tip()].map(r2), q, g: turn ? null : [n, n < nS ? packBits(swept, a, Math.min(N, a + PAGE)) : packBits(spread, a, Math.min(N, a + PAGE))], w: turn && team.leads() ? g.world() : null, c: count, f: mask(S.finds), l: mask(S.lit), k: mask(S.cats), b: beeps, go, no, left: S.left ? 1 : 0, st: S.st, kit: g.kit() };
+    const m = { v: 1, n: N, s: team.slot, dv: device, e: team.ep, m: S.mode === 'title' || !g.out() ? 'wait' : S.mode, fr: g.fresh() ? 1 : 0, t: r2(t), p: [P.x, P.z, P.y, P.a, P.v, P.brush, P.steer, S.hop, g.tip()].map(r2), q, g: turn ? null : [n, n < nS ? packBits(swept, a, Math.min(N, a + PAGE)) : packBits(spread, a, Math.min(N, a + PAGE))], w: turn && team.leads() ? g.world() : null, c: count, f: mask(S.finds), l: mask(S.lit), k: mask(S.cats), b: beeps, go, no, left: S.left ? 1 : 0, st: S.st, kit: g.kit(), arms: g.arms() };
     room.presence(m).catch(e => { if (e && ['revoked', 'not_granted'].includes(e.code)) lost(e); });
   }
 
@@ -97,7 +98,7 @@ export function together(g) {
     if (d.n !== N) { note('One of you has an older copy of the game. Close it on both phones and open it again.'); return; }
     if (d.s === team.slot) { if (p.peer < room?.peers().find(q => q.sameTab)?.peer) { if (others().some(q => q.presence.s === other())) { if (!begun) { team.leave(); g.toast('Two people are already on that shift.', 6, 'friend'); } } else if (!begun) team.slot = other(), g.dress(team.slot); } return; }
     if (peer && peer !== p.peer && g.now() - heard < GONE) return; if (peer !== p.peer) { peer = p.peer; track = []; play = null; pages.clear(); F = null; }
-    Q.kit = int(d.kit, 0, 1);
+    Q.kit = int(d.kit, 0, 1); Q.wide = Array.isArray(d.arms); Q.room = [0, 1].map(k => Q.wide ? num(d.arms[k], 0, 1.4) : 0);
     const e = int(d.e, 1, 1e6), was = F; heard = g.now(); F = { m: ['wait', 'arrive', 'play', 'outro', 'end'].includes(d.m) ? d.m : 'wait', fr: d.fr === 1, go: d.go === 1, no: int(d.no, 0, 1e6), b: int(d.b, 0, 1e6), st: Array.isArray(d.st) ? d.st.slice(0, 20).filter(s => typeof s === 'string') : [] };
     if (Array.isArray(d.p) && d.p.length === 9 && !(track.length && d.t === track.at(-1).t)) { const [x, z, y, a, v, b, s, h, t] = d.p; if (track.length && num(d.t, 0, 1e9) < track.at(-1).t) { track = []; play = null; } track.push({ t: num(d.t, 0, 1e9), x: num(x, -400, 400), z: num(z, -400, 400), y: num(y, 0, 2), a: num(a, -7, 7), v: num(v, 0, 9), brush: num(b, 0, 1), steer: num(s, -6, 6), hop: num(h, 0, N), tip: num(t, 0, 4) }); if (track.length > 12) track.shift(); }
     if (was && F.b > was.b && F.b - was.b < 4 && Q.here) g.friendBeep();
@@ -132,8 +133,7 @@ export function together(g) {
   team.ask = () => { go = 1; $('menu').hidden = $('ready').hidden = true; if (Q.here && !F.go) g.toast('Your friend’s been asked. Carry on until they’re ready.', 6, 'ask'); };
   $('palYes').onclick = () => { g.tap(); go = 1; }; $('palNo').onclick = () => { g.tap(); no++; if (F) F.go = false; $('palGo').hidden = true; };
   team.stay = () => { go = 0; };
-  // a new round for both, unless the friend has gone back out on this one
-  team.again = () => { if (Q.here && F && F.m === 'play') { g.toast('Your friend’s still out sweeping, so you’re back on the street with them.', 6, 'friend'); return false; } settle(); team.ep++; count = blank(); last = [0, 0, 0]; recent = []; go = 0; return true; };
+  team.helped = () => me()[0] > 0;   // tipped a load on this street
   team.zero = () => { last = total(); };
   return team;
 }

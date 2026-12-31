@@ -20,7 +20,7 @@ import * as drainsP from './parwich/drains.js';
 import { sheltered, flows, dips } from './life.js';
 import { tyres } from './tyres.js';
 import { rise as up, drape, sheet } from './ground.js';
-import { Builder, BRICK, TILE, FELT } from './detail.js';
+import { Builder, BRICK, TILE, FELT, storeys, columns } from './detail.js';
 import { Batch, G, TR, U, mats, ribbon, canopyGeo } from './gfx.js';
 import * as V from './village.js';
 import { landmark, inn } from './landmarks.js';
@@ -71,7 +71,8 @@ export function build(scene) {
   const homeAt = (x, z, m, skip) => inBlock(x, z, m) || (hBins.get(Math.floor(x / 12) * 1000 + Math.floor(z / 12)) || []).some(h => h !== skip && !(skip && h.of === skip) && inHome(h, x, z, m));
   const clear = (x, z, h) => { const n = near(x, z); return n.d > (n.w && n.w.kind === 'road' ? .3 : n.w && n.w.kind === 'outer' ? 1.45 : .45) && !homeAt(x, z, .12, h) && !isPlay(x, z) && !within(paved, x, z) && !M.stream.pts.some(p => Math.abs(p[0] - x) < 1.2 && Math.abs(p[1] - z) < 1.2); };
   const land = plots.map(p => { const o = []; for (let i = 0; i < p.length; i += 2) o.push([p[i], p[i + 1]]); return o; }), own = (h, x, z) => h.pl < 0 || inside(land[h.pl], x, z), foreign = (h, x, z) => land.some((p, i) => i !== h.pl && Math.abs(p[0][0] - x) < 40 && Math.abs(p[0][1] - z) < 40 && inside(p, x, z));
-  const styles = village ? V.styles : [{ wall: '#a3705a', trim: '#e8dfcd', roof: '#6b5046' }, { wall: '#b58a68', trim: '#f0e8d8', roof: '#5c4640' }, { wall: '#c6a681', trim: '#efe7d6', roof: '#7b5747' }, { wall: '#96685a', trim: '#dfe3dc', roof: '#54484a' }];
+  // Quintilis is drawn after photographs of its houses: buff and brown brick, brown roofs, red tiles or white boards upstairs and round the ends, and flat garage roofs edged in white
+  const quin = place.id === 'quintilis', styles = village ? V.styles : quin ? [{ wall: '#a07c5c', trim: '#dcd8cc', roof: '#6b5046' }, { wall: '#ab8763', trim: '#e2ddd0', roof: '#5c4640' }, { wall: '#94725a', trim: '#d8d6cd', roof: '#75594b' }, { wall: '#a8735a', trim: '#dfe0da', roof: '#5f4d45' }] : [{ wall: '#a3705a', trim: '#e8dfcd', roof: '#6b5046' }, { wall: '#b58a68', trim: '#f0e8d8', roof: '#5c4640' }, { wall: '#c6a681', trim: '#efe7d6', roof: '#7b5747' }, { wall: '#96685a', trim: '#dfe3dc', roof: '#54484a' }];
   const doors = village ? V.doors : ['#2f5d50', '#8d2f2f', '#2d4a6b', '#d6a23c', '#e7e1d2', '#5b3b5e'], bins = ['#3d7a3f', '#2f5f93', '#6b4a33', '#33383a'];
   for (let i = trees.length - 1; i >= 0; i--) { const t = trees[i]; if (t.sp && !homeAt(t.x, t.z, .25)) { while (t.r > .8 && homeAt(t.x, t.z, .3 + t.r * .4)) t.r -= .1; continue; } if (homeAt(t.x, t.z, .4 + t.r * .35)) trees.splice(i, 1); }
   // every home near Quintilis has a drive from its wall to the road (worked out in tools/make-houses.mjs)
@@ -85,9 +86,17 @@ export function build(scene) {
   const X = new Builder(44);                                    // walls, roofs, windows and doors (see detail.js)
   // the pub and the cottage on its end are drawn whole, from what they really look like (see inn in landmarks.js). What the loop below makes up for them goes into a set that is never shown, so all that comes after stays the same
   const build = X, unseen = new Builder(44), special = new Set(); if (village) { const [, px, pz] = village.spots.find(s => s[0] === 'pub'), far = h => Math.hypot(h.x - px, h.z - pz), first = houses.filter(h => h.w * h.d > 13).reduce((a, b) => far(b) < far(a) ? b : a); special.add(first); houses.forEach(h => { if (h !== first && first.parts.some(p => Math.hypot(p.x - h.x, p.z - h.z) < 4)) special.add(h); }); inn(first, { X, win, info, scene, label }); }
+  const pick2 = (r, a) => a[r() * a.length | 0];
+  // walls up to the eaves and the roof above them, from the measured height of the ridge
+  const small = h => h.w < (place.narrow || 3.3) || h.d < 2.6 || h.w * h.d < 13, wallsOf = (h, i) => { const garage = small(h), top = tall.homeTops[i] ? Math.max(garage ? 2.4 : 5.4, Math.min(garage ? 4.4 : place.tallest, tall.homeTops[i])) * .86 : garage ? 2.7 : 5.5, rise = Math.min(garage ? .9 : 2.3, top - (garage ? 1.95 : 3.3), (h.ridge ? h.d : h.w) * (garage ? .22 : .33)); return [top, rise, top - rise]; };
+  // joined houses about as high as each other have their windows at one height
+  const rows = new Map(); houses.forEach((h, i) => { if (!small(h)) rows.has(h.b) ? rows.get(h.b).push(wallsOf(h, i)[2]) : rows.set(h.b, [wallsOf(h, i)[2]]); }); const level = (h, hh) => { const l = [...rows.get(h.b)].sort((a, b) => a - b); let low = l[0]; for (const e of l) { if (e > hh + 1e-6) break; if (e - low > .55) low = e; } return low; };
+  // Quintilis (from Nathan): half the houses have red tiles upstairs and half white boards. Joined houses match, and each building in turn takes whichever has fewer so far
+  const tops = new Map(), dressed = { tiles: 0, boards: 0 }; if (quin) rows.forEach((l, b) => { const c = dressed.boards < dressed.tiles ? 'boards' : 'tiles'; tops.set(b, c); dressed[c] += l.length; }); info.dressed = dressed;
+  info.windows = [];                                              // for tools/check-windows.mjs, seven numbers each: house, wall (1 front, 0 back, others the sides), extension, along the wall, middle, width, height
   houses.forEach((h, i) => {
     const shown = !special.has(h), X = shown ? build : unseen;
-    const m = TR(h.x, 0, h.z, Math.atan2(h.dx, h.dz)), A = (g, t, c) => solid.add(g, m.clone().multiply(t), c), W = (t, c) => shown && win.add(G.box, m.clone().multiply(t), c), { wall, trim, roof } = styles[(h.b * 7) % 4], w = h.w, f = h.d / 2, garage = w < (place.narrow || 3.3) || h.d < 2.6 || w * h.d < 13;
+    const m = TR(h.x, 0, h.z, Math.atan2(h.dx, h.dz)), A = (g, t, c) => solid.add(g, m.clone().multiply(t), c), W = (t, c) => shown && win.add(G.box, m.clone().multiply(t), c), { wall, trim, roof } = styles[(h.b * 7) % 4], w = h.w, f = h.d / 2, garage = small(h);
     const at = (a, b) => [h.x + h.dz * a + h.dx * b, h.z - h.dx * a + h.dz * b];                                                     // house-relative to map
     // how far the walls come forward (dir 1) or back (dir -1) anywhere between two places across the house, extensions included
     const wallAt = (a0, a1, dir) => h.parts.reduce((m, p) => p.a - p.w / 2 < Math.max(a0, a1) && p.a + p.w / 2 > Math.min(a0, a1) ? Math.max(m, dir * p.b + p.d / 2) : m, f);
@@ -96,21 +105,25 @@ export function build(scene) {
     const base = up(...at(0, f + .3)), dig = [h, ...h.parts].map(p => { const [a, b] = p === h ? [0, 0] : [p.a, p.b]; return base + .15 - Math.min(...[-1, 1].flatMap(u => [-1, 1].map(v => up(...at(a + u * p.w / 2, b + v * p.d / 2))))); }); solid.flat = win.flat = base; info.bases.push([base, Math.max(...dig) - .15, Math.max(...[-1, 0, 1].map(u => up(...at(u * w / 2, -f - .2)))) - base]);
     const O = (g, t, c) => { solid.flat = null; A(g, t, c); solid.flat = base; };   // garden things follow the hill
     [h, ...h.parts].forEach((p, k) => { if (dig[k] > .16) A(G.box, TR(k ? p.a : 0, -dig[k] / 2, k ? p.b : 0, 0, p.w - .01, dig[k], p.d - .01), village ? '#a39b88' : '#8b7566'); });
-    const top = tall.homeTops[i] ? Math.max(garage ? 2.4 : 5.4, Math.min(garage ? 4.4 : place.tallest, tall.homeTops[i])) * .86 : garage ? 2.7 : 5.5, rise = Math.min(garage ? .9 : 2.3, top - (garage ? 1.95 : 3.3), (h.ridge ? h.d : w) * (garage ? .22 : .33)), hh = top - rise;   // measured to the ridge
-    const shut = ['#e9e4d6', '#5f7d8c', '#7b8f72'][h.b % 3]; X.start(h, i, m, base, styles[(h.b * 7) % 4], (a, b) => homeAt(...at(a, b), 0));
+    const [top, rise, hh] = wallsOf(h, i);
+    const shut = (quin ? ['#efece3', '#5d7684', '#e6e2d6'] : ['#e9e4d6', '#5f7d8c', '#7b8f72'])[h.b % 3]; X.start(h, i, m, base, styles[(h.b * 7) % 4], (a, b) => homeAt(...at(a, b), 0));
     if (garage) { X.lone(hh, rise, Math.min(2.3, w * .8), shut); return; }
-    X.body(top, rise, !village && h.b % 3 !== 1 && (h.b % 2 ? 'boards' : 'tiles'));
+    X.hung = quin && '#a0604a'; X.boards = quin && '#efece2'; X.flats = quin; X.body(top, rise, !village && (quin ? tops.get(h.b) : h.b % 3 !== 1 && (h.b % 2 ? 'boards' : 'tiles')));
     // extensions and second wings, measured like the rest: tall ones get a house roof, low ones a shallow one, and a low one facing the front is a garage
-    let door = 0; for (const p of h.parts) { const tp = p.big ? Math.max(4.6, Math.min(top - .05, (p.top || 6) * .86)) : Math.max(1.95, Math.min(3.1, (p.top || 2.7) * .86)), rs = p.big ? Math.min(1.9, Math.min(p.w, p.d) * .33) : Math.min(.55, Math.min(p.w, p.d) * .16), e = tp - rs, garageHere = !p.big && !door && p.w > 1.7 && p.b + p.d / 2 > f + .5 && Math.abs(p.a) > w * .12;
+    let door = 0; for (const p of h.parts) { const tp = p.big ? Math.max(4.6, Math.min(top - .05, (p.top || 6) * .86)) : Math.max(1.95, Math.min(3.1, (p.top || 2.7) * .86)), rs = p.big ? Math.min(1.9, Math.min(p.w, p.d) * .33) : Math.min(.55, Math.min(p.w, p.d) * .16), e = p.e = tp - rs, garageHere = !p.big && !door && p.w > 1.7 && p.b + p.d / 2 > f + .5 && Math.abs(p.a) > w * .12;
       X.wing(p, e, rs, garageHere && Math.min(2.1, p.w * .78), shut); if (garageHere) door = 1; else if (p.b < 0 && p.d > .8) { W(TR(p.a, 1.15, p.b - p.d / 2 - .03, 0, p.w * .5, 1, .08), '#ffc56e'); } }
     const cx = (h.k % 2 ? 1 : -1) * w * .3; if (h.ridge) { X.chimney(cx, hh + rise * .8, -.4); if (i % 4 === 0 && shown) info.chimneys.push(new T.Vector3(cx, base + hh + rise * .8 + 1.1, -.4).applyMatrix4(m)); }
-    const lit = r() < .85, gl = () => r() < .72 && lit ? pick(['#ffc56e', '#ffb65a', '#ffd48c']) : '#2b3440', ww = Math.min(1.35, w * .27), wx = w * .26, pane = () => { const c = gl(), n = i * 7 + ++rooms; return t => { room = n; W(t, c); room = 0; }; };
-    // blocks of flats and three-storey homes have more of them, on every floor
-    const nw = (place.anyDrive || village) && w > 7 ? Math.round(w / 2.6) : 0, xs = nw ? Array.from({ length: nw }, (_, k) => ((k + .5) / nw - .5) * w) : [-wx, wx];
-    for (const y of (place.anyDrive || village) && hh > 5 ? [2.6, 4.3] : [2.6]) for (const side of [1, -1]) for (const x of xs) X.window(side, x, y, ww, 1.05, pane());
-    if (village) { V.sideWindows(X, { a: 0, b: 0, w, d: h.d }, hh, [[1, 0], [-1, 0]], pane); h.parts.forEach(p => p.big && V.sideWindows(X, p, Math.max(4.6, Math.min(top - .05, (p.top || 6) * .86)) - Math.min(1.9, Math.min(p.w, p.d) * .33), [[1, 0], [-1, 0], [0, 1], [0, -1]], pane)); }
-    const drv = driveOf.get(i), lw = Math.min(2.05, w * .4), sx = wallAt(w * .3 - .5, w * .3 + .5, 1) > f + .1 && wallAt(-w * .3 - .5, -w * .3 + .5, 1) < f + .1 ? -1 : wallAt(-w * .3 - .5, -w * .3 + .5, 1) > f + .1 || !drv || drv.dx * h.dx + drv.dz * h.dz < .7 ? 1 : ((drv.x0 - h.x) * h.dz - (drv.z0 - h.z) * h.dx) > 0 === Math.abs((drv.x0 - h.x) * h.dz - (drv.z0 - h.z) * h.dx) - w * .3 > drv.hw * .6 ? 1 : -1, lx = -w * .22 * sx, dx = w * .3 * sx, ff = wallAt(dx - .5, dx + .5, 1); if (wallAt(lx - lw / 2, lx + lw / 2, 1) < f + .1) X.window(1, lx, 1.15, lw, 1.2, pane(), lw > 1.5 ? 2 : 1);
-    if (wallAt(-w * .25, w * .25, -1) < f + .1) X.window(-1, 0, 1.1, w * .5, 1.5, pane(), 2);
+    const lit = r() < .85, gl = r => r() < .72 && lit ? pick2(r, ['#ffc56e', '#ffb65a', '#ffd48c']) : '#2b3440', mine = rng(977 + i * 31), pane = () => { const c = gl(mine), n = i * 7 + ++rooms; return t => { room = n; W(t, c); room = 0; }; };
+    const drv = driveOf.get(i), lw = Math.min(2.05, w * .4), sx = wallAt(w * .3 - .5, w * .3 + .5, 1) > f + .1 && wallAt(-w * .3 - .5, -w * .3 + .5, 1) < f + .1 ? -1 : wallAt(-w * .3 - .5, -w * .3 + .5, 1) > f + .1 || !drv || drv.dx * h.dx + drv.dz * h.dz < .7 ? 1 : ((drv.x0 - h.x) * h.dz - (drv.z0 - h.z) * h.dx) > 0 === Math.abs((drv.x0 - h.x) * h.dz - (drv.z0 - h.z) * h.dx) - w * .3 > drv.hw * .6 ? 1 : -1, lx = -w * .22 * sx, dx = w * .3 * sx, ff = wallAt(dx - .5, dx + .5, 1);
+    // the dice the first windows were thrown with, so that all that is made up after them stays where saved games have it
+    { const many = (place.anyDrive || village) && hh > 5 ? 2 : 1, nw = (place.anyDrive || village) && w > 7 ? Math.round(w / 2.6) : 2; let n = many * 2 * nw + 1 + (wallAt(lx - lw / 2, lx + lw / 2, 1) < f + .1) + (wallAt(-w * .25, w * .25, -1) < f + .1);
+      const ends = (p, e, l) => { for (const [ux, uz] of l) { const L = ux ? p.d : p.w, off = (ux ? p.w : p.d) / 2, k = Math.floor((L - .6) / 2.7), up = (e > 5 ? [1.2, 2.75, 4.3] : e > 3.1 ? [1.2, 2.6] : [1.2]).filter(y => y + .5 <= e).length; for (let i = 0; i < k; i++) { const u = (i + .5) * L / k - L / 2, a = p.a + ux * off + uz * u, b = p.b + uz * off - ux * u; if (![-.55, 0, .55].some(q => X.covered(a + ux * .3 + uz * q, b + uz * .3 - ux * q))) n += up; } } };
+      if (village) { ends({ a: 0, b: 0, w, d: h.d }, hh, [[1, 0], [-1, 0]]); h.parts.forEach(p => p.big && ends(p, p.e, [[1, 0], [-1, 0], [0, 1], [0, -1]])); } while (n--) gl(r); }
+    // windows: the same columns on every floor, front and back (see storeys and columns in detail.js). One is left out only where an extension stands in front of it
+    const floors = storeys(level(h, hh)), [xs, ww] = columns(w, dx), note = (...v) => shown && info.windows.push(i, ...v), big = !village && xs.length === 2 && h.b % 3 === 0 ? Math.min(1.9, w * .4 - .3) : ww;                // some homes on the estates have a wide window to the living room
+    for (const side of [1, -1]) { const shut = (x, half, low) => h.parts.some(p => side * p.b + p.d / 2 > f + .1 && Math.abs(p.a - x) < p.w / 2 + half && p.e + .2 > low), patio = side < 0 && xs.reduce((a, x) => shut(x, ww / 2, 0) ? a : a === undefined || Math.abs(x + dx) < Math.abs(a + dx) ? x : a, undefined);
+      floors.forEach(([y, t], k) => { for (const x of xs) { if (side > 0 && !k && Math.abs(x - dx) < .01) continue; const wide = side > 0 && !k ? Math.max(big, ww) : ww; if (shut(x, wide / 2, y - t / 2)) continue; const tall = !k && x === patio; X.window(side, x, tall ? .9 : y, wide, tall ? 1.64 : t, pane(), wide > 1.5 ? 2 : wide < .7 ? 0 : 1); note(side > 0 ? 1 : 0, -1, x, tall ? .9 : y, wide, tall ? 1.64 : t); } }); }
+    if (village) { const ends = (p, k, l) => { const e = k < 0 ? hh : p.e, mine_ = floors.every(([y, t], j) => j > 1 || y + t / 2 < e - .1) ? floors.filter(([y, t]) => y + t / 2 < e - .1) : storeys(e); V.sideWindows(X, p, mine_, l, pane, (wall, ...v) => note(wall, k, ...v)); }; ends({ a: 0, b: 0, w, d: h.d }, -1, [[1, 0], [-1, 0]]); h.parts.forEach((p, k) => p.big && ends(p, k, [[1, 0], [-1, 0], [0, 1], [0, -1]])); }
     X.door(dx, 1.0, 1.75, doors[(i * 5) % 6], pane(), ff); X.finish();
     // the front only gets what fits before the pavement; the back garden stops short of any path
     const ga = reach(dx - .95, dx + .95, 1, 9), q0 = sx * (-w / 2 + .1), q1 = dx - sx * 1.1, gb = reach(Math.min(q0, q1), Math.max(q0, q1), 1, 9), fg = wallAt(q0, q1, 1), plot = [];
