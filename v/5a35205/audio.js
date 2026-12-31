@@ -44,6 +44,7 @@ export class Audio {
     if (name === 'parp') { this.tone(247, t, .3, .07, 'triangle'); this.tone(311, t, .3, .05, 'triangle'); }
     if (name === 'woof') { this.tone(330, t, .11, .1, 'triangle', this.sfx, this.revS, 170); this.tone(350, t + .2, .12, .1, 'triangle', this.sfx, this.revS, 180); }
     if (name === 'mew') this.tone(620, t, .35, .04, 'triangle', this.sfx, this.revS, 480);
+    if (name === 'quack') [0, .2, .46].forEach((d, i) => this.tone(360 - i * 22, t + d, .13, .045, 'sawtooth', this.sfx, this.revS, 235));
     if (name === 'whump') { this.puff(t, .5, .32, 300); this.tone(90, t, .3, .22, 'sine', this.sfx, null, 45); }
     if (name === 'tip') { this.puff(t, 2.1, .2, 2600, 'bandpass'); this.puff(t + .5, 1.5, .28, 700); this.tone(150, t, .7, .05, 'triangle', this.sfx, null, 230); }
     if (name === 'find') [659, 880, 1109].forEach((f, i) => this.tone(f, t + i * .11, .9, .08));

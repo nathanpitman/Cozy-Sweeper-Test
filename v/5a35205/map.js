@@ -70,9 +70,10 @@ export const vanAt = toW(...place.vanAt), parkedFrom = toW(...place.parkedFrom),
 export const named = n => n === 'E' ? eastMain : n === 'W' ? westMain : ({ r: roads, p: paths, t: tracks, s: strolls })[n[0]][+n.slice(1)];
 
 export const all = [...roads, ...paths, ...tracks, ...outer];
+const courts = (streets.yards || []).map(r => [0, 1].map(k => pairs(r[0]).reduce((s, p) => s + p[k], 0) / r[0].length * 2));
 const CELL = 8, bins = new Map();
 for (const w of all) for (let i = 1; i < w.pts.length; i++) {
-  const a = w.pts[i - 1], b = w.pts[i], g = { ax: a[0], az: a[1], bx: b[0], bz: b[1], w }, R = w.kind === 'road' && streets.meshes.yards ? 30 : 14;   // garage yards reach well back from the road
+  const a = w.pts[i - 1], b = w.pts[i], g = { ax: a[0], az: a[1], bx: b[0], bz: b[1], w }, R = w.kind === 'road' && (streets.yards ? courts.some(([x, z]) => Math.hypot(a[0] - x, a[1] - z) < 40) : streets.meshes.yards) ? 30 : 14;   // garage yards and car parks reach well back from the road
   for (let cx = Math.floor((Math.min(a[0], b[0]) - R) / CELL); cx <= Math.floor((Math.max(a[0], b[0]) + R) / CELL); cx++)
     for (let cz = Math.floor((Math.min(a[1], b[1]) - R) / CELL); cz <= Math.floor((Math.max(a[1], b[1]) + R) / CELL); cz++) {
       const k = cx * 1000 + cz; bins.has(k) || bins.set(k, []); bins.get(k).push(g);

@@ -2,8 +2,8 @@
 // Where each stands and how high it is come from OpenStreetMap and the Environment Agency height survey. How each looks was drawn by eye from photographs of the real ones; no photograph is used in the game.
 import * as T from './lib/three.js';
 import * as M from './map.js';
-import { rise as up } from './ground.js';
-import { G, TR } from './gfx.js';
+import { rise as up, drape } from './ground.js';
+import { Batch, G, TR, U, mats } from './gfx.js';
 import { dug } from './water.js';
 import { STONE, DRY, QUOIN, COPE, BRICK, TILE, PLAIN, FELT, BOARD } from './detail.js';
 const { near, rng } = M;
@@ -15,6 +15,8 @@ const spike = n => { const g = new T.CylinderGeometry(0, .5, 1, n, 1, true, n ==
 // arched heads for windows and doors, one wide and one deep: pointed, and round
 const head = rnd => { const o = [], n = 5, v = []; if (rnd) for (let i = 0; i <= n * 2; i++) o.push([.5 * Math.cos(i * Math.PI / n / 2), .5 * Math.sin(i * Math.PI / n / 2)]); else { for (let i = 0; i <= n; i++) o.push([-.5 + Math.cos(i * Math.PI / 3 / n), Math.sin(i * Math.PI / 3 / n)]); for (let i = n - 1; i >= 0; i--) o.push([.5 - Math.cos(i * Math.PI / 3 / n), Math.sin(i * Math.PI / 3 / n)]); }
   o.forEach(([x, y], i) => { const [p, q] = o[(i + 1) % o.length]; if (i && i < o.length - 1) v.push(...o[0], .5, x, y, .5, p, q, .5, ...o[0], -.5, p, q, -.5, x, y, -.5); v.push(x, y, .5, x, y, -.5, p, q, -.5, x, y, .5, p, q, -.5, p, q, .5); }); const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(v, 3)); g.computeVertexNormals(); return g; };
+// the school playground beside the schoolroom, and the yard behind it, seen from the front of the school
+const YARD = [[-14.05, -12.4], [.4, -12.4], [.4, -8.3], [-5.05, -8.3], [-5.05, 8.2], [-5.4, 10.1], [-12.6, 9.9], [-14.05, 8.1]];
 const POINT = head(0), ROUND = head(1);
 
 // the parts they are all put together from. dig: how far the footings reach down
@@ -43,28 +45,105 @@ function kit({ X, win, r, dig }) {
 // ---------- the pub: a long white-grey stone front with two storeys, a brick range behind it and a low cottage at the far end
 export function inn(h, { X, win, info, scene, label }) {
   const turn = Math.atan2(h.dz, -h.dx), m0 = TR(h.x, 0, h.z, turn), v = (a, b) => { const p = new T.Vector3(a, 0, b).applyMatrix4(m0); return up(p.x, p.z); };
-  const hs = [[-3.7, 3.2], [2, 3.4], [8.6, 3.2], [13.9, 3.2], [-4.6, -4.1], [4.8, -4.1], [13.9, -3]].map(p => v(...p)), base = v(2.9, 3.6) + .04, dig = base - Math.min(...hs) + .4, r = rng(1737);
+  const hs = [[-3.7, 3.2], [2, 3.4], [8.6, 3.2], [13.9, 3.2], [-4.6, -4.1], [4.8, -4.1], [13.9, -3]].map(p => v(...p)), base = v(2.9, 3.6) + .04, dig = base - Math.min(...hs) + .4, r = rng(1737); win.when = 9;                    // its lights come on early, all together
   X.at(m0, base); X.k = STONE; X.wall = new T.Color(PALE); win.flat = base; const { at, box, range, quoins, sash, chimney } = kit({ X, win, r, dig });
-  const x0 = -3.7, x1 = 8.6, W = x1 - x0, F = 3.2, D = 4.1, cx = (x0 + x1) / 2, e = 4.2, t = 1.55, u = f => x0 + W * f, tile = '#4d4846';
+  const x0 = -3.7, x1 = 8.6, W = x1 - x0, F = 3.2, D = 4.1, cx = (x0 + x1) / 2, e = 4.2, t = 1.55, u = f => x0 + W * f, tile = '#4d4846', CREAM = '#e4dcc2'; info.inn = { m0, base, F, u, e, turn, garden: world(m0, [[-3.5, 3.1], [28.6, -.6], [28.6, 9.9], [27.2, 11.3], [14.7, 11.1], [6.2, 10], [4.4, 9.9], [2.9, 8.7], [-2.6, 4.3]]) }; (info.setOut ||= []).push(info.inn.garden);
   range(cx, F - D / 2, W, D, e, t, 0, { wall: PALE, roof: tile }); quoins(cx, F - D / 2, W, D, -dig, e);
   { const c = '#e3cd96', A = at(TR(x0 - .02, 0, F - D / 2, -Math.PI / 2)); A(G.box, TR(0, (e - dig) / 2, 0, 0, D + .06, e + dig, .06), c); X.add(G.gable, TR(x0 - .02, e, F - D / 2, 0, .06, t - .04, D), c); }                 // the end towards the green is painted
   range(.1, -2.1, 9.4, 4.0, 4.9, 1.75, 0, { wall: RED, kind: BRICK, roof: tile }); { const y = 3.6; sash(-4.62, y, -2.1, -Math.PI / 2, .95, 1.35, 3, 4); }
   range(7.2, -1.9, 4.8, 2.3, 2.0, .8, 0, { wall: LIME, roof: tile });                                                                                     // kitchens behind
-  range(11.3, .9, 5.3, 4.5, 2.0, 1.45, 0, { wall: LIME, roof: tile }); sash(12.4, 1.15, 3.17, 0, .95, .95, 2, 2); box(10.1, .95, 3.2, 1.05, 1.95, .1, SAND); box(10.1, .9, 3.24, .8, 1.75, .1, '#2f3a36', BOARD); chimney(13.2, 2.6, 4.2, .9);
+  range(11.3, .9, 5.3, 4.5, 2.0, 1.45, 0, { wall: LIME, roof: tile }); sash(12.4, 1.15, 3.17, 0, .95, .95, 2, 2); box(10.1, .95, 3.2, 1.05, 1.95, .1, SAND); box(10.1, .9, 3.24, .8, 1.75, .1, CREAM, BOARD); chimney(13.2, 2.6, 4.2, .9);
   // a lean-to on the brick end, dark and open, for barrels and bins
   { box(-5.15, .95, -2.1, 1.0, 1.9 + .1, 2.9, '#33302d', BOARD); X.add(G.box, TR(-5.25, 2.08, -2.1, 0, 1.45, .09, 3.3, 0, .24), '#5c5651', TILE); }
-  const f = F + .03; for (const [q, w, c] of [[.13, .95, 3], [.4, .95, 3], [.525, .5, 1], [.7, 1.05, 3], [.87, 1.45, 4]]) sash(u(q), 3.3, f, 0, w, 1.1, c, 3); for (const [q, w, c] of [[.135, .95, 3], [.4, .95, 3], [.655, 1.3, 4], [.775, 1.3, 4], [.94, .75, 2]]) sash(u(q), 1.2, f, 0, w, 1.05, c, 3);
-  for (const [q, c] of [[.05, '#26352f'], [.875, '#26352f']]) { box(u(q), 1, f, 1.05, 2.1, .1, SAND); box(u(q), .95, f + .04, .8, 1.9, .1, c, BOARD); }
-  { const x = u(.545); box(x, 1.05, f, 1.2, 2.2, .1, SAND); box(x, .98, f + .04, .9, 1.95, .1, '#1f2826', BOARD); win.add(G.box, X.m.clone().multiply(TR(x, 1.5, f + .08, 0, .55, .6, .06)), LIT); box(x, 2.3, f + .42, 1.6, .1, .95, '#2b2c2e'); for (const s of [-1, 1]) box(x + s * .7, 1.15, f + .8, .08, 2.3, .08, '#2b2c2e'); box(x, .04, f + .35, 1.4, .12, .8, '#b7ab9b'); }
+  const f = F + .03; for (const [q, w, c, lit] of [[.13, .95, 3, 1], [.4, .95, 3, 0], [.525, .5, 2, 1], [.7, 1.05, 3, 0], [.87, 1.45, 4, 1]]) sash(u(q), 3.3, f, 0, w, 1.1, c, 4, SAND, !!lit); for (const [q, w, c] of [[.135, .95, 3], [.4, .95, 3], [.655, 1.3, 4], [.775, 1.3, 4], [.94, .75, 2]]) sash(u(q), 1.2, f, 0, w, 1.05, c, 3, SAND, true);
+  for (const q of [.05, .875]) { box(u(q), 1, f, 1.05, 2.1, .1, SAND); box(u(q), .95, f + .04, .8, 1.9, .1, CREAM, BOARD); } for (const s of [-1, 1]) for (const y of [1.25, 1.6]) win.add(G.box, X.m.clone().multiply(TR(u(.875) + s * .17, y, f + .08, 0, .27, .29, .06)), LIT);
+  { const x = u(.545); box(x, 1.05, f, 1.2, 2.2, .1, SAND); box(x, .98, f + .04, .9, 1.95, .1, CREAM, BOARD); win.add(G.box, X.m.clone().multiply(TR(x, 1.5, f + .08, 0, .55, .6, .06)), LIT); box(x, 2.34, f + .3, 1.7, .1, .7, '#57534e'); box(x, .04, f + .35, 1.4, .12, .8, '#b7ab9b'); }          // the front door, under a slate slab (its creeper is in innGarden)
+  { const a = Math.atan2(t, D / 2), z = F - .62, y = e + (F - z) * Math.tan(a) + .1; X.add(G.box, TR(u(.55), y, z, 0, .62, .1, .7, a), '#2f3236'); win.add(G.box, X.m.clone().multiply(TR(u(.55), y + .04, z + .02, 0, .48, .08, .55, a)), LIT); }   // a rooflight
   for (const q of [.275, .575, .955]) { const x = u(q); chimney(x, e + t - .35, e + t + 1.05, F - D / 2); } { const p = new T.Vector3(u(.575), base + e + t + 1.5, F - D / 2).applyMatrix4(m0); p.y = base + e + t + 1.5; info.chimneys.push(p); }
   X.add(G.pole, TR(u(.6), e / 2, F + .07, 0, .1, e, .1), '#2b2c2e');
-  // baskets of flowers on brackets, and troughs under the windows
-  for (const [q, y] of [[.215, 2.15], [.27, 1.75], [.325, 2.15], [.47, 2.1]]) { const x = u(q), z = F + .34; box(x, y + .42, F + .2, .05, .05, .4, '#2b2c2e'); X.add(G.ball, TR(x, y, z, 0, .52, .42, .46), '#5c6b2e'); for (let i = 0; i < 9; i++) X.add(G.ball, TR(x + Math.cos(i * 2.4) * .2, y + .08 + (i % 3) * .06, z + Math.sin(i * 2.4) * .17, 0, .15), ['#c9405e', '#e8e0d2', '#d9732e'][i % 3]); }
-  for (const q of [.135, .4]) { box(u(q), .42, F + .2, 1.1, .22, .28, '#6b4f39'); for (let i = 0; i < 7; i++) X.add(G.ball, TR(u(q) - .45 + i * .15, .58, F + .22, 0, .2), ['#c9405e', '#5c6b2e', '#e3a53a'][i % 3]); }
+  // long troughs of greenery over the downstairs windows, and small baskets on brackets between them
+  for (const [q, w] of [[.135, 1.05], [.265, 1.05], [.4, 1.05], [.715, 1.5], [.88, 1.7]]) { const x = u(q); box(x, 2.12, F + .2, w, .17, .3, '#2c4a35'); for (let i = 0, n = Math.round(w / .16); i < n; i++) X.add(G.ball, TR(x + ((i + .5) / n - .5) * w, 2.24, F + .2 + (i % 2 - .5) * .1, 0, .2, .17, .22), ['#4f6b36', '#3f5c33', '#66793c'][i % 3]); }
+  for (const q of [.06, .2, .335, .46, .61, .81, .985]) { const x = u(q), y = 2.1, z = F + .3; box(x, y + .36, F + .17, .04, .04, .32, '#2b2c2e'); X.add(G.ball, TR(x, y, z, 0, .38, .3, .34), '#4a5a2e'); for (let i = 0; i < 5; i++) X.add(G.ball, TR(x + Math.cos(i * 2.4) * .13, y + .09 + (i % 2) * .04, z + Math.sin(i * 2.4) * .11, 0, .13), ['#66793c', '#4f6b36', '#a8683a'][i % 3]); }
   for (const a of [-1, 3.5, 8]) { const p = new T.Vector3(a, 0, 7).applyMatrix4(m0); info.views.push([p.x, p.z, 3.6]); }
-  { const g = new T.PlaneGeometry(2.7, .8), p = new T.Mesh(g, new T.MeshLambertMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, map: label('', 432, 128, (c, w) => { c.fillStyle = '#2b2723'; c.font = 'bold 58px Georgia, serif'; c.textAlign = 'center'; c.fillText('SYCAMORE', w / 2, 56); c.fillText('INN', w / 2, 116); }) })), q = new T.Vector3(u(.27), 0, F + .06).applyMatrix4(m0); p.position.set(q.x, base + 2.75, q.z); p.rotation.y = turn; scene.add(p); }
+  // the brewery's name under it on the real wall is left off: no brand names (from Nathan)
+  // the name goes on two lines, so that every letter stands on bare wall between the two windows
+  { const g = new T.PlaneGeometry(1.9, 1.15), p = new T.Mesh(g, new T.MeshLambertMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, map: label('', 760, 400, (c, w) => { c.fillStyle = '#2b2723'; c.font = 'bold 150px Georgia, serif'; c.textAlign = 'center'; c.fillText('SYCAMORE', w / 2, 170, w - 36); c.fillText('INN', w / 2, 340); }) })), q = new T.Vector3(u(.265), 0, F + .06).applyMatrix4(m0); p.position.set(q.x, base + 3.02, q.z); p.rotation.y = turn; scene.add(p); }
   for (const p of [{ a: cx, b: F - D / 2, w: W, d: D }, { a: .1, b: -2.1, w: 9.4, d: 4 }, { a: 11.3, b: .9, w: 5.3, d: 4.5 }]) X.foot(p);
-  X.k = BRICK; X.b.flat = null; win.flat = null;
+  X.k = BRICK; X.b.flat = null; win.flat = null; win.when = 0;
+}
+
+// what stands in front of the pub, and its lights in the evening, all from Nathan's photograph (reference/parwich/01-pub-in-the-evening.jpg): bulbs along the eaves, a lit arch over the garden gate,
+// a red creeper round the door, clipped bushes, and round tables with wicker chairs. inInnGarden: where nothing made up may grow. S: solid things, tufts: leafy ones
+const world = (m, l) => l.map(([a, b]) => { const p = new T.Vector3(a, 0, b).applyMatrix4(m); return [p.x, p.z]; });
+export const inInnGarden = (info, x, z) => !!info.inn && M.inside(info.inn.garden, x, z);
+// places laid out just as the photographs show them, where nothing made up may grow: the pub's gardens and the school playground
+export const setOut = (info, x, z) => (info.setOut || []).some(p => M.inside(p, x, z));
+// made-up garden walls that aren't there: a scrap by the pub's gate, and a tangle across the lane beyond its car park, where the plots' edges cross it at a slant
+const LANE = [[35.92, 2.4], [40.5, 2.4], [40.5, -5.8], [44.9, -6.4], [46.6, -10], [46.2, -13.6], [43.5, -14], [35.92, -.6]];
+export const innClear = (info, x, z) => { const p = new T.Vector3(x, 0, z).applyMatrix4(info.innBack ||= info.inn.m0.clone().invert()); return p.x > 3.4 && p.x < 5 && p.z > 8.4 && p.z < 9.9 || M.inside(LANE, p.x, p.z); };
+// cars in the pub's car park: along the back by the kitchens, and beside the way in
+export const innCars = (info, paint) => [[17.6, -7.9, 0, 6], [20.1, -8, Math.PI, 0], [22.3, -7.8, 0, 3], [32.5, -8, Math.PI / 2, 1], [32.8, -5.95, -Math.PI / 2, 8], [33.15, -3.9, Math.PI / 2, 4]].map(([a, b, q, c]) => { const p = new T.Vector3(a, 0, b).applyMatrix4(info.inn.m0); return { m: TR(p.x, 0, p.z, info.inn.turn + q, .92), c: paint[c % paint.length] }; });
+export function innGarden({ S, scene, info, tufts }) {
+  const { m0, base, F, u, e, turn } = info.inn, r = rng(405), at = (a, b) => { const p = new T.Vector3(a, 0, b).applyMatrix4(m0); return [p.x, p.z]; }, P = (a, y, b, ry = 0, ...s) => { const [x, z] = at(a, b); return TR(x, y, z, turn + ry, ...s); };
+  const bulbs = new Batch(0, false, true), BULB = new T.IcosahedronGeometry(.5, 0), WARM = ['#ffd08a', '#ffc873', '#ffdca4'], bulb = (a, y, b, s = .13) => bulbs.add(BULB, P(a, y, b, r(), s), WARM[r() * 3 | 0]);
+  const leaf = (a, y, b, w, h, c, d = w, flat) => { const [x, z] = at(a, b); tufts.push({ x, z, y: flat ? base + y - up(x, z) : y, a: r() * 6.28, w, h, d, c: new T.Color(c).multiplyScalar(.9 + r() * .2) }); }, some = l => l[r() * l.length | 0];
+  const wire = (p, q) => { const d = new T.Vector3().subVectors(q, p), l = d.length(); bulbs.add(G.box, new T.Matrix4().compose(p.clone().add(q).multiplyScalar(.5), new T.Quaternion().setFromUnitVectors(new T.Vector3(0, 0, 1), d.normalize()), new T.Vector3(.022, .022, l)), '#0c0b0a'); };
+  // bulbs along the eaves of the pub and the cottage, hung in shallow loops
+  bulbs.flat = base; const string = (a0, a1, y, b) => { const loops = Math.round((a1 - a0) / 1.55), n = loops * 4; let last; for (let i = 0; i <= n; i++) { const a = a0 + (a1 - a0) * i / n, h = y - .13 * Math.sin(i % 4 / 4 * Math.PI); bulb(a, h - .05, b); const [x, z] = at(a, b), q = new T.Vector3(x, h + .02, z); if (last) wire(last, q); last = q; } };
+  string(-3.65, 8.6, e - .12, F + .34); string(8.8, 13.9, 1.86, 3.5);
+  // the gate: a white arch wound with lights, and a gate standing open on the path to the door
+  const [gx, gz] = at(3.8, 8.3); bulbs.flat = up(gx, gz); for (let i = 0; i <= 18; i++) { const t = i / 18, y = t < .3 ? t / .3 * 1.75 : t > .7 ? (1 - t) / .3 * 1.75 : 1.75 + Math.sin((t - .3) / .4 * Math.PI) * .62, a = 3.8 + (t < .3 ? -.72 : t > .7 ? .72 : -Math.cos((t - .3) / .4 * Math.PI) * .72); for (const s of [-1, 1]) bulb(a + (r() - .5) * .08, y + .06, 8.3 + s * .13, .1); }
+  for (const s of [-1, 1]) { S(G.box, P(3.8 + s * .72, .9, 8.3, 0, .09, 1.8, .3), '#ded8c8'); S(G.box, P(3.8 + s * .98, .5, 8.3, 0, .3, 1.02, .34), '#b9ae98'); } for (let i = 0; i < 6; i++) { const f = k => [3.8 - Math.cos(k / 6 * Math.PI) * .72, 1.75 + Math.sin(k / 6 * Math.PI) * .62], [a, y] = f(i), [c, d] = f(i + 1); S(G.box, P((a + c) / 2, (y + d) / 2, 8.3, 0, Math.hypot(c - a, d - y) + .04, .07, .28, 0, Math.atan2(d - y, c - a)), '#ded8c8'); }
+  for (let i = 0; i < 6; i++) S(G.box, P(3.12, .48, 8.1 - i * .19, 0, .04, .8 + .06 * Math.sin(i / 5 * Math.PI), .1), '#e9e4d6'); for (const y of [.26, .7]) S(G.box, P(3.09, y, 7.62, 0, .035, .07, 1.05), '#e9e4d6');
+  for (let i = 0; i < 9; i++) { const k = i / 8, b = 4.2 + k * 4.5; S(G.box, P(u(.545) + (3.8 - u(.545)) * k + (r() - .5) * .06, .02, b, (r() - .5) * .12, .98 + r() * .14, .05, .47), some(['#a89c86', '#9c917d', '#b3a791'])); }
+  // the creeper round the front door
+  const door = u(.545), RUST = ['#b23a22', '#c65a24', '#9c2f22', '#d07a2c', '#8c3a26']; for (const s of [-1, 1]) for (let i = 0; i < 7; i++) leaf(door + s * (.86 + r() * .18), .2 + i * .36, F + .22 + r() * .1, .42 + r() * .16, .48, some(RUST), .38, 1); for (let i = 0; i < 7; i++) leaf(door - .85 + i * .28, 2.5 + r() * .2, F + .3, .5 + r() * .18, .42, some(RUST), .5, 1);
+  // clipped bushes along the front, a bed of flowers with lights in it, and lights in the grass
+  for (const [a, k, tall] of [[4.75, .42, 1.9], [5.35, .5], [6.15, .42], [7.55, .5], [8.75, .46, 1.7], [9.35, .5], [11.2, .5], [13.4, .46]]) { leaf(a, k * (tall || 1) * .5, F + .62, k * 1.15, k * (tall || 1), some(['#3f5a30', '#48642f', '#3a5430'])); if (tall) leaf(a, k * tall * .95, F + .62, k * .7, k * .8, '#48642f'); }
+  bulbs.flat = null; for (let i = 0; i < 9; i++) { const a = 4.85 + r() * .8, b = 5.4 + r() * 2.6; leaf(a, .16, b, .5 + r() * .25, .4, some(['#6d7d38', '#a8683a', '#b5622c', '#7c8a3f', '#c9405e'])); bulb(a + r() * .4 - .2, .45, b + .2, .09); }
+  // tables, each with four wicker chairs, a half barrel and a folded parasol
+  info.innTables = []; for (const [a, b, s] of [[6.75, 5.7, .3], [9.5, 6, .9], [7.3, 8.3, 1.2], [10.6, 8.5, .1]]) { info.innTables.push(at(a, b)); S(G.cyl, P(a, .7, b, 0, 1.15, .06, 1.15), '#cfc7b4'); S(G.pole, P(a, .35, b, 0, .12, .7, .12), '#4a4038'); S(G.cyl, P(a, .03, b, 0, .55, .05, .55), '#4a4038');
+    for (let i = 0; i < 4; i++) { const q = s + i * Math.PI / 2, c = some(['#a98a5c', '#9c7d52', '#b39566']), H = (v, y, w, h, d, o = 0) => S(G.box, P(a, y, b, q).multiply(TR(o, 0, .95 + v, 0, w, h, d)), c); H(0, .27, .5, .34, .46); H(.22, .56, .54, .5, .08); for (const k of [-1, 1]) H(.02, .5, .07, .2, .44, k * .26); }
+    S(G.cyl, P(a, .79, b, 0, .1, .13, .1), '#f1ede2'); bulb(a, .92, b, .09); }
+  // the lawn beside it, from the picture taken from the air: a paved corner by the cottage, seven round tables under cream parasols, and two picnic benches by the wall
+  for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) S(G.box, P(14.75 + i * .82, .02, 2.2 + j * .82, 0, .79, .05, .79), some(['#b8957f', '#c0a08a', '#ad8b76'])); info.parasols = [];
+  for (const [a, b] of [[16.8, 9.6], [18.9, 9.7], [21.2, 9.7], [18.2, 3.6], [21.6, 3.5], [24.7, 3.4], [20.1, 6.2]]) { info.parasols.push(at(a, b)); const q = r(), CREAM = '#efe8d6'; S(G.pole, P(a, 1.15, b, 0, .07, 2.3, .07), '#8b6f4f'); S(G.cone, P(a, 2.3, b, q, 2.05, .5, 2.05), CREAM); S(G.cyl, P(a, 2.03, b, q, 2.05, .08, 2.05), '#ddd4be'); S(G.cyl, P(a, .68, b, 0, 1.0, .06, 1.0), '#94714f'); S(G.cyl, P(a, .05, b, 0, .5, .1, .5), '#57504a');
+    for (let i = 0; i < 4; i++) S(G.box, P(a, .4, b, q + i * Math.PI / 2).multiply(TR(0, 0, .82, 0, .85, .06, .26)), '#8b6547'), S(G.box, P(a, .2, b, q + i * Math.PI / 2).multiply(TR(0, 0, .82, 0, .1, .4, .1)), '#7c5a40'); bulb(a, 1.98, b, .12); for (let i = 0; i < 6; i++) bulb(a + Math.cos(i * 1.047) * .98, 1.97, b + Math.sin(i * 1.047) * .98, .08); }
+  for (const [a, b] of [[23.7, 10], [25.6, 9.9]]) { const A = (t, c) => S(G.box, P(a, 0, b).multiply(t), c); A(TR(0, .72, 0, 0, 1.6, .07, .7), '#94714f'); for (const k of [-1, 1]) { A(TR(0, .44, k * .62, 0, 1.6, .06, .26), '#8b6547'); A(TR(k * .55, .36, 0, 0, .09, .72, .86), '#7c5a40'); } }
+  S(G.cyl, P(12.1, .3, 8.6, 0, .75, .6, .75), '#6b4a30'); for (const y of [.12, .46]) S(G.cyl, P(12.1, y, 8.6, 0, .79, .05, .79), '#2f2d2b'); leaf(12.1, .72, 8.6, .7, .5, '#5f7a35'); S(G.pole, P(5.9, 1.3, 4.75, 0, .06, 2.6, .06), '#5a4636'); S(G.cone, P(5.9, 1.75, 4.75, 0, .3, 1.6, .3), '#2b2b30');
+  // every bulb glows as it gets dark, and lights the stone and the ground near it. The wash multiplies what is there, so the stones still show
+  bulbs.meshes(mats.window, false, false).forEach(o => scene.add(o));
+  const c = document.createElement('canvas'); c.width = 4; c.height = 64; { const x = c.getContext('2d'), g = x.createLinearGradient(0, 0, 0, 64); for (const [k, q] of [[0, 1], [.18, .8], [.45, .42], [.75, .3], [1, .36]]) g.addColorStop(k, `rgb(${[255, 255, 255].map(v => v * q | 0)})`); x.fillStyle = g; x.fillRect(0, 0, 4, 64); }
+  // blending: what is there already, times the light, added on top (three.js: custom, add, the colour underneath, one)
+  const wash = (map, geo, k) => { const m = new T.MeshBasicMaterial({ map, transparent: true, depthWrite: false, fog: false, polygonOffset: true, polygonOffsetFactor: -3, blending: 5, blendEquation: 100, blendSrc: 208, blendDst: 201 }), o = new T.Mesh(geo, m); o.renderOrder = 1; o.visible = true; m.color.set(0, 0, 0);
+    o.onBeforeRender = () => { const p = U.uP.value, back = info.innBack ||= m0.clone().invert(), q = _v.set(p.x, 0, p.z).applyMatrix4(back), g = U.uGlow.value ** 2 * (q.z < 0 ? .15 : 1) * k; m.color.setRGB(g * 3.7, g * 2.9, g * .8); }; scene.add(o); return o; }, _v = new T.Vector3(), tex = new T.CanvasTexture(c);
+  for (const [a0, a1, y, b] of [[-3.7, 8.6, e, F + .055], [8.65, 13.95, 2, 3.2]]) { const o = wash(tex, new T.PlaneGeometry(a1 - a0, y), 1), [x, z] = at((a0 + a1) / 2, b); o.position.set(x, base + y / 2, z); o.rotation.y = turn; }
+  const d = document.createElement('canvas'); d.width = d.height = 64; { const x = d.getContext('2d'), g = x.createRadialGradient(32, 32, 0, 32, 32, 32); for (let i = 0; i <= 8; i++) { const q = 150 * (1 - i / 8) ** 1.6 | 0; g.addColorStop(i / 8, `rgb(${q},${q},${q})`); } x.fillStyle = g; x.fillRect(0, 0, 64, 64); }
+  const disc = new T.CanvasTexture(d); info.innPools = [[3.8, 8.3, 4.6], [1, 4.6, 5], [5.6, 5.6, 5.5], [9.2, 5.2, 6], [8.8, 8, 6], [12.4, 5, 5], [17.6, 9.2, 5.5], [20.8, 9.2, 5.5], [18.6, 4.4, 6], [22.4, 4, 6], [24.7, 4, 5]].map(([a, b, s]) => [...at(a, b), s]).map(([x, z, s]) => wash(disc, drape(new T.PlaneGeometry(s, s, 6, 6).rotateX(-Math.PI / 2).translate(x, .1, z)), 1.5));
+}
+
+// the playground as the picture from the air shows it (reference/parwich/03-school-from-the-air.jpg): tarmac with a court marked in white and yellow, a wall and railings on the lane side, a dark store, and cream sails over a soft floor behind.
+// lay(points, height, colour) puts down a flat shape
+// the Memorial Hall's car park, open to the road, with a low wall down one side that stops short of the road. The tarmac itself is in streets.js, because the sweeper drives on it: CAR_PARKS in tools/make-village.py has the same outline (reference/parwich/04-memorial-hall-from-the-air.jpg)
+const HALL_PARK = [[-59.5, -29], [-58.4, -31.9], [-56.4, -33], [-52.8, -35.2], [-48.5, -32.1], [-43.8, -28.7], [-47.4, -26.6], [-49.6, -25], [-51.4, -23.4], [-51.8, -21.9], [-55.3, -21.9]];
+export const hallCars = paint => [[-51.7, -25.8, 0], [-49.3, -27.6, 5]].map(([x, z, c]) => ({ m: TR(x, 0, z, Math.atan2(.62, .78) + (c ? Math.PI : 0), .92), c: paint[c] }));
+export function hallPark({ S, lay, X, info }) {
+  for (let i = 0; i < 4; i++) { const x = -52.8 + i * 1.75, z = -24.1 - i * 1.4, dx = -.62, dz = -.78, w = .05; lay([[x - dz * w, z + dx * w], [x + dx * 2.6 - dz * w, z + dz * 2.6 + dx * w], [x + dx * 2.6 + dz * w, z + dz * 2.6 - dx * w], [x + dz * w, z - dx * w]], .06, '#e9e2d2'); }
+  const wall = info.hallWall = [[-57.1, -32.95], [-56.35, -33.65], [-55.3, -34.3], [-55, -34.55]], was = X.m, k = X.b.flat; X.m = new T.Matrix4(); X.b.flat = null; for (let i = 1; i < wall.length; i++) { const [a, b] = wall[i - 1], [e, f] = wall[i], n = Math.ceil(Math.hypot(e - a, f - b) / 1.2); for (let j = 0; j < n; j++) { const x = a + (e - a) * (j + .5) / n, z = b + (f - b) * (j + .5) / n, L = Math.hypot(e - a, f - b) / n + .06, q = Math.atan2(-(f - b), e - a); X.add(G.box, TR(x, .26, z, q, L, .64, .3), PALE, DRY); X.add(G.box, TR(x, .61, z, q, L, .09, .38), '#c0a184'); } } X.m = was; X.b.flat = k; void S;
+}
+export function schoolYard({ S, lay, X, info }) {
+  const m = info.schoolAt, w = (a, b) => { const p = new T.Vector3(a, 0, b).applyMatrix4(m); return [p.x, p.z]; }, P = (a, y, b, ry = 0, ...s) => { const [x, z] = w(a, b); return TR(x, y, z, Math.atan2(-m.elements[2], m.elements[0]) + ry, ...s); }, quad = (l, y, c) => lay(l.map(p => w(...p)), y, c);
+  quad([[-14.05, -6], [-5.05, -6], [-5.05, 8.2], [-14.05, 8.1]], .03, '#8f8781'); quad([[-14.05, 8.1], [-5.05, 8.2], [-5.4, 10.1], [-12.6, 9.9]], .03, '#8f8781'); quad([[-14.05, -12.4], [.4, -12.4], [.4, -8.3], [-5.05, -8.3]], .03, '#a5978a'); quad([[-14.05, -12.4], [-5.05, -8.3], [-5.05, -6], [-14.05, -6]], .03, '#a5978a'); quad([[-6.6, -11.9], [-.2, -11.9], [-.2, -8.5], [-6.6, -8.5]], .038, '#b8663c');
+  const line = (a, b, c, d, col = '#f1ebdc', t = .1) => { const l = Math.hypot(c - a, d - b), u = (d - b) / l * t / 2, v = -(c - a) / l * t / 2; quad([[a + u, b + v], [c + u, d + v], [c - u, d - v], [a - u, b - v]], .042, col); }, arc = (x, z, q, a0, a1, col) => { const n = Math.max(6, Math.round(Math.abs(a1 - a0) * 4)); for (let i = 0; i < n; i++) { const f = k => a0 + (a1 - a0) * k / n; line(x + Math.cos(f(i)) * q, z + Math.sin(f(i)) * q, x + Math.cos(f(i + 1)) * q, z + Math.sin(f(i + 1)) * q, col); } }, GOLD = '#e8bf4a';
+  const [l, r, t, b] = [-13.3, -6.1, -5.2, 7.2], c = (l + r) / 2, k = (t + b) / 2; line(l, t, r, t); line(r, t, r, b); line(r, b, l, b); line(l, b, l, t); line(l, k, r, k); arc(c, k, .95, 0, Math.PI * 2); arc(c, t, 2.1, 0, Math.PI); arc(c, b, 2.1, Math.PI, Math.PI * 2); for (const [z, s] of [[t, 1], [b, -1]]) { line(c - 1.1, z, c - 1.1, z + s * 3.1, GOLD); line(c + 1.1, z, c + 1.1, z + s * 3.1, GOLD); line(c - 1.1, z + s * 3.1, c + 1.1, z + s * 3.1, GOLD); }
+  for (let i = 0; i < 6; i++) { const two = i % 2, z = 8.0 + 0 * i, a = -12 + i * .62; for (const o of two ? [-.3, .3] : [0]) { line(a, z + .55 + o - .28, a + .6, z + .55 + o - .28, GOLD, .06); line(a, z + .55 + o + .28, a + .6, z + .55 + o + .28, GOLD, .06); line(a, z + .55 + o - .28, a, z + .55 + o + .28, GOLD, .06); line(a + .6, z + .55 + o - .28, a + .6, z + .55 + o + .28, GOLD, .06); } }          // hopscotch
+  // the wall along the lane, curving round from the one beside the field, with railings on it and a gate by the school
+  const front = [[-14.15, 8.15], [-13.75, 9.2], [-12.7, 9.9], [-10.6, 10.05], [-8.2, 10.1]]; for (let i = 1; i < front.length; i++) { const [a, c_] = front[i - 1], [d, e] = front[i], L = Math.hypot(d - a, e - c_) + .08, q = Math.atan2(-(e - c_), d - a), mx = (a + d) / 2, mz = (c_ + e) / 2; const [gx, gz] = w(mx, mz), was = X.m, flat = X.b.flat; X.m = new T.Matrix4(); X.b.flat = null; const T_ = (y, h, dd) => P(mx, y, mz, q, L, h, dd); X.add(G.box, T_(.3, .7, .3), LIME, DRY); X.add(G.box, T_(.68, .1, .38), '#c0a184'); X.m = was; X.b.flat = flat; void gx; void gz;
+    S(G.box, T_(1.3, .04, .04), '#26282a'); for (let n = Math.round(L / .24), j = 0; j < n; j++) { const f = (j + .5) / n; S(G.pole, P(a + (d - a) * f, 1, c_ + (e - c_) * f, 0, .03, .62, .03), '#26282a'); } }
+  for (const a of [-8.05, -5.75]) S(G.box, P(a, .6, 10.1, 0, .3, 1.3, .3), '#c0a184'); for (const s of [-1, 1]) { for (const y of [.25, 1.05]) S(G.box, P(-6.9 + s * .53, y, 10.1, 0, 1.0, .05, .05), '#2f4d6b'); for (let i = 0; i < 6; i++) S(G.pole, P(-6.9 + s * (.1 + i * .17), .65, 10.1, 0, .03, .85, .03), '#2f4d6b'); }
+  // the store, and the sails
+  S(G.box, P(-10.6, .95, -6.7, 0, 4, 1.9, 1.5), '#5a4a3c'); S(G.box, P(-10.6, 1.96, -6.65, 0, 4.3, .12, 1.8, .05), '#2f3135'); S(G.box, P(-9.6, .85, -5.93, 0, .8, 1.6, .05), '#3d4f5e');
+  for (const a of [-5.1, -1.8]) { S(G.box, P(a, 2.35, -10.2, 0, 3, .05, 2.9, .12, .06), '#efe6cc'); for (const [o, q] of [[-1.45, -1.4], [1.45, -1.4], [-1.45, 1.4], [1.45, 1.4]]) S(G.pole, P(a + o, 1.2, -10.2 + q, 0, .09, 2.4, .09), '#d8d3c6'); } S(G.box, P(-4.6, .3, -9.6, .3, .9, .5, .5), '#c9403a'); S(G.box, P(-2.1, .3, -10.6, -.2, 1.1, .5, .5), '#3f7fb0');
 }
 
 export function landmark(b, { X, win, info }) {
@@ -122,6 +201,7 @@ export function landmark(b, { X, win, info }) {
     // the schoolroom faces the lane, the old schoolmaster's house runs back from it, and a shorter wing closes the far end
     const [A, B, C] = [[-120.61, -62.44], [-112.56, -48.65], [-104.2, -53.55]], x = (A[0] + C[0]) / 2, z = (A[1] + C[1]) / 2, ry = Math.atan2(B[0] - A[0], B[1] - A[1]), rim = '#c0a184', roof = '#4d4543', o = { roof, coped: rim };
     wallsAt(-dig, 2.5, 2.6, LIME, STONE, true); X.add(prism(b.P.map(p => [p[0] - cx, p[1] - cz]), 2.5, 2.65, b.tri), TR(0, 0, 0), '#5f5a57', FELT); X.at(TR(x, 0, z, ry), base);
+    info.schoolAt = TR(x, 0, z, ry); (info.setOut ||= []).push(world(info.schoolAt, YARD));
     const F = 8.02, x0 = -4.87, x1 = 6.2, W = x1 - x0, D = 6.6; range((x0 + x1) / 2, F - D / 2, W, D, 2.9, 3.6, 0, o); quoins((x0 + x1) / 2, F - D / 2, W, D, -dig, 2.9, rim);
     { const u = 1.35, w = 3.1; range(u, F - 1.75, w, 4.1, 3.1, 2.55, 1, { ...o, over: .12 }); quoins(u, F - 1.75, w, 4.1, -dig, 3.1, rim); arched(u, 2.2, F + .33, 0, 1.5, 2.0, { lights: 3, rim, frame: WHITE, lit: true }); X.add(G.cyl, TR(u, 4.75, F + .32, 0, .56, .1, .56, Math.PI / 2), '#f7f4ea'); X.add(G.box, TR(u, 4.83, F + .39, 0, .04, .2, .03), DARK); X.add(G.box, TR(u + .07, 4.75, F + .39, 0, .16, .04, .03), DARK); }
     for (const [u, w] of [[-3.5, 1.05], [-1.45, 1.05], [3.6, .75], [5.2, .75]]) arched(u, 1.1, F + .02, 0, w, .85, { lights: 2, rim, frame: WHITE }); for (const u of [-4.7, -2.4, 4.45]) { box(u, .9, F + .2, .36, 2.4, .5, rim, QUOIN); X.add(G.box, TR(u, 2.2, F + .14, 0, .36, .12, .6, .7), rim); }
@@ -138,7 +218,7 @@ export function landmark(b, { X, win, info }) {
     X.b.flat = base; X.at(TR(x, 0, z, ry), base); info.school = [x, z]; info.views.push([-106.5, -47.5, 5.5]); X.foot({ a: 0, b: 0, w: 9.7, d: 16 });
   } else if (b.kind === 'memorial') {
     // new in 2010: a long slate-roofed stone hall set at an angle, low rooms round it, timber boards and a glass entrance
-    const ry = Math.atan2(.525, .851), x = -62.45, z = -23.8, W = 5.6, D = 13.1, E = 4.2, lid = '#6f7376', wood = '#b98a55';
+    const ry = Math.atan2(.525, .851), x = -62.45, z = -23.8, W = 5.6, D = 13.1, E = 4.2, lid = '#b9b4a8', wood = '#b98a55'; (info.setOut ||= []).push([...HALL_PARK.slice(0, 2), [-57, -34], [-52.8, -36.2], ...HALL_PARK.slice(4)]); info.hallPark = true;
     wallsAt(-dig, 2.5, 2.6, PALE, STONE, true); X.add(prism(b.P.map(p => [p[0] - cx, p[1] - cz]), 2.5, 2.68, b.tri), TR(0, 0, 0), lid, FELT);
     // along one side of the outline: boards, or glass and timber, just proud of the wall
     const side = (i, y0, y1, c = wood) => { const p = b.P[i], q = b.P[(i + 1) % b.P.length], L = Math.hypot(q[0] - p[0], q[1] - p[1]), mx = (p[0] + q[0]) / 2, mz = (p[1] + q[1]) / 2; let a = Math.atan2(-(q[1] - p[1]), q[0] - p[0]); if (M.inside(b.P, mx + Math.sin(a) * .2, mz + Math.cos(a) * .2)) a += Math.PI; const m = TR(mx - cx + Math.sin(a) * .04, 0, mz - cz + Math.cos(a) * .04, a); if (c) at(m)(G.box, TR(0, (y0 + y1) / 2, 0, 0, L + .1, y1 - y0, .1), c, BOARD); return [m, L]; };
