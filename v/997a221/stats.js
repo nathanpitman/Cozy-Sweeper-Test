@@ -44,5 +44,5 @@ export function statsBoard(tap) {
   };
   const shut = () => away(sheet, () => button.focus({ preventScroll: true }));
   button.onclick = () => { tap(); draw(); sheet.hidden = false; $('totalNote').parentElement.scrollTop = 0; $('totalShut').focus({ preventScroll: true }); };
-  $('totalShut').onclick = () => { tap(); shut(); }; sheet.onclick = e => { if (e.target === sheet) shut(); }; sheet.onkeydown = e => { if (e.key === 'Escape') shut(); }; swipe(sheet, shut, $('totalGrip'));
+  $('totalShut').onclick = () => { tap(); shut(); }; sheet.onclick = e => { if (e.target === sheet) shut(); }; swipe(sheet, shut, $('totalGrip'));
 }

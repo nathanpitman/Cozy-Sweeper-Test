@@ -29,7 +29,7 @@ export function clipboard({ swept, go, tap }) {
   };
   const open = () => { draw(); sheet.hidden = false; list.parentElement.scrollTop = 0; $('boardShut').focus({ preventScroll: true }); };
   const shut = () => away(sheet, () => here.focus({ preventScroll: true }));
-  here.onclick = () => { tap(); open(); }; $('boardShut').onclick = () => { tap(); shut(); }; sheet.onclick = e => { if (e.target === sheet) shut(); }; sheet.onkeydown = e => { if (e.key === 'Escape') shut(); };
+  here.onclick = () => { tap(); open(); }; $('boardShut').onclick = () => { tap(); shut(); }; sheet.onclick = e => { if (e.target === sheet) shut(); };
   swipe(sheet, shut, $('grip'));
   return { draw, open, shut };
 }

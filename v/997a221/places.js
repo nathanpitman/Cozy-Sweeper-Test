@@ -23,6 +23,8 @@ export const places = {
     // deepest leaves, lettered as on the plan (plan pixels -> metres), and how deep
     spots: [[337, 396, 5], [367, 577, 5], [194, 454, 9], [361, 368, 6], [145, 780, 6]].map(([px, py, a]) => [(px + 107.25) / 1.75, (py + 6) / 1.75, a]),
     view: 2.65,                                                // which way round the camera stands: north-east, where Quintilis meets the main road
+    bark: true,                                                // the paths in the woods are damp bark
+    entrance: { sign: [338.1, 100.7], grey: [312.2, 104.1], fence: [[332.3, 107.4], [342.7, 116.3], [329.7, 111.4]] }, box: [341.5, 104.5],   // the way in, after a photograph (see quintilis.js): the second name sign, the grey house, the garden fence and the end of the hedge on its corner
     vanAt: [269, 352], waits: [4, 2, 1], parkedFrom: [287, 188], bridgeAt: [235, 405],
     drives: true, tallest: 7.6,
     route: [[410, 140], [365, 109], [340, 93]],                // where passing cars come from, before they turn in

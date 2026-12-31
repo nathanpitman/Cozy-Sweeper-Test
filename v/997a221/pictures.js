@@ -9,6 +9,7 @@ const van = tip => { const bed = b('#22303a', -42, -12, 46, 22) + leaf(-30, -16,
 const ALL = {
   // tips and street news
   steer: c(0, 0, 40, '#e2d9c3') + c(0, 0, 40, 'none', `stroke="${INK}" stroke-width="5"`) + around(4, p('M0-33L7-24H-7Z', INK)) + c(5, -5, 17, Y) + c(5, -8, 17, '#f7cc56'),
+  keys: [[0, -20, 0, 1], [-30, 14, -90], [0, 14, 180], [30, 14, 90]].map(([x, y, r, on]) => b(INK, x - 14, y - 12, 28, 30, 6) + b(on ? Y : '#fffdf6', x - 12, y - 12, 24, 24, 5) + g(`translate(${x} ${y}) rotate(${r})`, p('M0-6L7 5H-7Z', INK))).join(''),
   way: p('M-38-32H38L0 34Z', '#fffdf6', R, 12),
   back: b(B, -38, -38, 76, 76, 12) + p('M-15 28V-6A15 15 0 0 1 15-6V10', 'none', PAPER, 9) + p('M31 6H-1L15 26Z', PAPER),
   full: van() + p('M-19-46V-34M-26-40L-19-32L-12-40', 'none', R, 6),

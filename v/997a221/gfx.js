@@ -115,6 +115,12 @@ diffuseColor.rgb*=tone;}` }),
  float rut=smoothstep(.42,.2,abs(x-.62)+(vn(p*2.6+4.)-.5)*.3);vec2 q=p*7.,i=floor(q),r=h2(i);float st=smoothstep(.42,.3,length(fract(q)-.5+(r-.5)*.4));
  vec3 stone=vec3(.56,.49,.385)*(.72+.4*f);stone=mix(stone,vec3(.74,.69,.6)*(.7+.45*r.y),st*step(.45,r.x));
  vec3 grass=mix(vec3(.3,.33,.13),vec3(.42,.36,.18),n)*(.68+.55*f);diffuseColor.rgb=leafy(leafy(mix(grass,stone,rut),p,.2,4.),p+9.1,.16,5.5);}` }),
+  // the same in the Quintilis woods (from Nathan): damp, dark bark chippings, soggy in patches, and leaves drifting in over soft edges
+  earth: L({ vertexColors: true }, { ground: `
+{vec2 p=vW.xz;float x=abs(vColor.r-.5)*2.6,n=vn(p*1.3),f=vn(p*7.)*.6+vn(p*23.)*.4,e=x+(n-.5)*.6+(f-.5)*.35;if(e>1.16)discard;
+ float m=smoothstep(1.05,.7,e),wet=smoothstep(.42,.72,vn(p*.8+17.)+(f-.5)*.2);
+ vec3 bark=vec3(.22,.115,.062)*(.7+.35*n);for(int k=0;k<2;k++){float a=k==0?.6:2.1;vec2 q=mat2(cos(a),-sin(a),sin(a),cos(a))*p*vec2(4.2,9.5)+float(k)*5.3;q.x+=h1(vec2(floor(q.y),float(k)))*7.;vec2 i=floor(q),r=h2(i),u=abs(fract(q)-.5+(r-.5)*.3);bark=mix(bark,mix(vec3(.36,.19,.095),vec3(.12,.06,.035),r.x)*(.8+.4*r.y),step(max(u.x,u.y),.36)*step(.3,r.y)*.85);}
+ vec3 c=bark*mix(1.,.62,wet*m);diffuseColor.rgb=leafy(leafy(c,p,mix(.4,.015,m),4.),p+9.1,mix(.3,.01,m),5.5);}` }),
   // the row of stones along a swept path
   edging: L({ vertexColors: true }, { ground: `
 {vec2 p=vW.xz;float a=max(abs(fract(p.x*1.9)-.5),0.),b=abs(fract(p.y*1.9)-.5);diffuseColor.rgb*=(.84+.22*vn(p*13.))*(1.-.35*smoothstep(.44,.5,max(a,b)));}` }),
