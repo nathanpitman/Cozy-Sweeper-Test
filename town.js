@@ -20,7 +20,7 @@ import * as drainsP from './parwich/drains.js';
 import { sheltered, flows, dips } from './life.js';
 import { tyres } from './tyres.js';
 import { rise as up, drape, sheet } from './ground.js';
-import { Builder, BRICK, TILE, FELT, storeys, columns } from './detail.js';
+import { Builder, BRICK, TILE, FELT, storeys, columns, afar } from './detail.js';
 import { Batch, G, TR, U, mats, ribbon, canopyGeo } from './gfx.js';
 import * as V from './village.js';
 import { landmark, inn } from './landmarks.js';
@@ -93,8 +93,12 @@ export function build(scene) {
   const rows = new Map(); houses.forEach((h, i) => { if (!small(h)) rows.has(h.b) ? rows.get(h.b).push(wallsOf(h, i)[2]) : rows.set(h.b, [wallsOf(h, i)[2]]); }); const level = (h, hh) => { const l = [...rows.get(h.b)].sort((a, b) => a - b); let low = l[0]; for (const e of l) { if (e > hh + 1e-6) break; if (e - low > .55) low = e; } return low; };
   // Quintilis (from Nathan): half the houses have red tiles upstairs and half white boards. Joined houses match, and each building in turn takes whichever has fewer so far
   const tops = new Map(), dressed = { tiles: 0, boards: 0 }; if (quin) rows.forEach((l, b) => { const c = dressed.boards < dressed.tiles ? 'boards' : 'tiles'; tops.set(b, c); dressed[c] += l.length; }); info.dressed = dressed;
+  const clipped = info.clipped = [];                            // garden hedges, clipped but leafy: a row of small tufts, left out where a path or drive runs through. Each is [x, z, height of its middle, half its width, half its height, colour]
   info.windows = [];                                              // for tools/check-windows.mjs, seven numbers each: house, wall (1 front, 0 back, others the sides), extension, along the wall, middle, width, height
+  // homes never seen close to are made simpler. Parking bays and garage yards count as places to be, but only by the streets that are swept
+  const go = [...M.roads, ...M.paths, ...M.tracks].flatMap(w => w.pts), away = afar([...go, ...[...(streets.bays || []), ...garages].filter(([x, z]) => go.some(p => Math.hypot(p[0] - x, p[1] - z) < 32)), M.vanAt], M.VIEW); info.away = [];
   houses.forEach((h, i) => {
+    const far = away(h.x, h.z, Math.hypot(h.w, h.d) / 2); if (far) info.away.push(i);
     const shown = !special.has(h), X = shown ? build : unseen;
     const m = TR(h.x, 0, h.z, Math.atan2(h.dx, h.dz)), A = (g, t, c) => solid.add(g, m.clone().multiply(t), c), W = (t, c) => shown && win.add(G.box, m.clone().multiply(t), c), { wall, trim, roof } = styles[(h.b * 7) % 4], w = h.w, f = h.d / 2, garage = small(h);
     const at = (a, b) => [h.x + h.dz * a + h.dx * b, h.z - h.dx * a + h.dz * b];                                                     // house-relative to map
@@ -106,15 +110,17 @@ export function build(scene) {
     const O = (g, t, c) => { solid.flat = null; A(g, t, c); solid.flat = base; };   // garden things follow the hill
     [h, ...h.parts].forEach((p, k) => { if (dig[k] > .16) A(G.box, TR(k ? p.a : 0, -dig[k] / 2, k ? p.b : 0, 0, p.w - .01, dig[k], p.d - .01), village ? '#a39b88' : '#8b7566'); });
     const [top, rise, hh] = wallsOf(h, i);
-    const shut = (quin ? ['#efece3', '#5d7684', '#e6e2d6'] : ['#e9e4d6', '#5f7d8c', '#7b8f72'])[h.b % 3]; X.start(h, i, m, base, styles[(h.b * 7) % 4], (a, b) => homeAt(...at(a, b), 0));
+    const shut = (quin ? ['#efece3', '#5d7684', '#e6e2d6'] : ['#e9e4d6', '#5f7d8c', '#7b8f72'])[h.b % 3]; X.start(h, i, m, base, styles[(h.b * 7) % 4], (a, b) => homeAt(...at(a, b), 0), far);
     if (garage) { X.lone(hh, rise, Math.min(2.3, w * .8), shut); return; }
     X.hung = quin && '#a0604a'; X.boards = quin && '#efece2'; X.flats = quin; X.body(top, rise, !village && (quin ? tops.get(h.b) : h.b % 3 !== 1 && (h.b % 2 ? 'boards' : 'tiles')));
     // extensions and second wings, measured like the rest: tall ones get a house roof, low ones a shallow one, and a low one facing the front is a garage
-    let door = 0; for (const p of h.parts) { const tp = p.big ? Math.max(4.6, Math.min(top - .05, (p.top || 6) * .86)) : Math.max(1.95, Math.min(3.1, (p.top || 2.7) * .86)), rs = p.big ? Math.min(1.9, Math.min(p.w, p.d) * .33) : Math.min(.55, Math.min(p.w, p.d) * .16), e = p.e = tp - rs, garageHere = !p.big && !door && p.w > 1.7 && p.b + p.d / 2 > f + .5 && Math.abs(p.a) > w * .12;
+    const drv = driveOf.get(i), lw = Math.min(2.05, w * .4), sx = wallAt(w * .3 - .5, w * .3 + .5, 1) > f + .1 && wallAt(-w * .3 - .5, -w * .3 + .5, 1) < f + .1 ? -1 : wallAt(-w * .3 - .5, -w * .3 + .5, 1) > f + .1 || !drv || drv.dx * h.dx + drv.dz * h.dz < .7 ? 1 : ((drv.x0 - h.x) * h.dz - (drv.z0 - h.z) * h.dx) > 0 === Math.abs((drv.x0 - h.x) * h.dz - (drv.z0 - h.z) * h.dx) - w * .3 > drv.hw * .6 ? 1 : -1, lx = -w * .22 * sx, dx = w * .3 * sx, ff = wallAt(dx - .5, dx + .5, 1);
+    // the flat roofs in Quintilis come to about the top of the ground floor windows (from Nathan), or just clear of the front door where that is in one
+    const flatTop = p => p.b + p.d / 2 > f + .1 && Math.abs(p.a - dx) < p.w / 2 + .5 ? 1.88 : 1.74;
+    let door = 0; for (const p of h.parts) { const tp = p.big ? Math.max(4.6, Math.min(top - .05, (p.top || 6) * .86)) : Math.max(1.95, Math.min(3.1, (p.top || 2.7) * .86)), rs = p.big ? Math.min(1.9, Math.min(p.w, p.d) * .33) : Math.min(.55, Math.min(p.w, p.d) * .16), e = p.e = quin && !p.big ? flatTop(p) : tp - rs, garageHere = !p.big && !door && p.w > 1.7 && p.b + p.d / 2 > f + .5 && Math.abs(p.a) > w * .12;
       X.wing(p, e, rs, garageHere && Math.min(2.1, p.w * .78), shut); if (garageHere) door = 1; else if (p.b < 0 && p.d > .8) { W(TR(p.a, 1.15, p.b - p.d / 2 - .03, 0, p.w * .5, 1, .08), '#ffc56e'); } }
     const cx = (h.k % 2 ? 1 : -1) * w * .3; if (h.ridge) { X.chimney(cx, hh + rise * .8, -.4); if (i % 4 === 0 && shown) info.chimneys.push(new T.Vector3(cx, base + hh + rise * .8 + 1.1, -.4).applyMatrix4(m)); }
     const lit = r() < .85, gl = r => r() < .72 && lit ? pick2(r, ['#ffc56e', '#ffb65a', '#ffd48c']) : '#2b3440', mine = rng(977 + i * 31), pane = () => { const c = gl(mine), n = i * 7 + ++rooms; return t => { room = n; W(t, c); room = 0; }; };
-    const drv = driveOf.get(i), lw = Math.min(2.05, w * .4), sx = wallAt(w * .3 - .5, w * .3 + .5, 1) > f + .1 && wallAt(-w * .3 - .5, -w * .3 + .5, 1) < f + .1 ? -1 : wallAt(-w * .3 - .5, -w * .3 + .5, 1) > f + .1 || !drv || drv.dx * h.dx + drv.dz * h.dz < .7 ? 1 : ((drv.x0 - h.x) * h.dz - (drv.z0 - h.z) * h.dx) > 0 === Math.abs((drv.x0 - h.x) * h.dz - (drv.z0 - h.z) * h.dx) - w * .3 > drv.hw * .6 ? 1 : -1, lx = -w * .22 * sx, dx = w * .3 * sx, ff = wallAt(dx - .5, dx + .5, 1);
     // the dice the first windows were thrown with, so that all that is made up after them stays where saved games have it
     { const many = (place.anyDrive || village) && hh > 5 ? 2 : 1, nw = (place.anyDrive || village) && w > 7 ? Math.round(w / 2.6) : 2; let n = many * 2 * nw + 1 + (wallAt(lx - lw / 2, lx + lw / 2, 1) < f + .1) + (wallAt(-w * .25, w * .25, -1) < f + .1);
       const ends = (p, e, l) => { for (const [ux, uz] of l) { const L = ux ? p.d : p.w, off = (ux ? p.w : p.d) / 2, k = Math.floor((L - .6) / 2.7), up = (e > 5 ? [1.2, 2.75, 4.3] : e > 3.1 ? [1.2, 2.6] : [1.2]).filter(y => y + .5 <= e).length; for (let i = 0; i < k; i++) { const u = (i + .5) * L / k - L / 2, a = p.a + ux * off + uz * u, b = p.b + uz * off - ux * u; if (![-.55, 0, .55].some(q => X.covered(a + ux * .3 + uz * q, b + uz * .3 - ux * q))) n += up; } } };
@@ -142,7 +148,7 @@ export function build(scene) {
         if (!bend) for (o = 1.1; o > .3 && !bend; o -= .4) { const [ax, az] = at(dx, ff + o); let b = 1e9; for (let g = -90; g <= 90; g += 10) { const c = Math.cos(g / 57.3), q = Math.sin(g / 57.3), ux = h.dx * c - h.dz * q, uz = h.dx * q + h.dz * c, l = paveTo(ax, az, ux, uz, .45, Math.min(b, 26), (a, b) => homeAt(a, b, .05) || isPlay(a, b)); if (l) { b = l; bend = [ax, az, ax + ux * l, az + uz * l, o]; } } }   // no straight way out: turn towards the nearest path or road
         if (bend) { strip(bend[0], bend[1], bend[2], bend[3], .45, '#a08d7d', .027); go(bend[4] + .45, 'turned'); } else if ((t = paveTo(x, z, h.dx, h.dz, .5, 20, no(true)))) go(t, 'pavement'); else if (ga > .5 && !drv) go(ga, 'short'); else info.fronts.push({ i, x, z, t: 0, how: 'none' }); } }
     if (gb > 1.0) for (let k = 0; k < 1 + (r() * 3 | 0); k++) { const u = sx * (-w / 2 + .4 + k * .52); if (-w / 2 + .4 + k * .52 < w * .3 - 1.2 && !onDrive(...at(u, fg + .5), .25)) { O(G.box, TR(u, .38, fg + .5, 0, .42, .72, .46), bins[k]); O(G.box, TR(u, .77, fg + .5, 0, .46, .07, .5), bins[k]); } }
-    if (gb > 1.9 && r() < .75) { const hw = w * .8 - 1.3, y = fg + Math.min(gb, 5), u = q => sx * (-w / 2 + .15 + hw * q); if (hw > .8 && ![0, .25, .5, .75, 1].some(q => onDrive(...at(u(q), y - .4), .3))) { (info.tubs ||= []).push([...at(u(.5), y - .4), hw / 2]); O(G.round, TR(u(.5), .34, y - .4, 0, hw, .72, .5), pick(['#4d5e2b', '#5c6b2e', '#8a4a2a'])); plot.push([u(0), y - .15], [u(1), y - .15]); } }
+    if (gb > 1.9 && r() < .75) { const hw = w * .8 - 1.3, y = fg + Math.min(gb, 5), u = q => sx * (-w / 2 + .15 + hw * q); if (hw > .8 && ![0, .25, .5, .75, 1].some(q => onDrive(...at(u(q), y - .4), .3))) { (info.tubs ||= []).push([...at(u(.5), y - .4), hw / 2]); const c = pick(['#4f6a2c', '#5d7633', '#9c5a2e']), n = Math.max(2, Math.round(hw / .36)); for (let k = 0; k < n; k++) clipped.push([...at(u((k + .5) / n), y - .4), .3, .44, .46, c]); plot.push([u(0), y - .15], [u(1), y - .15]); } }
     if (ga > .8 && r() < .4) O(G.ball, TR(dx + sx * .62, .2, ff + .4, 0, .38, .32, .38), '#e07a25');                                           // pumpkin
     const back = reach(-w * .4, w * .4, -1, 7), fb = wallAt(-w * .4, w * .4, -1);
     if (back > 1.6) { const y = -fb - back; plot.push([-w * .4, y], [w * .4, y]);
@@ -325,6 +331,7 @@ export function build(scene) {
     if (t.r > 2 && !birch) into(broad[v], mats.canopy, TR(t.x + Math.cos(ry) * s * .72, mid - sy * .4, t.z + Math.sin(ry) * s * .72, ry, s * .62), col(c));
   }
   for (const b_ of bushes) { const b = Water.inWater(b_.x, b_.z, .5) ? { ...b_, ...Water.ashore(b_.x, b_.z, .7) } : b_; into(tuft, mats.canopy, TR(b.x, b.r * .45, b.z, r() * 6, b.r * 1.3, b.r, b.r * 1.3), col(pick(b.hedge ? ['#55702f', '#5f7a35'] : b.w ? ['#b5622c', '#9c5a2e', '#7f7a37', '#c07a35'] : ['#6d7d38', '#7c8a3f', '#a8683a']))); }
+  { const q = rng(608); for (const [x, z, y, w, t, c] of clipped) if (!onStrip(x, z, .3) && !onDrive(x, z, .3)) into(tuft, mats.canopy, TR(x + (q() - .5) * .08, y * (.95 + q() * .1), z + (q() - .5) * .08, q() * 6.28, w * (.95 + q() * .15), t * (.94 + q() * .12), w * (.95 + q() * .15)), new T.Color(c).multiplyScalar(.9 + q() * .22)); }
   for (const e of extras) into(tuft, mats.canopy, TR(e.x, e.y, e.z, e.a, e.w, e.h, e.d), new T.Color(e.c));
   if (info.reeds?.length) { const g = Water.rushes(), q = rng(31), l = info.reeds.map(([x, z, y, k]) => [TR(x, y, z, q() * 6.28, k * (.85 + q() * .3), k, k), new T.Color('#fff').multiplyScalar(.85 + q() * .3)]); kinds.set(g, { geo: g, mat: mats.trunk, l }); }
   info.grove = new Grove(scene, [...kinds.values()].map(q => [q.geo, q.mat, q.l, village && q.geo === tuft]));

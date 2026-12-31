@@ -1,14 +1,12 @@
-// a round map that turns with the sweeper, small on a phone, and, on screens the size of an iPad, the stickers still to earn
+// a round map that turns with the sweeper, small on a phone and bigger on an iPad. What is swept is a ring round it, drawn by the page
 // The street is painted once on a canvas of its own and only patched where leaves have gone, so each turn of the map is one picture drawn at an angle
 import * as M from './map.js';
 import { streams } from './water.js';
-import { STICKERS, picture } from './stickers.js';
 import { TEAM } from './machines.js';
 const PX = 4, LOW = .62, TAU = Math.PI * 2, wrap = a => Math.atan2(Math.sin(a), Math.cos(a));   // dots to the metre, and how far down the map the sweeper sits
-export const roomy = matchMedia('(min-width:700px) and (min-height:600px)');
 
 export function minimap({ L, N, S, P, swept, team, vanP, calm }) {
-  const face = document.getElementById('mini').firstElementChild, g = face.getContext('2d', { alpha: false });
+  const face = document.querySelector('#mini canvas'), g = face.getContext('2d', { alpha: false });
   let bare = null, street = null, s = null, was = null, wx = null, wz = null, a = null, t = 0, scanT = 0, last = '';
   const shape = (o, c = s) => { o.forEach(([x, z], i) => i ? c.lineTo(x, z) : c.moveTo(x, z)); c.closePath(); };
   const way = (w, col, wide, dash = []) => { s.strokeStyle = col; s.lineWidth = wide; s.setLineDash(dash); s.beginPath(); w.pts.forEach(([x, z], i) => i ? s.lineTo(x, z) : s.moveTo(x, z)); s.stroke(); };
@@ -52,20 +50,4 @@ export function minimap({ L, N, S, P, swept, team, vanP, calm }) {
   const fresh = () => { scanT -= 1; if (street && scanT > 0) return false; scanT = 12; return scan(); };
   setTimeout(scan, 600);   // painted while the title is up, so the shift doesn't start with a stutter
   return { draw, get angle() { return a; }, get street() { return street; } };
-}
-
-// the stickers nearest to being earned. They only change places when one is earned or a load is tipped, so the list doesn't shuffle while you read it
-export function goals({ S, have, goal }) {
-  const list = document.getElementById('goalList'), left = document.getElementById('goalLeft'); let key = '', rows = [], t = 0;
-  const el = (tag, txt = '') => { const e = document.createElement(tag); e.textContent = txt; return e; };
-  return dt => {
-    if (S.mode !== 'play' || !roomy.matches) { t = 0; return; } if ((t -= dt) > 0) return; t = .5;
-    const k = [S.st.join(), S.loads].join('|');
-    if (k !== key) {
-      key = k; const part = s => Math.min(1, have[s.id]() / (goal(s) || 1)), todo = STICKERS.filter(s => !S.st.includes(s.id)), near = todo.map(s => [part(s), s]).sort((a, b) => b[0] - a[0]).slice(0, 3).map(q => q[1]);
-      rows = near.map(s => { const li = el('li'), how = el('span', s.how), bar = el('div'), fill = el('i'), num = el('em'); bar.className = 'bar'; bar.append(fill); li.append(picture(s, 84), how); if (goal(s) > 1) li.append(bar, num); return { s, li, fill, num }; });
-      list.replaceChildren(...rows.map(r => r.li)); left.textContent = todo.length ? `${todo.length} to go` : `All ${STICKERS.length} earned`;
-    }
-    for (const r of rows) { const m = goal(r.s), n = Math.min(m, have[r.s.id]()), txt = `${n}/${m}`; if (r.num.textContent !== txt) { r.num.textContent = txt; r.fill.style.width = n / m * 100 + '%'; } }
-  };
 }
