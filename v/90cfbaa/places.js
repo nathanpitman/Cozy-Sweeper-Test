@@ -86,6 +86,8 @@ export const places = {
     words: 'cottage steeple chapel smithy creamery limestone trough stile orchard shepherd fleece tractor barley hayloft dovecote milepost quarry dale beck cowslip tearoom bunting skittle heather',
     sides: [], ends: ['W', 'r11'], calm: true, tracks: '', stream: '', outer: [], woods: [], canopies: '', singleTrees: [],
     playArea: '-13,116.5 -19,121 -17,128 -8,129 -5,121',
+    // mud on the lanes from one field to the next: which road, then for each end how far along it, which side (1 is the left) and how far the way in leans along the road, in degrees
+    trails: [[6, 74, -1, 0, 126, 1, 0], [10, 12, -1, -20, 56, -1, 10], [5, 87, -1, 20, 127, 1, 10]], tractor: [[1, 0], [2]],   // tractor: the lanes it comes in by and leaves by, either end of the main road, counted in outer
     spots: [[70, 47, 6], [-78, -80, 7], [40, -198, 7], [300, 150, 6], [-190, 5, 6], [200, 204, 5], [186, -95, 6], [-60, 5, 5]],
     view: -.18,                                                // from the south, looking up the hill
     vanAt: [33.5, 111], waits: [4, 2, 1], parkedFrom: [140, 184], bridgeAt: null,

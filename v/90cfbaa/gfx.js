@@ -107,6 +107,12 @@ float gOn=step(.3,vColor.r)*smoothstep(-.05,.05,uGlow-.1-.0072*vD.x);vec3 gWarm;
   // tyre marks of mud on a lane, gone once the brushes have been over
   mud: L({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }, { ground: `
 {vec2 p=vW.xz;float sw=smoothstep(.15,.8,texture2D(uTrail,wuv(p)).r+(vn(p*5.)-.5)*.35);if(sw*1.1+vn(p*4.)*.55>.62)discard;diffuseColor.rgb*=.8+.4*vn(p*16.);}` }),
+  // mud a tractor has just dropped, lying on clean ground too. The brushes take it away piece by piece (see farm.js)
+  clod: L({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }, { ground: `
+diffuseColor.rgb*=.8+.4*vn(vW.xz*16.);` }),
+  // earth worn bare in a gateway, ragged at the edges. vColor is 1 in the middle and 0 at the edge
+  tread: L({ vertexColors: true, side: T.DoubleSide }, { ground: `
+{vec2 p=vW.xz;float k=vColor.r+(vn(p*2.6)-.5)*.7+(vn(p*9.)-.5)*.4;if(k<.38)discard;diffuseColor.rgb=mix(vec3(.4,.31,.17),mix(vec3(.3,.2,.11),vec3(.4,.28,.16),vn(p*4.)),smoothstep(.38,.7,k))*(.75+.4*vn(p*17.));diffuseColor.rgb=leafy(diffuseColor.rgb,p,.12,4.2);}` }),
   // the banks and beds of streams and ponds (see water.js): the same grass, worn to earth where it is dug, wet and pebbly by the water. vColor is how deep it is dug, how high above the water, and how flat it is
   bank: L({ vertexColors: true }, { ground: GRASS + `
  float dg=vColor.r,up=vColor.g,e=(n-.5)*.16+(f-.5)*.22,bare=smoothstep(.13,.34,dg+e)*(1.-.5*smoothstep(.55,.9,vn(p*1.7+4.))*step(.12,up));

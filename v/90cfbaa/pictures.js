@@ -20,6 +20,7 @@ const ALL = {
   east: b('#6d4a2c', -4, -40, 8, 82, 2) + p('M-34-34H24L38-22L24-10H-34Z', G) + p('M34 0H-22L-34 11L-22 22H34Z', '#e4d8b8') + p('M-18-22H14M6-29L14-22L6-15', 'none', PAPER, 5),
   all: p('M-30 36L-11-30H11L30 36Z', '#4d4a4c') + b(PAPER, -2, -22, 4, 10, 1) + b(PAPER, -2.5, -4, 5, 13, 1) + b(PAPER, -3.5, 17, 7, 15, 1) + star(-30, -18, 15) + star(32, -26, 12) + star(34, 8, 9),
   track: p('M-12 40Q12 20-6 4T6-26H16Q2-8 20 8T20 40Z', '#c9a876') + b('#6d4a2c', -33, 6, 7, 30, 2) + c(-30, -8, 19, '#d98a1f') + c(-20, 2, 11, Y) + b('#6d4a2c', 31, 14, 6, 22, 2) + c(34, 4, 14, R),
+  tractor: b('#3f78ad', -6, -12, 42, 24, 5) + p('M-30-34H2V-12H-30Z', '#8fc4d8', '#efe6d0', 6) + b(INK, 20, -30, 5, 20, 2) + b('#3f78ad', -34, -10, 34, 20, 4) + c(-20, 14, 20, INK) + c(-20, 14, 10, R) + c(-20, 14, 3.5, PAPER) + c(26, 21, 13, INK) + c(26, 21, 6, R) + p('M-44 38H-34M-26 38H-14M-4 38H4', 'none', '#7b5330', 6),
   dip: p('M-38 18Q-40 4-18 6Q-4-4 12 5Q38 2 38 18Q38 34 6 33Q-36 36-38 18Z', '#7fc4e0') + p('M-20 18Q-12 13-4 16M10 24Q18 21 24 23', 'none', PAPER, 4) + c(16, -20, 13, Y) + g('translate(16 -20)', around(8, p('M0-19V-24', 'none', Y, 5))),
   drain: b('#8d989e', -36, 2, 72, 34, 5) + [-28, -15.5, -3.5, 8.5, 21].map(x => b('#1d2226', x, 9, 7, 20, 2)).join('') + p('M-12-34C-7-24-2-19-2-12A10 10 0 0 1-22-12C-22-19-17-24-12-34Z', '#4fb0dc') + p('M16-26C19-19 23-15 23-10A7.500 7.500 0 0 1 8-10C8-15 13-19 16-26Z', '#4fb0dc'),
   // litter
@@ -65,8 +66,8 @@ const FRIEND = {
 };
 const known = k => /^round\d$/.test(k) ? 'east' : k;   // a street with three rounds says what's next twice
 export const drawn = k => Object.hasOwn(ALL, known(k)) || Object.hasOwn(FRIEND, k);
-// the picture on its round badge. `slot` is your own place when two are playing: A's friend drives the second sweeper
+// the picture on its round badge. `slot` is the place of the friend it's about, for the colour of their sweeper
 export function badge(k, slot) {
-  const e = document.createElement('i'), f = slot === 'B' ? machines.TEAM?.A || G : '#2f7fc4'; e.className = 'pic'; e.dataset.pic = k; e.setAttribute('aria-hidden', 'true');
+  const e = document.createElement('i'), f = machines.TEAM?.[slot] || '#2f7fc4'; e.className = 'pic'; e.dataset.pic = k; e.setAttribute('aria-hidden', 'true');
   e.innerHTML = `<svg viewBox="-50 -50 100 100">${Object.hasOwn(FRIEND, k) ? FRIEND[k](f) : ALL[drawn(k) ? known(k) : 'lost']}</svg>`; return e;
 }

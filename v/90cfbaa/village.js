@@ -2,8 +2,9 @@
 // Where each thing stands comes from OpenStreetMap by way of tools/make-village.py. The church, the pub, the school and the two halls are in landmarks.js.
 import * as T from './lib/three.js';
 import * as M from './map.js';
-import { rise as up, drape } from './ground.js';
-import { Batch, G, TR, mats, ribbon } from './gfx.js';
+import { rise as up } from './ground.js';
+import { Batch, G, TR, mats } from './gfx.js';
+import * as Farm from './farm.js';
 import { dug, pondLevel } from './water.js';
 import { STONE, DRY, QUOIN, COPE, BRICK, TILE, PLAIN, FELT, BOARD } from './detail.js';
 const { near, village, rng } = M;
@@ -14,23 +15,57 @@ export const doors = ['#3d5a48', '#7f3330', '#32506b', '#e4dfd0', '#5c7280', '#6
 
 // a line of points no more than a step apart, moved clear of any lane it runs along. Where the line crosses one there is a gap
 function runs(line, step, gap, homeAt) {
-  const out = []; let run = []; const end = () => { if (run.length > 1) out.push(run); run = []; };
+  const out = []; let run = [], was = null; const end = () => { if (run.length > 1) out.push(run); run = []; };
   for (let i = 0; i + 3 < line.length; i += 2) { const [a, b, c, d] = line.slice(i, i + 4), n = Math.max(1, Math.ceil(Math.hypot(c - a, d - b) / step));
     for (let k = i ? 1 : 0; k <= n; k++) { let x = a + (c - a) * k / n, z = b + (d - b) * k / n; const q = near(x, z); if (q.w && q.d < gap) { if (q.d < -.9) { end(); continue; } const l = Math.hypot(x - q.px, z - q.pz) || 1; x = q.px + (x - q.px) / l * (q.w.hw + gap); z = q.pz + (z - q.pz) / l * (q.w.hw + gap); if (near(x, z).d < gap * .4) { end(); continue; } }
-      if (homeAt(x, z, -.05)) { end(); continue; } run.push([x, z]); } }
+      if (homeAt(x, z, -.05)) { end(); continue; }
+      const gate = Farm.inGateway(x, z), edge = () => { let p = was, q = [x, z]; for (let j = 0; j < 7; j++) { const m = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2]; Farm.inGateway(...m) === gate ? q = m : p = m; } return gate ? p : q; }, cross = was && Farm.inGateway(...was) !== gate;   // stop right at a field gate, and carry on from its other side
+      if (gate) { if (cross) run.push(edge()); end(); } else { if (cross) run.push(edge()); run.push([x, z]); } was = [x, z]; } was = null; }
   end(); return out;
 }
+// a garden wall made up along a plot's edge is left out where a real one already runs beside it
+const by = (x, z, [e, f, g, h]) => { const L = (g - e) ** 2 + (h - f) ** 2 || 1, t = Math.max(0, Math.min(1, ((x - e) * (g - e) + (z - f) * (h - f)) / L)); return Math.hypot(x - e - (g - e) * t, z - f - (h - f) * t); };
+const doubled = (a, b, c, d, walls) => { const l = Math.hypot(c - a, d - b) || 1, close = walls.filter(w => Math.abs(w[0] - a) < 5 && Math.abs(w[1] - b) < 5); return (close.some(w => by(a, b, w) < 1.1) && close.some(w => by(c, d, w) < 1.1)) || close.some(w => by((a + c) / 2, (b + d) / 2, w) < 1.2 && Math.abs((c - a) * (w[3] - w[1]) - (d - b) * (w[2] - w[0])) / (l * (Math.hypot(w[2] - w[0], w[3] - w[1]) || 1)) < .45); };
+// where a line was pushed clear of a lane it can double back on itself: those kinks come out, and so do scraps too short to be a wall
+const unkinked = run => { const out = [...run]; for (let i = 1; i < out.length - 1;) { const [a, b] = out[i - 1], [c, d] = out[i], [e, f] = out[i + 1]; if ((c - a) * (e - c) + (d - b) * (f - d) < -.3 * Math.hypot(c - a, d - b) * Math.hypot(e - c, f - d)) { out.splice(i, 1); i = Math.max(1, i - 1); } else i++; } let l = 0; for (let i = 1; i < out.length; i++) l += Math.hypot(out[i][0] - out[i - 1][0], out[i][1] - out[i - 1][1]); return l < 1 ? [] : out; };
+// The rule for walls, hedges and rails (from Nathan): where a house's path or drive meets one, there is an opening with a gate in it, never a wall across the way.
+// strips: every path and drive, from the house out to the road. cut() gives what is left of a piece of wall, and notes where the gates go; draw() puts them in
+export function gateways(strips) {
+  const EDGE = .1, found = [], ways = strips.map(s => ({ ...s, end: s.l + 1 }));
+  const cut = (a, b, c, d) => { const L = Math.hypot(c - a, d - b); if (L < .02) return []; const ux = (c - a) / L, uz = (d - b) / L; let left = [[0, L]];
+    for (const s of ways) { const wx = a - s.x0, wz = b - s.z0, reach = s.end + L + 3; if (Math.abs(wx) > reach || Math.abs(wz) > reach) continue;
+      const k0 = wx * s.dx + wz * s.dz, k1 = ux * s.dx + uz * s.dz, q0 = wx * s.dz - wz * s.dx, q1 = ux * s.dz - uz * s.dx, steep = Math.abs(q1), m = steep < .35 ? s.hw - .1 : s.hw + EDGE; let lo = 0, hi = L;      // along the strip and across it, both straight lines in u
+      const keep = (p0, p1, min, max) => { if (Math.abs(p1) < 1e-6) { if (p0 < min || p0 > max) hi = -1; return; } const u = (min - p0) / p1, w = (max - p0) / p1; lo = Math.max(lo, Math.min(u, w)); hi = Math.min(hi, Math.max(u, w)); }; keep(k0, k1, .1, s.end); keep(q0, q1, -m, m); if (hi - lo < 1e-3) continue;
+      left = left.flatMap(([p, q]) => [[p, Math.min(q, lo)], [Math.max(p, hi), q]].filter(([p, q]) => q - p > .02));
+      const u = -q0 / q1; if (steep >= .35 && u >= 0 && u <= L) found.push({ x: a + ux * u, z: b + uz * u, dx: ux, dz: uz, w: 2 * m / steep, s, k: k0 + k1 * u }); }
+    return left.map(([p, q]) => [a + ux * p, b + uz * p, a + ux * q, b + uz * q]); };
+  // one gate to a way in: the one nearest the road, and never two on top of each other
+  const gates = () => { const out = []; for (const g of [...found].sort((a, b) => a.s.end - a.k - (b.s.end - b.k) || b.w - a.w)) if (!out.some(o => { const d = Math.hypot(o.x - g.x, o.z - g.z); return d < (o.s === g.s ? 3 : Math.min(o.w, g.w) * .6); })) out.push(g); return out; };
+  const draw = (X, cars) => { const was = X.m, list = gates(), WOOD = ['#7d6148', '#e9e4d6', '#55705c', '#6b5a49', '#8a9a8c']; X.m = new T.Matrix4();
+    for (const g of list) { const drive = g.s.hw > .7, out = Math.sign(-g.dz * g.s.dx + g.dx * g.s.dz) || 1, a = Math.atan2(-g.dz, g.dx), half = g.w / 2, at = (u, y, v, w, h, d, turn = 0) => TR(g.x + g.dx * u - g.dz * v * out, y, g.z + g.dz * u + g.dx * v * out, a + turn, w, h, d), wood = WOOD[Math.abs(Math.round(g.x * 7 + g.z * 13)) % WOOD.length];   // v: out towards the road
+      X.b.flat = Math.max(up(g.x + g.dx * half, g.z + g.dz * half), up(g.x - g.dx * half, g.z - g.dz * half)); const tall = drive ? 1.08 : .98;
+      for (const e of [-1, 1]) { X.add(G.box, at(e * half, tall / 2 - .15, 0, .24, tall + .3, .3), SAND, QUOIN); X.add(G.box, at(e * half, tall + .03, 0, .32, .08, .38), '#b7ad97'); }
+      // open, folded back into the garden, where a car stands in the way
+      const wide = half - .15, leaves = drive || wide > .8 ? 2 : 1, span = leaves > 1 ? wide - .02 : wide * 2, open = g.open = cars.some(m => { const e = m.elements, s = Math.hypot(e[0], e[2]), x = g.x - e[12], z = g.z - e[14]; return Math.abs((x * e[0] + z * e[2]) / s) < 1.1 && Math.abs((x * e[8] + z * e[10]) / s) < 2.2; });
+      for (let n = 0; n < leaves; n++) { const e = n ? 1 : -1, put = (o, y, w, h, d, c = wood) => X.add(G.box, open ? TR(g.x + g.dx * e * wide + g.dz * o * out, y, g.z + g.dz * e * wide - g.dx * o * out, a, d, h, w) : at(e * (wide - o), y, 0, w, h, d), c), H = drive ? .8 : .78;   // o: out along the leaf from its hinge
+        for (const o of [.04, span - .04]) put(o, H / 2 + .1, .08, H, .07); if (drive) for (const y of [.18, .34, .5, .66, .84]) put(span / 2, y, span, .06, .04); else { for (const y of [.24, .7]) put(span / 2, y, span, .06, .035); const c = Math.max(3, Math.round(span / .17)); for (let i = 1; i < c; i++) put(i * span / c, .49 + .05 * Math.sin(i / c * Math.PI), .09, .74 + .1 * Math.sin(i / c * Math.PI), .03); }
+        put(span - .1, drive ? .76 : .74, .05, .05, .1, '#2b2e31'); } }
+    X.b.flat = null; X.m = was; return list; };
+  const over = (x, z, m = 0) => ways.some(s => { const a = x - s.x0, b = z - s.z0, k = a * s.dx + b * s.dz; return k > .1 && k < s.end && Math.abs(a * s.dz - b * s.dx) < s.hw + m; });
+  return { cut, over, gates, draw };
+}
 // dry stone walls: laid stones with dark gaps, and a row of stones on edge along the top
-export function walls(X, lines, tall, homeAt) {
+export function walls(X, lines, tall, homeAt, ways, beside) {
   const r = rng(91), done = []; X.b.flat = null; const was = X.m; X.m = new T.Matrix4();
-  for (const line of lines) for (const run of runs(line, 1.5, .24, homeAt)) for (let i = 1; i < run.length; i++) {
-    const [a, b] = run[i - 1], [c, d] = run[i], l = Math.hypot(c - a, d - b); if (l < .05) continue; const ry = Math.atan2(c - a, d - b), x = (a + c) / 2, z = (b + d) / 2, h = tall * (.94 + r() * .12), col = new T.Color('#b3aa95').multiplyScalar(.9 + r() * .2);
-    X.add(G.box, TR(x, h / 2 - .06, z, ry, .28, h + .12, l + .05), col, DRY); X.add(G.gable, TR(x, h - .01, z, ry + Math.PI / 2, l + .05, .19, .36), col.clone().multiplyScalar(1.06), COPE); done.push([a, b, c, d]);
+  for (const line of lines) for (const run of runs(line, 1.5, .24, homeAt).map(unkinked)) for (let i = 1; i < run.length; i++) {
+    const [a0, b0] = run[i - 1], [c0, d0] = run[i], h = tall * (.94 + r() * .12), col = new T.Color('#b3aa95').multiplyScalar(.9 + r() * .2); if (beside && doubled(a0, b0, c0, d0, beside)) continue;
+    for (const [a, b, c, d] of ways.cut(a0, b0, c0, d0)) { const l = Math.hypot(c - a, d - b); if (l < .05) continue; const ry = Math.atan2(c - a, d - b), x = (a + c) / 2, z = (b + d) / 2;
+      X.add(G.box, TR(x, h / 2 - .06, z, ry, .28, h + .12, l + .05), col, DRY); X.add(G.gable, TR(x, h - .01, z, ry + Math.PI / 2, l + .05, .19, .36), col.clone().multiplyScalar(1.06), COPE); done.push([a, b, c, d]); }
   }
   X.m = was; return done;
 }
-export function rails(solid, homeAt) {
-  for (const line of village.rails) for (const run of runs(line, 2.1, .3, homeAt)) run.forEach(([a, b], i) => { solid.add(G.box, TR(a, .4, b, .3, .11, .86, .11), '#7d6a55'); if (!i) return; const [c, d] = run[i - 1], l = Math.hypot(a - c, b - d); for (const y of [.34, .68]) solid.add(G.box, TR((a + c) / 2, y, (b + d) / 2, Math.atan2(a - c, b - d), .05, .08, l), '#8a7660'); });
+export function rails(solid, homeAt, ways) {
+  for (const line of village.rails) for (const run of runs(line, 2.1, .3, homeAt)) run.forEach(([a, b], i) => { if (!ways.over(a, b)) solid.add(G.box, TR(a, .4, b, .3, .11, .86, .11), '#7d6a55'); if (!i) return; const [c, d] = run[i - 1]; for (const [a_, b_, c_, d_] of ways.cut(a, b, c, d)) for (const y of [.34, .68]) solid.add(G.box, TR((a_ + c_) / 2, y, (b_ + d_) / 2, Math.atan2(a_ - c_, b_ - d_), .05, .08, Math.hypot(a_ - c_, b_ - d_)), '#8a7660'); });
 }
 export function hedges(homeAt, free) {
   const r = rng(92), out = []; for (const line of village.hedges) for (const run of runs(line, .6, .5, homeAt)) for (const [x, z] of run) if (!homeAt(x, z, .3) && free(x, z)) out.push({ x: x + (r() - .5) * .16, z: z + (r() - .5) * .16, r: .5 + r() * .18, w: false, hedge: true }); return out;
@@ -70,8 +105,8 @@ export function furnish(scene, { solid, info, homeAt, spare, put, flat, label, h
     const level = pondLevel(k) - .06; if (Math.hypot(cx - 15, cz - 76) > 160) continue; for (let i = 0, n = k ? 3 : 5; i < n; i++) { const g = duck(i % 3), rad = Math.min(...p.map(q => Math.hypot(q[0] - cx, q[1] - cz))) * .62; g.userData = { cx, cz, rad: rad * (.35 + .65 * i / n), a: i * 2.4, s: (.09 + r() * .08) * (i % 2 ? 1 : -1), level }; scene.add(g); info.ducks.push(g); } }
   // sheep, in small flocks out in the fields
   { const flock = []; info.sheep = []; for (let i = 0; i < 4000 && flock.length < 16; i++) { const x = M.X0 + 14 + r() * (M.SX - 28), z = M.Z0 + 14 + r() * (M.SZ - 28); if (near(x, z).d < 7 || homeAt(x, z, 8) || !spare(x, z, 7) || flock.some(f => Math.hypot(f[0] - x, f[1] - z) < 34)) continue; flock.push([x, z]); for (let k = 0, n = 4 + r() * 5 | 0; k < n; k++) { const a = r() * 6.28, d = 1.4 + r() * 5, X = x + Math.cos(a) * d, Z = z + Math.sin(a) * d; if (!spare(X, Z, 1) || info.sheep.some(s => Math.hypot(s[0] - X, s[1] - Z) < 1.5)) continue; info.sheep.push([X, Z]); sheep(S, X, Z, r() * 6.28, r() < .7, r() < .2 ? .7 : 1); } } }
-  // mud dropped by a tractor, from each field gate a little way down the lane. The brushes take it off
-  { const tyres = new Batch(), W = M.roads[11]; for (const [w, from, to] of [[M.roads[6], 20, 58], [W, 4, 34], [M.roads[5], 60, 92]]) { if (!w) continue; for (let s = from; s < Math.min(to, w.len - 3); s += .42) for (const o of [-.62, .62]) { const p = w.at(s, o + Math.sin(s * .13) * .3); for (const k of [-1, 1]) tyres.add(G.box, TR(p.x + p.dz * k * .1, .0665, p.z - p.dx * k * .1, Math.atan2(p.dx, p.dz) + k * .6, .34, .003, .15), '#5f4128'); } } if (tyres.m.size) { const o = tyres.mesh(mats.mud, false); o.geometry = drape(o.geometry.toNonIndexed()); o.renderOrder = 1; scene.add(o); } }
+  // gates into the fields, and mud on the lane from one to the next (see farm.js). The brushes take it off
+  Farm.furnish(scene, { solid, info, homeAt });
 }
 function duck(k) { const b = new Batch(), body = ['#8a7258', '#d9d4c8', '#7d6a55'][k]; b.add(G.ball, TR(0, .1, 0, 0, .3, .24, .52), body); b.add(G.ball, TR(0, .14, -.24, 0, .16, .12, .22, .5), k === 1 ? '#efeae0' : '#5b4a3a'); b.add(G.pole, TR(0, .24, .18, 0, .1, .2, .1), k ? body : '#2f6b4a'); b.add(G.ball, TR(0, .36, .2, 0, .17, .17, .19), k ? body : '#2f6b4a'); b.add(G.box, TR(0, .34, .32, 0, .08, .035, .12), '#e0a02c'); const g = new T.Group(); g.add(b.mesh()); return g; }
 function sheep(S, x, z, a, graze, k) { const m = TR(x, 0, z, a, k), A = (g, t, c) => S(g, m.clone().multiply(t), c), wool = '#e9e2d2'; A(G.ball, TR(0, .62, 0, 0, .62, .6, .98), wool); A(G.ball, TR(0, .7, -.22, 0, .56, .5, .5), '#efe9dc'); A(G.ball, TR(0, .72, .2, 0, .56, .5, .5), '#e3dbc9'); for (const u of [-.17, .17]) for (const v of [-.28, .28]) A(G.pole, TR(u, .2, v, 0, .09, .42, .09), '#3b342e'); const [y, f] = graze ? [.3, .62] : [.86, .56]; A(G.ball, TR(0, y, f, 0, .24, .26, .38, graze ? .9 : .25), '#3b342e'); for (const u of [-.15, .15]) A(G.ball, TR(u, y + .08, f - .06, 0, .14, .05, .08), '#4a423a'); }
@@ -85,7 +120,7 @@ export const rough = (x, z, lawns) => lawns.some(g => (g.x1 - g.x0) * (g.z1 - g.
 export function planting({ trees, bushes, houses, info, seen, data, homeAt, lampAt, treeTop, built, land }) {
   const r = rng(1213), pick = a => a[r() * a.length | 0], out = [], tuft = (x, z, k, c, y = k * .45, a = r() * 6.28) => out.push({ x, y, z, a, w: k * (1.3 + r() * .35), h: k * .86, d: k * (1.3 + r() * .35), c: new T.Color(c).multiplyScalar(.9 + r() * .22) });
   const B = 6, bins = new Map(), key = (x, z) => Math.floor(x / B) * 1000 + Math.floor(z / B), note = t => { const k = key(t.x, t.z); bins.has(k) || bins.set(k, []); bins.get(k).push(t); }, gap = (x, z) => { let d = B; for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const t of bins.get(key(x + a * B, z + b * B)) || []) d = Math.min(d, Math.hypot(t.x - x, t.z - z) - t.r); return d; };
-  const courts = [...village.bowls, ...village.tennis].map(q => [[q[0], q[1]], [q[2], q[3]], [q[4], q[5]], [q[6], q[7]]]), kept = [[info.sign, 3.4], [info.box, 2], [info.pubSign, 3.2], [info.bench, 2], [M.vanAt, 7], ...info.lamps.map(p => [p, 1.6]), ...lampAt.map(p => [p, 1.2]), ...(info.furniture || []).map(([, x, z]) => [[x, z], 1.5]), ...info.trampolines.map(t => [[t.x, t.z], t.R + .4]), ...(info.graves || []).map(p => [p, .5])].filter(k => k[0]);
+  const courts = [...village.bowls, ...village.tennis].map(q => [[q[0], q[1]], [q[2], q[3]], [q[4], q[5]], [q[6], q[7]]]), kept = [[info.sign, 3.4], [info.box, 2], [info.pubSign, 3.2], [info.bench, 2], [M.vanAt, 7], ...info.lamps.map(p => [p, 1.6]), ...lampAt.map(p => [p, 1.2]), ...(info.furniture || []).map(([, x, z]) => [[x, z], 1.5]), ...info.trampolines.map(t => [[t.x, t.z], t.R + .4]), ...(info.graves || []).map(p => [p, .5]), ...Farm.clear].filter(k => k[0]);
   const free = (x, z, m) => !homeAt(x, z, m) && !built(x, z, m) && !courts.some(q => M.inside(q, x, z)) && !kept.some(([p, d]) => Math.hypot(p[0] - x, p[1] - z) < d + m) && dug(x, z) < .02;
   // crowns as wide as the survey found them, but no wider than leaves the house beside them in the open
   const wide = new Map(seen.map(([x, z], i) => [Math.round(x * 10) * 1e5 + Math.round(z * 10), data.crowns[i]])); for (const t of trees) { if (t.sp !== 'x') continue; const w = wide.get(Math.round(t.x * 10) * 1e5 + Math.round(t.z * 10)); if (!w || t.k) continue; let k = Math.min(3.4, w * 1.08); while (k > t.r && homeAt(t.x, t.z, k * .55)) k -= .1; t.r = Math.max(t.r, k); }
@@ -110,6 +145,6 @@ export function planting({ trees, bushes, houses, info, seen, data, homeAt, lamp
       for (let y = .3, i = 0; y < tall; y += .42, i++) { const k = .46 - .06 * i + r() * .1; out.push({ x: X(a - e * r() * .12, b), y, z: Z(a - e * r() * .12, b), a: ry, w: k, h: k * .95, d: .22, c: new T.Color(c).multiplyScalar(.88 + r() * .26) }); } } }
   info.fruit = 0; for (const p of land) { const xs = p.map(q => q[0]), zs = p.map(q => q[1]), x0 = Math.min(...xs), x1 = Math.max(...xs), z0 = Math.min(...zs), z1 = Math.max(...zs); if ((x1 - x0) * (z1 - z0) > 2600) continue; let n = 1 + r() * 2 | 0; for (let i = 0; i < 14 && n; i++) { const x = x0 + r() * (x1 - x0), z = z0 + r() * (z1 - z0), k = .8 + r() * .35, d = near(x, z).d; if (d < 1.1 || d > 24 || !M.inside(p, x, z) || !free(x, z, k * .8) || gap(x, z) < k * .9) continue; add(x, z, k, 2.6 + r() * .9); info.fruit++; n--; } }
   // nothing made up may hide the front of the pub, the school, the Memorial Hall or the Hall's gates (see landmarks.js)
-  const hides = (x, z, m) => info.views.some(([a, b, d]) => Math.hypot(a - x, b - z) < d + m); for (let i = trees.length - 1; i >= first; i--) if (hides(trees[i].x, trees[i].z, trees[i].r * .7)) trees.splice(i, 1); for (let i = trees.length - 1; i >= 0; i--) if (info.steps && Math.abs(trees[i].x - info.steps[0]) < 2.2 && trees[i].z < info.steps[1] + 1 && trees[i].z > info.steps[1] - 7.5) trees.splice(i, 1); info.laneTrees = info.laneTrees.filter(t => trees.includes(t));
+  const views = [...info.views, ...Farm.entrances.map(e => [e.x, e.z + 1, 1.6])], hides = (x, z, m) => views.some(([a, b, d]) => Math.hypot(a - x, b - z) < d + m); for (let i = trees.length - 1; i >= first; i--) if (hides(trees[i].x, trees[i].z, trees[i].r * .7)) trees.splice(i, 1); for (let i = trees.length - 1; i >= 0; i--) if (info.steps && Math.abs(trees[i].x - info.steps[0]) < 2.2 && trees[i].z < info.steps[1] + 1 && trees[i].z > info.steps[1] - 7.5) trees.splice(i, 1); info.laneTrees = info.laneTrees.filter(t => trees.includes(t));
   return out.filter(t => !(info.steps && Math.hypot(t.x - info.steps[0], t.z - info.steps[1]) < 1.8) && (t.h < .55 || !hides(t.x, t.z, 0)));
 }
