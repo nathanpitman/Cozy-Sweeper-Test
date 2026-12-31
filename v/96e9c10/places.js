@@ -95,6 +95,7 @@ export const places = {
     words: 'cottage steeple chapel smithy creamery limestone trough stile orchard shepherd fleece tractor barley hayloft dovecote milepost quarry dale beck cowslip tearoom bunting skittle heather',
     sides: [], ends: ['W', 'r11'], calm: true, tracks: '', stream: '', outer: [], woods: [], canopies: '', singleTrees: [],
     power: [[-81.3, -50.9, 'hut', 1.22]],
+    shelters: [1],                                             // which bus stops have a shelter, counted in the order of `spots` in village.js (see busstops.js)
     playArea: '-13,116.5 -19,121 -17,128 -8,129 -5,121',
     // mud on the lanes from one field to the next: which road, then for each end how far along it, which side (1 is the left) and how far the way in leans along the road, in degrees
     trails: [[6, 74, -1, 0, 126, 1, 0], [10, 12, -1, -20, 56, -1, 10], [5, 87, -1, 20, 127, 1, 10]], tractor: [[1, 0], [2]],   // tractor: the lanes it comes in by and leaves by, either end of the main road, counted in outer
@@ -105,7 +106,7 @@ export const places = {
     signAt: [[294, 197], -1], box: [-13.8, 18.5],
     route: [[400, 253], [373, 235.2], [346, 216]],
     folk: [['E', 60, 1, 3.4], ['p4', 20, 1, .3], ['W', 30, 1, 3.4], ['r5', 60, 1, -.7], ['r9', 40, 1, .6], ['t1', 12, 1, .2], ['r11', 40, -1, -.7], ['r6', 90, 1, .6], ['r7', 30, 1, 3], ['r2', 90, -1, -2.6]],
-    cats: [['r9', 60, .5], ['r5', 128, -.4]],
+    ducks: [['r0', 241, .1, 0], ['r3', 101, .2, 1]],           // ducks sitting in the road instead of cats: which road, how far along, how far off the middle, which pond they make for
     finds: [['A curly ram’s horn', 'r6', 70, .6], ['A bowls player’s hat', 'r3', 48, -.8], ['A lost walking boot', 'E', 120, 1.1], ['A tiny brass bell', 'r2', 60, .8], ['A stripy school scarf', 'r9', 34, -.5], ['Somebody’s raffle prize', 'r4', 36, .9]],
     map: { x: [-168, 232], z: [-152, 156], turn: 0 },
     outro: { x: 30, z: 0, across: 215, up: 290, yaw: 0 },

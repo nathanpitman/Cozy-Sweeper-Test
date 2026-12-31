@@ -165,6 +165,12 @@ vec3 wSky=vec3(0.);
  float gli=pow(max(dot(nn,normalize(normalize((vec4(directionalLights[0].direction,0.)*viewMatrix).xyz)+v)),0.),240.);
  diffuseColor.rgb=mix(lv,vec3(.62,.66,.64),foam)+vec3(1.,.86,.62)*gli*2.2*(1.-on);}` }),
   grass: L({}, { ground: GRASS + 'diffuseColor.rgb=c;}' }),
+  // grass creeping over the edge of a road that has no kerb (see verge.js): r says how far in from the edge, g how far it may reach here. A crumble of dry earth lies along the front of it
+  verge: L({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }, { ground: `
+{vec2 e=diffuseColor.rg;vec2 k=vW.xz;float d=e.x*1.2-.4,big=vn(k*.42+17.),re=e.y*(.09+.5*big*big+(vn(k*2.3)-.5)*.3)+(vn(k*7.)-.5)*.1+(vn(k*19.)-.5)*.07*e.y,earth=e.y*(.05+.2*vn(k*1.3+5.));
+ if(d>re+earth+(vn(k*31.)-.5)*.08)discard;float soil=smoothstep(re-.05,re+.02,d+(vn(k*13.)-.5)*.08);
+` + GRASS + `
+ c=mix(c,vec3(.4,.37,.17)*(.7+.5*f),smoothstep(.3,.0,re-d)*.45*smoothstep(-.2,.0,d));diffuseColor.rgb=mix(c,vec3(.27,.2,.125)*(.65+.6*f),soil);}}` }),
 };
 mats.window.onBeforeCompile = (base => s => { base(s); s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance=vColor.rgb*uGlow*1.9;'); })(mats.window.onBeforeCompile);
 mats.window.customProgramCacheKey = () => 'window';
