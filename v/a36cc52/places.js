@@ -6,6 +6,7 @@
 // ways are named E and W (the main road's first and second part), r2, p0, t1 (road, path or track by number)
 export const places = {
   quintilis: {
+    greener: { borders: .3 },   // made-up planting on top of what the survey finds (see greenery.js)
     id: 'quintilis', name: 'Quintilis', town: 'Bracknell', key: 'quintilis-demo', centre: [235, 290],
     words: 'acorn birch conker maple hazel robin badger bramble willow pippin crumble teapot biscuit mitten puddle hedgehog rowan beech custard bobble bonfire toffee wellie pumpkin',
     sides: [1, 2, 1, 1, 2],                                    // which round each road belongs to, in the order of streets.js
@@ -32,6 +33,7 @@ export const places = {
     done: 'Both sides swept and the van’s nicely full.', fact: 'Quintilis is the old Roman name for July.', legend: 'Leaves still to sweep. Dashed paths aren’t tarmac, so they stay leafy.', sticker: 'Sweep both sides of Quintilis',
   },
   holbeck: {
+    greener: { greens: .5, borders: .45 },   // made-up planting on top of what the survey finds (see greenery.js)
     id: 'holbeck', name: 'Holbeck', town: 'Bracknell', key: 'holbeck-demo', centre: [222, -515],
     words: 'otter heron pebble lantern mushroom squirrel thistle clover marmalade muffin dumpling cobble barrow bobbin sparrow whistle kettle crumpet walnut sycamore blanket nettle parsnip scarf',
     sides: [1, 2, 1, 1, 1, 1, 2, 2, 2, 2],
@@ -56,6 +58,7 @@ export const places = {
   },
   // the square at the middle of Jennett's Park, and the lanes off it. ends: roads that carry on out of the map at their far end too. calm: no main road, so nothing drives by beyond the gates
   tawnyowl: {
+    greener: { greens: .3, verges: .75, borders: .45 },   // made-up planting on top of what the survey finds (see greenery.js)
     id: 'tawnyowl', name: 'Tawny Owl Square', town: 'Bracknell', key: 'tawnyowl-demo', centre: [-678, -1480],
     words: 'owlet falcon merlin plover siskin linnet wagtail swallow swift dunnock warbler lapwing kestrel puffin goshawk nuthatch jackdaw magpie curlew wren finch starling bullfinch goldcrest',
     sides: [1, 2, 1, 2, 2, 2, 2], ends: ['E', 'W'], calm: true,
@@ -86,6 +89,8 @@ export const places = {
     words: 'cottage steeple chapel smithy creamery limestone trough stile orchard shepherd fleece tractor barley hayloft dovecote milepost quarry dale beck cowslip tearoom bunting skittle heather',
     sides: [], ends: ['W', 'r11'], calm: true, tracks: '', stream: '', outer: [], woods: [], canopies: '', singleTrees: [],
     playArea: '-13,116.5 -19,121 -17,128 -8,129 -5,121',
+    // mud on the lanes from one field to the next: which road, then for each end how far along it, which side (1 is the left) and how far the way in leans along the road, in degrees
+    trails: [[6, 74, -1, 0, 126, 1, 0], [10, 12, -1, -20, 56, -1, 10], [5, 87, -1, 20, 127, 1, 10]], tractor: [[1, 0], [2]],   // tractor: the lanes it comes in by and leaves by, either end of the main road, counted in outer
     spots: [[70, 47, 6], [-78, -80, 7], [40, -198, 7], [300, 150, 6], [-190, 5, 6], [200, 204, 5], [186, -95, 6], [-60, 5, 5]],
     view: -.18,                                                // from the south, looking up the hill
     vanAt: [33.5, 111], waits: [4, 2, 1], parkedFrom: [140, 184], bridgeAt: null,

@@ -40,6 +40,8 @@ export class Audio {
     if (name === 'beep') { this.tone(587, t, .16, .16, 'triangle'); this.tone(784, t + .17, .24, .17, 'triangle'); }
     if (name === 'reply') { const a = 520 + Math.random() * 240; this.tone(a, t, .14, .05, 'sine', this.sfx, this.revS, a * 1.2); this.tone(a * 1.25, t + .15, .2, .05, 'sine', this.sfx, this.revS, a); }
     if (name === 'toot') { this.tone(392, t, .13, .07, 'triangle'); this.tone(392, t + .2, .16, .07, 'triangle'); }
+    if (name.startsWith('chug')) { const v = +name.split(':')[1]; this.tone(74, t, .1, .13 * v, 'triangle', this.sfx, null, 52); this.puff(t, .09, .07 * v, 420); }   // one beat of a tractor's engine
+    if (name === 'parp') { this.tone(247, t, .3, .07, 'triangle'); this.tone(311, t, .3, .05, 'triangle'); }
     if (name === 'woof') { this.tone(330, t, .11, .1, 'triangle', this.sfx, this.revS, 170); this.tone(350, t + .2, .12, .1, 'triangle', this.sfx, this.revS, 180); }
     if (name === 'mew') this.tone(620, t, .35, .04, 'triangle', this.sfx, this.revS, 480);
     if (name === 'whump') { this.puff(t, .5, .32, 300); this.tone(90, t, .3, .22, 'sine', this.sfx, null, 45); }
