@@ -25,8 +25,9 @@ class Kind {
   }
 }
 export class Grove {
-  constructor(scene, kinds) { this.kinds = kinds.map(([geo, mat, list]) => new Kind(scene, geo, mat, list)); }
+  constructor(scene, kinds) { this.kinds = kinds.map(([geo, mat, list, small]) => Object.assign(new Kind(scene, geo, mat, list), { small })); }   // small: too small to see from high above, where the shift ends
   look(camera, sun) {
+    const high = camera.position.y > 130; for (const k of this.kinds) if (k.small) k.plain.visible = k.shade.visible = !high;
     sides(camera); for (const k of this.kinds) k.pick(k.plain);
     sun.updateMatrixWorld(); sun.target.updateMatrixWorld(); sun.shadow.updateMatrices(sun); sides(sun.shadow.camera); for (const k of this.kinds) k.pick(k.shade);
   }

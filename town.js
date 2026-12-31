@@ -12,6 +12,7 @@ import * as tallQ from './heights.js';
 import * as tallH from './holbeck/heights.js';
 import * as tallT from './tawnyowl/heights.js';
 import * as tallP from './parwich/heights.js';
+import * as plantP from './parwich/planting.js';
 import * as drainsQ from './drains.js';
 import * as drainsH from './holbeck/drains.js';
 import * as drainsT from './tawnyowl/drains.js';
@@ -22,6 +23,7 @@ import { rise as up, drape, sheet } from './ground.js';
 import { Builder, BRICK, TILE, FELT } from './detail.js';
 import { Batch, G, TR, U, mats, ribbon, canopyGeo } from './gfx.js';
 import * as V from './village.js';
+import { landmark, inn } from './landmarks.js';
 import * as Water from './water.js';
 import { Grove } from './grove.js';
 import { car, paint, shade, looks } from './cars.js';
@@ -37,7 +39,7 @@ export function nameplate(x, z, ry) {
 }
 
 export function build(scene) {
-  const r = rng(1859), pick = a => a[r() * a.length | 0], solid = new Batch(44, true, true, true), win = new Batch(44, false, true, true), info = { chimneys: [], lamps: [], swing: null };
+  const r = rng(1859), pick = a => a[r() * a.length | 0], solid = new Batch(44, true, true, true), win = new Batch(44, false, true, true), info = { chimneys: [], lamps: [], views: [], swing: null };
   // ---------- trees: surveyed ones first, then fill woodland and the edges of the map
   const rings = l => l.map(rs => { const o = rs.map(a => { const p = []; for (let i = 0; i < a.length; i += 2) p.push([a[i], a[i + 1]]); return p; }); const xs = o[0].map(p => p[0]), zs = o[0].map(p => p[1]); return { o, x0: Math.min(...xs), x1: Math.max(...xs), z0: Math.min(...zs), z1: Math.max(...zs) }; }), within = (l, x, z) => l.some(g => x > g.x0 && x < g.x1 && z > g.z0 && z < g.z1 && g.o.reduce((a, p) => a !== inside(p, x, z), false)), lawns = rings([...green.grass, ...streets.verges]), paved = rings(streets.paved), copses = rings(green.copses), borders = rings(green.shrubs), hedges = rings(green.hedges), mown = (x, z) => within(lawns, x, z) && !within(copses, x, z), lampAt = [];
   const trees = [], add = (x, z, rad, kind) => { if (Math.abs(x) > (village ? 300 : 250) || near(x, z).d < .75 || within(paved, x, z)) return; for (const t of trees) if ((t.x - x) ** 2 + (t.z - z) ** 2 < (kind ? 6 : (t.r + rad) * .8)) return; trees.push({ x, z, r: rad, k: kind || 0 }); };
@@ -81,8 +83,11 @@ export function build(scene) {
   const paveTo = (x, z, dx, dz, hw, max, stop) => { for (let t = .2; t < max; t += .15) { let n = 0; for (const k of [-1, 0, 1]) { const a = x + dx * t + dz * k * hw, b = z + dz * t - dx * k * hw; if (hard(a, b)) n++; else if (stop(a, b)) return 0; } if (n === 3) return t + .1; } return 0; };
   const paving = new Batch(60), parked = [], yard = []; info.plots = []; info.fronts = []; info.bases = [];
   const X = new Builder(44);                                    // walls, roofs, windows and doors (see detail.js)
+  // the pub and the cottage on its end are drawn whole, from what they really look like (see inn in landmarks.js). What the loop below makes up for them goes into a set that is never shown, so all that comes after stays the same
+  const build = X, unseen = new Builder(44), special = new Set(); if (village) { const [, px, pz] = village.spots.find(s => s[0] === 'pub'), far = h => Math.hypot(h.x - px, h.z - pz), first = houses.filter(h => h.w * h.d > 13).reduce((a, b) => far(b) < far(a) ? b : a); special.add(first); houses.forEach(h => { if (h !== first && first.parts.some(p => Math.hypot(p.x - h.x, p.z - h.z) < 4)) special.add(h); }); inn(first, { X, win, info, scene, label }); }
   houses.forEach((h, i) => {
-    const m = TR(h.x, 0, h.z, Math.atan2(h.dx, h.dz)), A = (g, t, c) => solid.add(g, m.clone().multiply(t), c), W = (t, c) => win.add(G.box, m.clone().multiply(t), c), { wall, trim, roof } = styles[(h.b * 7) % 4], w = h.w, f = h.d / 2, garage = w < (place.narrow || 3.3) || h.d < 2.6 || w * h.d < 13;
+    const shown = !special.has(h), X = shown ? build : unseen;
+    const m = TR(h.x, 0, h.z, Math.atan2(h.dx, h.dz)), A = (g, t, c) => solid.add(g, m.clone().multiply(t), c), W = (t, c) => shown && win.add(G.box, m.clone().multiply(t), c), { wall, trim, roof } = styles[(h.b * 7) % 4], w = h.w, f = h.d / 2, garage = w < (place.narrow || 3.3) || h.d < 2.6 || w * h.d < 13;
     const at = (a, b) => [h.x + h.dz * a + h.dx * b, h.z - h.dx * a + h.dz * b];                                                     // house-relative to map
     // how far the walls come forward (dir 1) or back (dir -1) anywhere between two places across the house, extensions included
     const wallAt = (a0, a1, dir) => h.parts.reduce((m, p) => p.a - p.w / 2 < Math.max(a0, a1) && p.a + p.w / 2 > Math.min(a0, a1) ? Math.max(m, dir * p.b + p.d / 2) : m, f);
@@ -98,7 +103,7 @@ export function build(scene) {
     // extensions and second wings, measured like the rest: tall ones get a house roof, low ones a shallow one, and a low one facing the front is a garage
     let door = 0; for (const p of h.parts) { const tp = p.big ? Math.max(4.6, Math.min(top - .05, (p.top || 6) * .86)) : Math.max(1.95, Math.min(3.1, (p.top || 2.7) * .86)), rs = p.big ? Math.min(1.9, Math.min(p.w, p.d) * .33) : Math.min(.55, Math.min(p.w, p.d) * .16), e = tp - rs, garageHere = !p.big && !door && p.w > 1.7 && p.b + p.d / 2 > f + .5 && Math.abs(p.a) > w * .12;
       X.wing(p, e, rs, garageHere && Math.min(2.1, p.w * .78), shut); if (garageHere) door = 1; else if (p.b < 0 && p.d > .8) { W(TR(p.a, 1.15, p.b - p.d / 2 - .03, 0, p.w * .5, 1, .08), '#ffc56e'); } }
-    const cx = (h.k % 2 ? 1 : -1) * w * .3; if (h.ridge) { X.chimney(cx, hh + rise * .8, -.4); if (i % 4 === 0) info.chimneys.push(new T.Vector3(cx, base + hh + rise * .8 + 1.1, -.4).applyMatrix4(m)); }
+    const cx = (h.k % 2 ? 1 : -1) * w * .3; if (h.ridge) { X.chimney(cx, hh + rise * .8, -.4); if (i % 4 === 0 && shown) info.chimneys.push(new T.Vector3(cx, base + hh + rise * .8 + 1.1, -.4).applyMatrix4(m)); }
     const lit = r() < .85, gl = () => r() < .72 && lit ? pick(['#ffc56e', '#ffb65a', '#ffd48c']) : '#2b3440', ww = Math.min(1.35, w * .27), wx = w * .26, pane = () => { const c = gl(), n = i * 7 + ++rooms; return t => { room = n; W(t, c); room = 0; }; };
     // blocks of flats and three-storey homes have more of them, on every floor
     const nw = (place.anyDrive || village) && w > 7 ? Math.round(w / 2.6) : 0, xs = nw ? Array.from({ length: nw }, (_, k) => ((k + .5) / nw - .5) * w) : [-wx, wx];
@@ -109,7 +114,7 @@ export function build(scene) {
     X.door(dx, 1.0, 1.75, doors[(i * 5) % 6], pane(), ff); X.finish();
     // the front only gets what fits before the pavement; the back garden stops short of any path
     const ga = reach(dx - .95, dx + .95, 1, 9), q0 = sx * (-w / 2 + .1), q1 = dx - sx * 1.1, gb = reach(Math.min(q0, q1), Math.max(q0, q1), 1, 9), fg = wallAt(q0, q1, 1), plot = [];
-    if (ga > .55) { A(G.box, TR(dx, 1.95, ff + .3, 0, 1.3, .1, .6), roof); A(G.box, TR(dx, 1.87, ff + .28, 0, 1.22, .1, .54), '#efe9dc'); }
+    if (ga > .55 && shown) { A(G.box, TR(dx, 1.95, ff + .3, 0, 1.3, .1, .6), roof); A(G.box, TR(dx, 1.87, ff + .28, 0, 1.22, .1, .54), '#efe9dc'); }
     // paving always starts at the front face of the house, running in alongside a garage or porch that stands forward of it
     const toFace = v => { const c = v.dx * h.dx + v.dz * h.dz; return c < .5 ? 0 : Math.max(0, (v.x0 - h.x) * h.dx + (v.z0 - h.z) * h.dz - f) / c + .25; };
     const pad = place.drives && !drv && ga > 3.4; if (drv) { const e = Math.max(drv.l, paveTo(drv.x0, drv.z0, drv.dx, drv.dz, drv.hw, drv.l + 3, () => false)); const b = toFace(drv); strip(drv.x0 - drv.dx * b, drv.z0 - drv.dz * b, drv.x0 + drv.dx * e, drv.z0 + drv.dz * e, drv.hw, '#8f8378', .026); let own = 0; while (own < drv.l && ![-.8, .8].some(k => { const x = drv.x0 + drv.dx * own + drv.dz * k, z = drv.z0 + drv.dz * own - drv.dx * k, n = near(x, z); return n.d < .2 || within(paved, x, z); })) own += .2; if (own > 4 && r() < .62) parked.push({ m: TR(drv.x0 + drv.dx * 2.15, 0, drv.z0 + drv.dz * 2.15, Math.atan2(drv.dx, drv.dz) + (r() < .5 ? 0 : Math.PI), .92), c: paint[(i * 5) % 9] }); }
@@ -135,7 +140,7 @@ export function build(scene) {
   });
   // ---------- the big buildings: brick walls on their real outline, rows of windows, and a sign over the door
   info.homeAt_ = homeAt; for (const b of blocks) {
-    if (village) { V.landmark(b, { X, win, info }); continue; }
+    if (village) { landmark(b, { X, win, info }); continue; }
     const cx = (b.x0 + b.x1) / 2, cz = (b.z0 + b.z1) / 2, at = TR(cx, 0, cz), hs = b.P.map(p => up(...p)), base = Math.max(...hs), dig = base - Math.min(...hs) + .2, school = b.kind === 'school', small = b.x1 - b.x0 < 8, wall = school ? '#b98d6a' : b.kind === 'community' ? '#a86e54' : '#b07a5c', H = Math.max(small ? 2.2 : 3.6, b.top);
     solid.flat = win.flat = base;
     const prism = (y0, y1, grow, lid) => { const P = b.P.map((p, i) => { if (!grow) return [p[0] - cx, p[1] - cz]; const a = b.P[(i + b.P.length - 1) % b.P.length], c = b.P[(i + 1) % b.P.length], n = (u, v) => { const l = Math.hypot(v[0] - u[0], v[1] - u[1]) || 1; return [(v[1] - u[1]) / l, -(v[0] - u[0]) / l]; }, [e, f] = n(a, p), [g, h] = n(p, c), k = grow / Math.max(.4, 1 + e * g + f * h); return [p[0] - cx + (e + g) * k, p[1] - cz + (f + h) * k]; }), v = [], g = new T.BufferGeometry();
@@ -165,7 +170,7 @@ export function build(scene) {
   for (const [x, z, dx, dz, deep, w, d] of streets.bays || []) { if (r() < .45 && Math.hypot(x - M.vanAt[0], z - M.vanAt[1]) > 9) info.bays.push({ x: x + (deep ? dx * .12 : 0), z: z + (deep ? dz * .12 : 0), dx, dz, l: (deep ? d : w) / 2 + .1, w: (deep ? w : d) / 2 + .04, k: deep ? Math.min(.9, (d + .1) / 3.55) : .9 }) && parked.push({ m: TR(x + (deep ? dx * .12 : 0), 0, z + (deep ? dz * .12 : 0), Math.atan2(dx, dz) + (r() < .7 ? Math.PI : 0) + (r() - .5) * .05, deep ? Math.min(.9, (d + .1) / 3.55) : .9), c: paint[r() * 9 | 0], bay: 1 }); }
   parked.forEach(p => car(solid, p.m, p.c, looks(p.m.elements[12], p.m.elements[14]))); if (parked.length) scene.add(shade(parked.map(p => p.m)));
   // garden fences along the real plot edges, open at the front
-  info.fences = village ? V.walls(X, fences, .62, homeAt) : []; if (village) { V.walls(X, village.walls, .82, homeAt); V.rails(solid, homeAt); }
+  info.fences = village ? V.walls(X, fences, .62, homeAt) : []; if (village) { info.fieldWalls = V.walls(X, village.walls, .82, homeAt); V.rails(solid, homeAt); }
   if (!village) for (const q of fences) for (let i = 0; i + 3 < q.length; i += 2) { const dx = q[i + 2] - q[i], dz = q[i + 3] - q[i + 1], l = Math.hypot(dx, dz); if (l < .1) continue; const ry = Math.atan2(dx, dz), n = Math.ceil(l / 2); for (let k = 0; k < n; k++) { const x = q[i] + dx * (k + .5) / n, z = q[i + 1] + dz * (k + .5) / n; solid.add(G.box, TR(x, .46, z, ry, .08, 1, l / n + .06), (i >> 1) % 2 ? '#7c5b41' : '#84634a'); solid.add(G.box, TR(x, .98, z, ry, .13, .05, l / n + .06), '#6a4c36'); } info.fences.push([q[i], q[i + 1], q[i + 2], q[i + 3]]); }
 
   // ---------- fill the rest of the world with garden trees and hedges
@@ -200,8 +205,10 @@ export function build(scene) {
   const W = M.SX, HH = M.SZ, data = new Uint8Array(W * HH * 4), lit = new Float32Array(W * HH), cut = new Uint8Array(W * HH);
   for (let j = 0; j < HH; j++) for (let i = 0; i < W; i++) { const x = M.X0 + i + .5, z = M.Z0 + j + .5; cut[j * W + i] = mown(x, z) ? 1 : 0; lit[j * W + i] = cut[j * W + i] ? .1 : inWood(x, z) || within(copses, x, z) ? .82 : .06; }
   // big trees drop the most, and drop it furthest. m is the tree's measured height
-  for (const t of trees) { if (t.k) continue; const big = Math.min(1, (t.m || 5) / 18), R = t.r * (1.4 + big), much = .4 + .5 * big; for (let j = Math.floor(t.z - R - M.Z0); j <= t.z + R - M.Z0; j++) for (let i = Math.floor(t.x - R - M.X0); i <= t.x + R - M.X0; i++) if (i >= 0 && j >= 0 && i < W && j < HH) { const d = Math.hypot(M.X0 + i + .5 - t.x, M.Z0 + j + .5 - t.z) / R; if (d < 1) lit[j * W + i] = Math.min(.95, 1 - (1 - lit[j * W + i]) * (1 - (1 - d * d) * much)); } }
-  for (let j = 0; j < HH; j++) for (let i = 0; i < W; i++) { let s = 0, n = 0; for (const [a, b] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) { const x = i + a, y = j + b; if (x >= 0 && y >= 0 && x < W && y < HH) { s += lit[y * W + x]; n++; } } const k = (j * W + i) * 4, d = near(M.X0 + i + .5, M.Z0 + j + .5, M.drivable).d; data[k] = s / n * 255; data[k + 1] = cut[j * W + i] * 255; data[k + 2] = Math.max(0, Math.min(1, .5 - d * .6)) * 255; data[k + 3] = 255; }
+  const shed = (trees, lit) => { for (const t of trees) { if (t.k) continue; const big = Math.min(1, (t.m || 5) / 18), R = t.r * (1.4 + big), much = .4 + .5 * big; for (let j = Math.floor(t.z - R - M.Z0); j <= t.z + R - M.Z0; j++) for (let i = Math.floor(t.x - R - M.X0); i <= t.x + R - M.X0; i++) if (i >= 0 && j >= 0 && i < W && j < HH) { const d = Math.hypot(M.X0 + i + .5 - t.x, M.Z0 + j + .5 - t.z) / R; if (d < 1) lit[j * W + i] = Math.min(.95, 1 - (1 - lit[j * W + i]) * (1 - (1 - d * d) * much)); } } };
+  shed(trees, lit);
+  const soak = lit => { for (let j = 0; j < HH; j++) for (let i = 0; i < W; i++) { let s = 0, n = 0; for (const [a, b] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) { const x = i + a, y = j + b; if (x >= 0 && y >= 0 && x < W && y < HH) { s += lit[y * W + x]; n++; } } const k = (j * W + i) * 4, d = near(M.X0 + i + .5, M.Z0 + j + .5, M.drivable).d; data[k] = s / n * 255; data[k + 1] = cut[j * W + i] * 255; data[k + 2] = Math.max(0, Math.min(1, .5 - d * .6)) * 255; data[k + 3] = 255; } };
+  soak(lit);
   const map = new T.DataTexture(data, W, HH, T.RGBAFormat); map.magFilter = map.minFilter = T.LinearFilter; map.needsUpdate = true; U.uMap.value = map; info.litter = (x, z) => lit[Math.max(0, Math.min(HH - 1, Math.floor(z - M.Z0))) * W + Math.max(0, Math.min(W - 1, Math.floor(x - M.X0)))];
   info.tyres = tyres(homes); { const { dots, W, H } = info.tyres, t = new T.DataTexture(dots, W, H, 1028);   // 1028 is three.js’s RedFormat, which lib/three.js leaves out
     t.magFilter = t.minFilter = T.LinearFilter; t.needsUpdate = true; U.uTyre.value = t; }
@@ -283,6 +290,12 @@ export function build(scene) {
     const tx = label('GIVE WAY', 256, 224, (c, w, h, s) => { c.clearRect(0, 0, w, h); c.lineJoin = 'round'; c.beginPath(); c.moveTo(20, 20); c.lineTo(w - 20, 20); c.lineTo(w / 2, h - 16); c.closePath(); c.fillStyle = '#f7f4ea'; c.fill(); c.lineWidth = 30; c.strokeStyle = '#c4281f'; c.stroke(); c.fillStyle = '#1b1b1b'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = '700 27px Overpass, "Arial Narrow", Arial, sans-serif'; c.fillText('GIVE', w / 2, 68); c.fillText('WAY', w / 2, 98); });
     for (const k of [1, -1]) { const p = new T.Mesh(new T.PlaneGeometry(1.15, 1), new T.MeshLambertMaterial({ map: tx, alphaTest: .5 })); p.position.set(0, 1.75, k * .06); p.rotation.y = k > 0 ? 0 : Math.PI; p.castShadow = k > 0; o.add(p); } o.position.set(x, up(x, z), z); o.rotation.y = Math.atan2(g.dx, g.dz); scene.add(o); }   // both faces are printed, so it reads from where the camera stands
 
+  // a village is greener than its tallest trees: fuller crowns, gardens, lane trees and the woods round about (see planting in village.js). Added last, so nothing else moves and
+  // the leaves to sweep, which are laid by the first count of trees, stay where they were for anyone part way through
+  let extras = []; if (village) {
+    extras = V.planting({ trees, bushes, houses, info, seen: tall.others, data: { parwich: plantP }[place.id], homeAt, lampAt, treeTop, built: (x, z, m) => within(paved, x, z) || within(tarred, x, z) || onDrive(x, z, m) || onStrip(x, z, m) || isPlay(x, z), mown, land });
+    const lit2 = new Float32Array(W * HH); for (let j = 0; j < HH; j++) for (let i = 0; i < W; i++) { const x = M.X0 + i + .5, z = M.Z0 + j + .5, n = j * W + i; if (cut[n] && V.rough(x, z, lawns)) cut[n] = 0; lit2[n] = cut[n] ? .1 : inWood(x, z) || within(copses, x, z) ? .82 : .1; } shed(trees, lit2); soak(lit2); map.needsUpdate = true;
+  }
   // ---------- plant everything
   const cr = rng(5), broad = [canopyGeo(cr, 96, .92), canopyGeo(cr, 84, 1.12)], tuft = canopyGeo(cr, 34, .8), pineG = (() => { const b = new Batch(); [[1.0, 1.25, .1], [.8, 1.15, .85], [.58, 1.05, 1.55], [.36, .9, 2.2]].forEach(([w, h, y], i) => { const g = G.cone.clone(), p = g.attributes.position; for (let k = 0; k < p.count; k++) if (p.getY(k) < 0) { const a = Math.atan2(p.getX(k), p.getZ(k)), q = 1 + .18 * Math.sin(a * 6 + i); p.setX(k, p.getX(k) * q); p.setZ(k, p.getZ(k) * q); p.setY(k, p.getY(k) - .1 * Math.sin(a * 6 + i)); } g.computeVertexNormals(); b.add(g, TR(0, y + h / 2, 0, i, w * 2, h, w * 2), ['#5c7a4c', '#688757', '#769462', '#83a06d'][i]); }); return b.mesh().geometry; })(), trunkG = (() => { const g = new T.CylinderGeometry(.55, 1, 1, 7).toNonIndexed(); g.translate(0, .5, 0); g.setAttribute('color', new T.Float32BufferAttribute(new Float32Array(g.attributes.position.count * 3).fill(1), 3)); return g; })();
   const kinds = new Map(), into = (geo, mat, m, c) => { let q = kinds.get(geo); if (!q) kinds.set(geo, q = { geo, mat, l: [] }); m.elements[13] += up(m.elements[12], m.elements[14]) - Water.dug(m.elements[12], m.elements[14]); q.l.push([m, c]); }, gold = ['#f0a428', '#e8842a', '#d9622a', '#f2bb3c', '#c94f26', '#e0962f', '#b8b041', '#f5c851'], col = c => new T.Color(c).multiplyScalar(.92 + r() * .2);
@@ -299,8 +312,9 @@ export function build(scene) {
     if (t.r > 2 && !birch) into(broad[v], mats.canopy, TR(t.x + Math.cos(ry) * s * .72, mid - sy * .4, t.z + Math.sin(ry) * s * .72, ry, s * .62), col(c));
   }
   for (const b_ of bushes) { const b = Water.inWater(b_.x, b_.z, .5) ? { ...b_, ...Water.ashore(b_.x, b_.z, .7) } : b_; into(tuft, mats.canopy, TR(b.x, b.r * .45, b.z, r() * 6, b.r * 1.3, b.r, b.r * 1.3), col(pick(b.hedge ? ['#55702f', '#5f7a35'] : b.w ? ['#b5622c', '#9c5a2e', '#7f7a37', '#c07a35'] : ['#6d7d38', '#7c8a3f', '#a8683a']))); }
+  for (const e of extras) into(tuft, mats.canopy, TR(e.x, e.y, e.z, e.a, e.w, e.h, e.d), new T.Color(e.c));
   if (info.reeds?.length) { const g = Water.rushes(), q = rng(31), l = info.reeds.map(([x, z, y, k]) => [TR(x, y, z, q() * 6.28, k * (.85 + q() * .3), k, k), new T.Color('#fff').multiplyScalar(.85 + q() * .3)]); kinds.set(g, { geo: g, mat: mats.trunk, l }); }
-  info.grove = new Grove(scene, [...kinds.values()].map(q => [q.geo, q.mat, q.l]));
+  info.grove = new Grove(scene, [...kinds.values()].map(q => [q.geo, q.mat, q.l, village && q.geo === tuft]));
   info.trees = trees; info.lampAt = lampAt; info.houses = houses; info.homeAt = homeAt; info.surveyed = surveyed;
 
   // ---------- pools of lamplight

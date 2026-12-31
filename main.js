@@ -156,18 +156,29 @@ function start(hot, old) {
   const stick = { on: false, id: 0, ox: 0, oy: 0, x: 0, y: 0 }, keys = {}; let lastBeep = -9, now = 0;
   // the pad rests in a bottom corner; press it there, or press anywhere else and it comes to your thumb
   const PR = 46, padHome = () => ({ x: S.opts.left ? 92 : innerWidth - 92, y: innerHeight - 98 });
-  const drawPad = () => { const h = padHome(), x = stick.on ? stick.ox : h.x, y = stick.on ? stick.oy : h.y; $('pad').style.transform = `translate(${x}px,${y}px)`; $('knob').style.transform = `translate(${stick.x * PR}px,${stick.y * PR}px)`; $('pad').classList.toggle('on', stick.on); };
-  const aim = e => { let x = e.clientX - stick.ox, y = e.clientY - stick.oy; const d = Math.hypot(x, y); if (d > PR) { if (!stick.fixed) { stick.ox += x * (1 - PR / d); stick.oy += y * (1 - PR / d); } x *= PR / d; y *= PR / d; } stick.x = x / PR; stick.y = y / PR; };
-  canvas.addEventListener('pointerdown', e => { if (S.mode === 'arrive') { arr = Math.max(arr, .999); return; } if (stick.on) return; stick.on = true; stick.id = e.pointerId; stick.x = stick.y = 0; const c = padHome(); stick.fixed = Math.hypot(e.clientX - c.x, e.clientY - c.y) < 88; stick.ox = stick.fixed ? c.x : e.clientX; stick.oy = stick.fixed ? c.y : e.clientY; aim(e); try { canvas.setPointerCapture(e.pointerId); } catch {} e.preventDefault(); });
+  // let go and the knob springs back past the middle and settles; only then does a pad that was moved go home to its corner. The sweeper itself stops steering at once
+  const knob = { x: 0, y: 0, u: 0, v: 0, px: null, py: 0, t: 9 };
+  const drawPad = dt => {
+    const h = padHome(), K = knob; if (stick.on) { K.x = stick.x; K.y = stick.y; K.u = K.v = K.t = 0; K.px = stick.ox; K.py = stick.oy; }
+    else {
+      K.t += dt; if (calm) { K.x = K.y = K.u = K.v = 0; } else for (let i = 0, s = Math.min(dt, .05) / 4; i < 4; i++) { K.u += (-620 * K.x - 17 * K.u) * s; K.v += (-620 * K.y - 17 * K.v) * s; K.x += K.u * s; K.y += K.v * s; }
+      if (Math.abs(K.x) + Math.abs(K.y) + (Math.abs(K.u) + Math.abs(K.v)) / 25 < .004) K.x = K.y = K.u = K.v = 0;
+      if (calm || K.px === null) { K.px = h.x; K.py = h.y; } else if (K.t > .32) { const q = 1 - Math.exp(-dt * 13); K.px += (h.x - K.px) * q; K.py += (h.y - K.py) * q; if (Math.hypot(h.x - K.px, h.y - K.py) < .3) { K.px = h.x; K.py = h.y; } }
+    }
+    $('pad').style.transform = `translate(${K.px}px,${K.py}px)`; $('knob').style.transform = `translate(${K.x * PR}px,${K.y * PR}px)`; $('pad').classList.toggle('on', stick.on || K.t < .32);
+  };
+  const aim = e => { let x = e.clientX - stick.ox, y = e.clientY - stick.oy; const d = Math.hypot(x, y); if (d > PR) { x *= PR / d; y *= PR / d; } stick.x = x / PR; stick.y = y / PR; };   // the pad stays where it was put, however far the thumb goes
+  canvas.addEventListener('pointerdown', e => { if (S.mode === 'arrive') { arr = Math.max(arr, .999); return; } if (stick.on) return; stick.on = true; stick.id = e.pointerId; stick.x = stick.y = 0; const c = padHome(); const near = Math.hypot(e.clientX - c.x, e.clientY - c.y) < 88; stick.ox = near ? c.x : e.clientX; stick.oy = near ? c.y : e.clientY; aim(e); try { canvas.setPointerCapture(e.pointerId); } catch {} e.preventDefault(); });
   canvas.addEventListener('pointermove', e => { if (stick.on && e.pointerId === stick.id) aim(e); });
   for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) canvas.addEventListener(t, e => { if (e.pointerId === stick.id) { stick.on = false; stick.x = stick.y = 0; } });
   const KEYS = { ArrowUp: 'u', KeyW: 'u', ArrowDown: 'd', KeyS: 'd', ArrowLeft: 'l', KeyA: 'l', ArrowRight: 'r', KeyD: 'r' };
   addEventListener('keydown', e => { if (KEYS[e.code]) { keys[KEYS[e.code]] = 1; if (S.mode === 'play' && !paused()) e.preventDefault(); } if (e.code === 'Space' && S.mode === 'play' && !e.repeat && !paused()) { e.preventDefault(); beep(); } if (e.code === 'Escape' && paused()) show('menu', false); });
   addEventListener('keyup', e => { if (KEYS[e.code]) keys[KEYS[e.code]] = 0; }); addEventListener('blur', () => { for (const k in keys) keys[k] = 0; stick.on = false; stick.x = stick.y = 0; });
-  const beep = () => { audio.start(); if (now - lastBeep < .45) return; lastBeep = now; audio.do('beep'); if (team.on) team.beep(); $('beep').animate?.([{ transform: 'scale(.9)' }, { transform: 'scale(1)' }], 220); let k = 0;
+  let held = false; const push = v => $('beep').classList.toggle('down', v);   // the horn sits down for as long as it is held
+  const beep = () => { audio.start(); if (now - lastBeep < .45) return; lastBeep = now; audio.do('beep'); if (team.on) team.beep(); push(true); if (!held) setTimeout(() => push(held), 140); let k = 0;
     for (const q of folk) { const d = Math.hypot(q.x - P.x, q.z - P.z); if (d < 13) { q.wave = 2.6 + Math.random(); if (k++ < 2) { say(q, S.dusk > .55 ? EVE[lineI++ % EVE.length] : LINES[lineI++ % LINES.length]); setTimeout(() => audio.do(q.dog ? 'woof' : 'reply'), 420 + k * 160); } if (!q.said) { q.said = true; S.waves++; tally('waves'); } } }
     if (mover.on && Math.hypot(mover.m.position.x - P.x, mover.m.position.z - P.z) < 14) setTimeout(() => audio.do('toot'), 500); };
-  $('beep').addEventListener('pointerdown', e => { e.preventDefault(); beep(); }); $('beep').addEventListener('click', e => { if (e.detail === 0) beep(); });
+  $('beep').addEventListener('pointerdown', e => { e.preventDefault(); held = true; push(true); beep(); }); for (const t of ['pointerup', 'pointercancel', 'pointerleave']) $('beep').addEventListener(t, () => { if (held) { held = false; setTimeout(() => push(held), 70); } }); $('beep').addEventListener('click', e => { if (e.detail === 0) beep(); });
 
   // ------------------------------------------------ flow: title, arrival, shift, home
   let arr = 0, out = 0, tip = 0, clunk = 0, news = false, leafy = false; const atVan = () => { if (team.on && team.slot === 'B') { const p = E.at(vs - 5.5, 1.0); return { x: p.x, z: p.z, a: Math.PI }; } return { x: ring.position.x, z: ring.position.z, a: Math.PI }; };
@@ -386,7 +397,7 @@ function start(hot, old) {
     // the guide: towards the van when full, otherwise towards the next leafy patch
     let show_ = 0; if (S.mode === 'play' && !tip) { const toVan = S.hop >= CAP || both(), f = toVan ? vanF : leafF; if (f && (toVan || clear > 1.1)) { const g = along(f, 7); if (g.d > 4) { show_ = 1; const a = Math.atan2(g.x - P.x, g.z - P.z); arrow.a = arrow.a === undefined ? a : wrap(arrow.a + wrap(a - arrow.a) * Math.min(1, dt * 6)); } } arrow.material.color.set(toVan ? '#fff6dc' : '#ffb02e'); } arrow.material.opacity = damp(arrow.material.opacity, show_ * .95, 5, dt); arrow.visible = arrow.material.opacity > .02; if (arrow.a !== undefined) { const r = 3.5 + Math.sin(now * 4) * .16; seat(arrow, P.x + Math.sin(arrow.a) * r, .5, P.z + Math.cos(arrow.a) * r, arrow.a); }
     ring.material.opacity = damp(ring.material.opacity, S.mode === 'play' && !tip && (S.hop > CAP * .45 || both()) ? .55 + Math.sin(now * 3) * .25 : 0, 4, dt); ring.visible = ring.material.opacity > .02;
-    look(dt); drawPad(); mini.draw(dt); nextUp(dt);
+    look(dt); drawPad(dt); mini.draw(dt); nextUp(dt);
     const wd = Math.hypot(P.x - town.bridge.x, P.z - town.bridge.z); audio.frame(dt, { speed: clamp(P.v / 6) + clamp((P.v - SPEED) / 6), brush: P.brush, engine: S.mode === 'play' && !paused() ? 1 : S.mode === 'arrive' ? .7 : S.mode === 'outro' && out < 4 + lag() ? .7 : 0, leaves: ate, kerb: P.kerb, water: clamp(1 - wd / 16), dusk: S.dusk });
     for (const b of bubbles) { if (b.t <= 0) continue; b.t -= dt; if (b.t <= 0) { b.el.classList.remove('on'); continue; } v3.set(b.q.x, 2.5 + rise(b.q.x, b.q.z), b.q.z).project(camera); b.el.style.transform = `translate(${clamp((v3.x * .5 + .5) * innerWidth, 90, innerWidth - 90)}px,${(.5 - v3.y * .5) * innerHeight}px) translate(-50%,-100%)`; }
   }
