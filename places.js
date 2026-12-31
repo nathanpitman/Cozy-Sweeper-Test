@@ -107,6 +107,8 @@ export const places = {
 const CHOICE = 'cozy-street-demo';
 // where what the player has earned for their sweeper is kept (see kit.js)
 export const KIT = 'cozy-kit-demo';
+// and where the running totals are kept (see stats.js)
+export const STATS = 'cozy-stats-demo';
 // words are what codes for sweeping with a friend are made from (maple27). Each street has its own, so a code always says which street it is for: never use one twice, and keep to 4 to 9 letters
 // which street a code to sweep with a friend belongs to, if it is a code at all
 export const codeFor = c => { const m = /^([a-z]+)\d\d(\d\d)?$/.exec(c); return m ? Object.values(places).find(p => p.words.split(' ').includes(m[1])) : undefined; };
