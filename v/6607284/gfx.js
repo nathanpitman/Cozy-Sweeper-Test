@@ -1,0 +1,236 @@
+import * as T from './lib/three.js';
+import { X0, Z0, SX, SZ } from './map.js';
+import { rise, riseMap, RISE } from './ground.js';
+
+// uniforms shared by every material
+export const U = {
+  uTime: { value: 0 }, uP: { value: new T.Vector3(0, -99, 0) }, uMap: { value: null }, uTrail: { value: null }, uTyre: { value: null },
+  uRise: { value: riseMap() }, uGlow: { value: 0 }, uFadeOn: { value: 1 }, uLamp: { value: 0 },
+};
+const NOISE = `
+uniform float uTime,uFadeOn,uGlow; uniform vec3 uP; uniform sampler2D uMap,uTrail,uTyre; varying vec3 vW;varying float vH;
+float h1(vec2 p){p=fract(p*vec2(.1031,.1030));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x);}
+vec2 h2(vec2 p){vec3 q=fract(vec3(p.xyx)*vec3(.1031,.1030,.0973));q+=dot(q,q.yzx+33.33);return fract((q.xx+q.yz)*q.zy);}
+float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h1(i),h1(i+vec2(1,0)),f.x),mix(h1(i+vec2(0,1)),h1(i+vec2(1,1)),f.x),f.y);}
+vec2 wuv(vec2 p){return (p-vec2(${X0.toFixed(1)},${Z0.toFixed(1)}))/vec2(${SX.toFixed(1)},${SZ.toFixed(1)});}
+float bay(vec2 p){ivec2 i=ivec2(mod(p,4.));int m[16]=int[16](0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5);return (float(m[i.x+i.y*4])+.5)/16.;}
+vec3 leafy(vec3 c,vec2 p,float amt,float sc){            // painted leaf litter, one leaf per cell
+  vec2 q=p*sc,i=floor(q),f=fract(q)-.5;vec2 r=h2(i);float a=r.x*6.28;f+=(r-.5)*.35;
+  f=mat2(cos(a),-sin(a),sin(a),cos(a))*f;float e=length(f*vec2(1.5,2.9));
+  vec3 lc=mix(vec3(.62,.24,.06),vec3(.86,.52,.12),r.y);lc=mix(lc,vec3(.42,.2,.09),step(.75,fract(r.x*7.)));
+  return mix(c,lc*(.75+.45*fract(r.y*9.)),step(e,.62)*step(fract(r.x*13.+r.y),amt));}
+`;
+const FADE = `
+{vec3 d=vW-cameraPosition;if(d.y<-.01&&vH>.7&&uFadeOn>.0){vec3 g=cameraPosition+d*((cameraPosition.y-uP.y)/-d.y);
+ float ds=distance(g.xz,uP.xz),rd=texture2D(uMap,wuv(g.xz)).b;
+ float k=max(smoothstep(17.,7.,ds)*smoothstep(.25,.7,rd),smoothstep(5.,2.6,ds))*smoothstep(.7,1.6,vH)*uFadeOn;
+ if(k*1.04>bay(gl_FragCoord.xy))discard;}}
+`;
+export function hook(mat, { fade, sway, ground, det } = {}) {
+  mat.onBeforeCompile = s => {
+    Object.assign(s.uniforms, U);
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float uTime;varying vec3 vW;varying float vH;' + (fade || sway ? RISE : '') + (det ? 'attribute vec3 det;varying vec3 vD;varying vec3 vN;' : ''))
+      .replace('#include <project_vertex>', `
+vec4 wq=vec4(transformed,1.);
+#ifdef USE_INSTANCING
+wq=instanceMatrix*wq;
+#endif
+${det ? 'vD=vec3(det.x,det.yz/256.);vN=mat3(modelMatrix)*normal;' : ''}wq=modelMatrix*wq;vW=wq.xyz;vH=${fade || sway ? 'wq.y-lie(wq.xz)' : '0.'};
+${sway ? 'float sw=smoothstep(.8,6.,vH)*.16;vec2 wv=vec2(sin(uTime*.9+vW.x*.35+vW.z*.2),cos(uTime*.7+vW.z*.3))*sw+sin(uTime*2.7+vW.xz*2.1)*sw*.25;transformed.xz+=wv*.35;' : ''}
+#include <project_vertex>`);
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + NOISE + (det ? 'varying vec3 vD;varying vec3 vN;' : ''))
+      .replace('#include <color_fragment>', '#include <color_fragment>\n' + (fade ? FADE : '') + (ground || ''));
+  };
+  mat.customProgramCacheKey = () => [fade, sway, ground, det].join('|');
+  return mat;
+}
+const GRASS = `
+{vec2 p=vW.xz;vec4 m=texture2D(uMap,wuv(p));float n=vn(p*.35),f=vn(p*7.)*.6+vn(p*19.)*.4;
+ vec3 lawn=mix(vec3(.26,.34,.115),vec3(.36,.4,.14),n)*(.72+.5*f);
+ float st=smoothstep(-.25,.25,sin((p.x*.55+p.y*.83)*2.4));lawn=mix(lawn,mix(vec3(.33,.43,.14),vec3(.42,.5,.19),st)*(.78+.38*f),m.g*.85);
+ vec3 floor_=mix(vec3(.3,.18,.085),vec3(.42,.24,.09),n)*(.7+.5*f);
+ vec3 c=mix(lawn,floor_,smoothstep(.35,.75,m.r+(f-.5)*.3));
+ float a=clamp(m.r*.85+.05,0.,.85);c=leafy(c,p,a,3.2);c=leafy(c,p+5.3,a*.9,4.4);c=leafy(c,p+11.9,a*.8,5.9);`;
+const L = (o, h) => hook(new T.MeshLambertMaterial(o), h);
+export const mats = {
+  solid: L({ vertexColors: true }, { fade: true }),
+  // houses built by detail.js. vD is what the surface is, the height above the house's floor, and how far below the eaves it is
+  house: L({ vertexColors: true }, { fade: true, det: true, ground: `
+{vec3 n=normalize(vN);float hl=max(length(n.xz),.05),K=vD.x;vec2 q=vec2(dot(vW.xz,vec2(n.z,-n.x)/hl),vD.y),w=vec2(fwidth(q.x),fwidth(vW.y));vec3 c=diffuseColor.rgb;   // w: size of a pixel on the wall, so a pattern fades out before it gets too fine to draw
+ if(K>10.5){float a=1.-smoothstep(.05,.14,w.x),i=floor(q.x/.17+h1(vec2(3.,floor(q.x)))*.3),f=abs(fract(q.x/.17)-.5);c*=mix(1.,.72+.5*h1(vec2(i,5.)),a)*(1.-.6*smoothstep(.34,.48,f)*a)*(.84+.3*vn(vW.xz*3.));}
+ else if(K>9.5){float a=1.-smoothstep(.08,.26,w.y),i=floor(q.y/.34),f=fract(q.y/.34);c*=mix(1.,(.88+.24*h1(vec2(i,8.)))*(1.-.4*smoothstep(.88,.97,f)),a)*(.88+.22*vn(q*3.));}
+ else if(K>7.5){bool dry=K>8.5;vec2 s=dry?vec2(.34,.15):vec2(.46,.21);float row=floor(q.y/s.y+.22*vn(vec2(q.x*1.7,floor(q.y/s.y))));float k=.72+.56*h1(vec2(row,2.));vec2 g=vec2(q.x/(s.x*k)+h1(vec2(row,6.))*5.,q.y/s.y+.22*vn(vec2(q.x*1.7,row))),a=1.-smoothstep(s*.25,s*.8,w),f=abs(fract(g)-.5),r=h2(floor(g)+4.);float m=max(smoothstep(.4,.49,f.x+.05*vn(q*9.)),smoothstep(.34,.48,f.y+.06*vn(q*7.)))*a.x*a.y;
+  vec3 b=c*(.78+.4*r.x);b=mix(b,c*vec3(1.1,1.,.82),step(.7,r.y)*.8);b=mix(b,c*vec3(.78,.8,.86),step(r.y,.2)*.8);c=mix(c,b,a.x*a.y);c=mix(c,dry?c*.32:c*1.1+vec3(.05,.045,.035),m*(dry?.85:.6));c*=.84+.3*vn(q*.9)*1.1;if(dry)c=mix(c,c*vec3(.72,.86,.5),smoothstep(.55,.8,vn(q*1.3+20.))*.6);}
+ else if(K>6.5)c*=(.78+.3*vn(vW.xz*.7)+.14*vn(vW.xz*6.))*(1.-.16*smoothstep(.6,.75,vn(vW.xz*.35+9.)));
+ else if(K<1.5||K>5.5){vec2 s=K>5.5?vec2(.1,.4):vec2(.3,.115),a=1.-smoothstep(s*.25,s*.8,w);float row=K>5.5?0.:floor(q.y/s.y);vec2 g=vec2(q.x/s.x+mod(row,2.)*.5,q.y/s.y),f=abs(fract(g)-.5)*s,r=h2(floor(g)+7.),e=s*.5-.013,m=smoothstep(e-w,e+w*.3,f)*a;
+  vec3 b=c*(.76+.42*r.x);b=mix(b,c*vec3(.68,.62,.68),step(.9,r.y)*.7);b=mix(b,c*vec3(1.22,1.02,.86),step(r.y,.12)*.7);
+  c=mix(mix(c,b,a.x*a.y),c*.55+vec3(.2,.17,.13),max(m.x,K>5.5?0.:m.y)*.62);c*=.9+.2*vn(vec2(q.x,q.y*1.4)*.8);}
+ else if(K<3.5){float up=K<2.5?vW.y/hl:q.y;if(K<2.5)w.y/=hl;vec2 s=K<2.5?vec2(.25,.27):vec2(.17,.2),a=1.-smoothstep(s*.25,s*.8,w);float row=floor(up/s.y);vec2 g=vec2(q.x/s.x+mod(row,2.)*.5,up/s.y),f=fract(g),r=h2(floor(g)+3.);
+  float lip=smoothstep(.62,1.,f.y),j=smoothstep(.45-w.x/s.x*.5,.5,abs(f.x-.5));
+  c*=mix(1.,.8+.34*r.x,a.x*a.y)*mix(1.,1.08-.5*lip,a.y)*(1.-.32*j*a.x);c=mix(c,c*vec3(1.25,1.,.82),step(.86,r.y)*.6*a.x*a.y);c*=.84+.32*vn(vW.xz*.9+vW.y);}
+ else if(K<4.5){float f=fract(q.y/.2);c*=mix(1.,(1.05-.38*smoothstep(.8,1.,f))*(.95+.1*h1(vec2(floor(q.y/.2),3.))),1.-smoothstep(.05,.16,w.y));}
+ if(((K>2.5||K<1.5)&&K<6.5)||(K>7.5&&K<8.5)||(K>9.5&&K<10.5)){c*=(.52+.48*smoothstep(-.15,.9,vD.y))*(.5+.5*smoothstep(.0,.85,vD.z));}
+ diffuseColor.rgb=c;}` }),
+  toy: L({ vertexColors: true }),                                                     // things that never dissolve
+  window: L({ vertexColors: true, emissive: 0xffffff }, { fade: true }),
+  // house windows: dark glass that catches the sky, and a warm light behind the ones with someone in, each coming on at its own moment as it gets dark. vD is that moment (1 to 100), then height, then how far below the top of the pane
+  glass: L({ vertexColors: true, emissive: 0xffffff }, { fade: true, det: true, ground: `
+float gOn=step(.3,vColor.r)*smoothstep(-.05,.05,uGlow-.1-.0072*vD.x);vec3 gWarm;
+{vec2 t=vec2(vN.z,-vN.x);float u=dot(vW.xz,t),c=dot(cameraPosition.xz,t)*.06,s=vn(vec2((u+vW.y*.7)*1.1+c,vD.x))*.65+vn(vec2((u+vW.y*.7)*3.1+c*2.,vD.x+7.))*.35,lip=smoothstep(-.02,.32,vD.z);
+ vec3 glass=mix(vec3(.022,.032,.045),vec3(.17,.235,.3),smoothstep(.38,.72,s)*(.45+.55*smoothstep(1.1,.0,vD.z)))*(.45+.55*lip);
+ gWarm=mix(vec3(1.,.5,.17),vec3(1.,.62,.28),fract(vD.x*.37))*(.62+.3*vn(vec2(u*1.7,vW.y*1.3+vD.x)))*(.7+.3*lip);
+ diffuseColor.rgb=mix(glass,gWarm*.3,gOn);}` }),
+  canopy: null, trunk: L({ vertexColors: true }, { fade: true, sway: true }),
+  leaf: L({ side: T.DoubleSide }, {}),
+  asphalt: L({}, { ground: `
+{vec2 p=vW.xz;float sw=smoothstep(.15,.8,texture2D(uTrail,wuv(p)).r+(vn(p*5.)-.5)*.35);
+ float g=vn(p*22.)*.5+vn(p*57.)*.5,b=vn(p*.6);
+ vec3 dirty=vec3(.235,.205,.185)*(.8+.32*g+.2*b);float ty=texture2D(uTyre,wuv(p)).r;dirty*=1.-.13*ty;dirty=leafy(dirty,p,.2*(1.-.9*ty),4.6);dirty=leafy(dirty,p+3.7,.16*(1.-.9*ty),6.5);   // thin where the wheels run
+ vec3 clean=vec3(.125,.134,.158)*(.8+.32*g+.2*b);
+ diffuseColor.rgb=mix(dirty,clean,sw);}` }),
+  tarpath: L({}, { ground: `
+{vec2 p=vW.xz;float sw=smoothstep(.15,.8,texture2D(uTrail,wuv(p)).r+(vn(p*5.)-.5)*.35);float g=vn(p*22.)*.5+vn(p*57.)*.5;
+ vec3 dirty=leafy(vec3(.27,.235,.21)*(.82+.32*g),p,.24,5.);
+ diffuseColor.rgb=mix(dirty,vec3(.17,.172,.19)*(.8+.35*g),sw);}` }),
+  // pale paving slabs you can sweep: the middle of Tawny Owl Square
+  slabs: L({}, { ground: `
+{vec2 p=vW.xz;float sw=smoothstep(.15,.8,texture2D(uTrail,wuv(p)).r+(vn(p*5.)-.5)*.35);vec2 q=mat2(.958,-.287,.287,.958)*p*1.15;q.x+=.5*mod(floor(q.y),2.);vec2 f=abs(fract(q)-.5);float j=smoothstep(.455,.49,max(f.x,f.y)),g=vn(p*22.)*.5+vn(p*57.)*.5;
+ vec3 slab=mix(vec3(.52,.45,.37),vec3(.46,.37,.3),h1(floor(q)))*(.84+.3*g);slab=mix(slab,slab*.62,j);
+ vec3 dirty=leafy(leafy(slab*.72,p,.2,4.6),p+3.7,.14,6.5);diffuseColor.rgb=mix(dirty,slab*1.06,sw);}` }),
+  track: L({}, { ground: `
+{vec2 p=vW.xz;float g=vn(p*9.)*.5+vn(p*31.)*.5;diffuseColor.rgb=leafy(leafy(vec3(.47,.35,.235)*(.72+.45*g),p,.34,4.),p+9.1,.3,5.5);}` }),
+  paving: L({ vertexColors: true }, { ground: `
+{vec2 p=vW.xz;diffuseColor.rgb*=.86+.2*vn(p*14.)+.1*vn(p*1.1);diffuseColor.rgb=leafy(diffuseColor.rgb,p,.045,4.5);}` }),
+  puddle: L({ vertexColors: true, transparent: true }, { ground: `
+{vec2 p=vW.xz;float k=vColor.r*1.25-.3-vColor.g-(vn(p*1.9)-.5)*.4;if(k<0.)discard;float w=vn(p*3.+vec2(uTime*.25,0.))+vn(p*6.-vec2(0.,uTime*.35))*.5;
+ diffuseColor=vec4(mix(vec3(.1,.16,.23),vec3(.34,.46,.58),smoothstep(.45,1.2,w)),.55+.4*smoothstep(0.,.2,k));diffuseColor.rgb+=vec3(.7,.6,.45)*smoothstep(1.2,1.34,w);}` }),
+  // tyre marks of mud on a lane, gone once the brushes have been over
+  mud: L({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }, { ground: `
+{vec2 p=vW.xz;float sw=smoothstep(.15,.8,texture2D(uTrail,wuv(p)).r+(vn(p*5.)-.5)*.35);if(sw*1.1+vn(p*4.)*.55>.62)discard;diffuseColor.rgb*=.8+.4*vn(p*16.);}` }),
+  // the banks and beds of streams and ponds (see water.js): the same grass, worn to earth where it is dug, wet and pebbly by the water. vColor is how deep it is dug, how high above the water, and how flat it is
+  bank: L({ vertexColors: true }, { ground: GRASS + `
+ float dg=vColor.r,up=vColor.g,e=(n-.5)*.16+(f-.5)*.22,bare=smoothstep(.13,.34,dg+e)*(1.-.5*smoothstep(.55,.9,vn(p*1.7+4.))*step(.12,up));
+ vec3 earth=mix(vec3(.235,.15,.08),vec3(.36,.25,.14),f)*(.75+.5*vn(p*3.1));earth*=1.-.14*smoothstep(.0,1.,abs(fract(vW.y*5.+vn(p*2.)*1.5)-.5)*2.)*smoothstep(.95,.7,vColor.b);
+ vec2 q=p*4.6,i=floor(q),g=fract(q)-.5,r=h2(i);float sn=1.-smoothstep(.16+.2*r.x,.24+.22*r.x,length(g+(r-.5)*.4));vec3 peb=mix(vec3(.4,.36,.29),vec3(.25,.23,.21),r.y)*(.7+.5*r.x);
+ earth=mix(earth,peb,sn*step(r.y*.9,.62)*smoothstep(.2,.02,up+e*.4));
+ c=mix(c,earth,bare);c=leafy(c,p+2.3,.2*bare,4.1);c*=mix(1.,.52,smoothstep(.13,.0,up+e*.25))*(1.-.22*smoothstep(.1,.7,dg));diffuseColor.rgb=c;}` }),
+  // vColor is the depth, how fast it runs, and 1 for a pond. vD is how far along the stream and how far across
+  water: L({ vertexColors: true, emissive: 0xffffff }, { det: true, ground: `
+vec3 wSky=vec3(0.);
+{vec2 p=vW.xz;float deep=max(vColor.r,0.),run=vColor.g,still=vColor.b;vec2 F=vec2(vD.x,vD.y),q=F-vec2(uTime*run*.62,0.);
+ // ripples: the slope of three layers of waves, long ones along a stream, wind ripples on a pond
+ vec2 a=mix(vec2(1.5,3.4),vec2(1.5,1.9),still),d1=mix(vec2(0.),vec2(uTime*.32,uTime*.21),still),d2=mix(vec2(uTime*.5*run,uTime*.12),vec2(-uTime*.27,uTime*.38),still);const vec2 e=vec2(.09,0.);
+ vec2 A=q*a+d1,B=q*a*2.3+d2+7.,D=p*7.+vec2(uTime*.9,-uTime*.7);float ha=vn(A),hb=vn(B),hd=vn(D);
+ vec2 sl=(vec2(vn(A+e)-ha,vn(A+e.yx)-ha)+.62*vec2(vn(B+e)-hb,vn(B+e.yx)-hb)+.3*vec2(vn(D+e)-hd,vn(D+e.yx)-hd))/e.x*mix(.15+.07*run,.15,still);
+ vec3 v=normalize(cameraPosition-vW),nn=normalize(vec3(-sl.x,1.,-sl.y));
+ // the bed, seen bent through the surface, sinking into green-brown as it gets deeper
+ vec2 b=p-sl*min(deep,.4)*.45-v.xz*deep*.4,c=b*3.8,ci=floor(c),r=h2(ci);float pb=1.-smoothstep(.2+.16*r.x,.34+.16*r.x,length(fract(c)-.5+(r-.5)*.3));
+ vec3 bed=mix(vec3(.23,.17,.095),vec3(.33,.27,.17),vn(b*2.3));bed=mix(bed,mix(vec3(.42,.38,.3),vec3(.2,.19,.17),r.y),pb*.75);bed=leafy(bed,b,.16,2.6)*.95;
+ float net=1.-abs(vn(b*2.6+vec2(uTime*.35,0.))-vn(b*2.9-vec2(0.,uTime*.3)+3.))*2.;bed*=.86+.3*pow(max(net,0.),9.)*(1.-smoothstep(.1,.4,deep));
+ float thick=1.-exp(-deep*mix(4.2,5.6,still));vec3 body=mix(bed*vec3(.86,.93,.85),mix(vec3(.052,.085,.07),vec3(.045,.085,.085),still),thick);
+ // where it runs over a drop, and the thin bright line where it laps the bank
+ float foam=smoothstep(1.02,1.36,run+(vn(q*vec2(2.2,8.))-.5)*1.1)*(1.-still)*.55;foam*=.8;foam=max(foam,smoothstep(.05,.0,deep+(vn(p*5.+vec2(uTime*.4,uTime*.3))-.5)*.05)*.3);
+ // leaves that have come down on it, riding along
+ vec3 lv=leafy(leafy(body,mix(q,p+vec2(uTime*.045,uTime*.03),still),.05+.05*(1.-thick),2.7),mix(q,p-vec2(uTime*.03,-uTime*.02),still)+4.4,.035,3.3);float on=step(.004,distance(lv,body));
+ // the sky and the trees round about, thrown back more where you look along the water than down into it
+ vec3 h=reflect(-v,nn);float fr=.07+.93*pow(1.-max(dot(nn,v),0.),3.);vec2 w=vW.xz+h.xz/max(h.y,.25)*3.2;float wood=smoothstep(.46,.62,vn(w*.42)*.62+vn(w*1.25+9.)*.38);
+ vec3 air=mix(fogColor*1.1,vec3(.52,.66,.8)*mix(1.,.55,uGlow),smoothstep(.3,.9,h.y)),tree=mix(vec3(.2,.105,.035),vec3(.34,.2,.06),vn(w*.9+3.))*mix(1.,.45,uGlow);
+ float lee=mix(.42,1.,smoothstep(.0,.2,deep));lv=mix(lv,lv*lee,.7);   // darker in the lee of the bank
+ wSky=mix(air,tree,wood*.8)*(fr*1.1+.05)*lee*(1.-on)*(1.-foam);
+ float gli=pow(max(dot(nn,normalize(normalize((vec4(directionalLights[0].direction,0.)*viewMatrix).xyz)+v)),0.),240.);
+ diffuseColor.rgb=mix(lv,vec3(.62,.66,.64),foam)+vec3(1.,.86,.62)*gli*2.2*(1.-on);}` }),
+  grass: L({}, { ground: GRASS + 'diffuseColor.rgb=c;}' }),
+};
+mats.window.onBeforeCompile = (base => s => { base(s); s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance=vColor.rgb*uGlow*1.9;'); })(mats.window.onBeforeCompile);
+mats.window.customProgramCacheKey = () => 'window';
+mats.glass.onBeforeCompile = (base => s => { base(s); s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance=gWarm*gOn*(.35+.75*uGlow);'); })(mats.glass.onBeforeCompile);
+mats.glass.customProgramCacheKey = () => 'glass';
+mats.water.onBeforeCompile = (base => s => { base(s); s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance=wSky;'); })(mats.water.onBeforeCompile);
+mats.water.customProgramCacheKey = () => 'water';
+
+// ---- one leaf-cluster texture drives every canopy, hedge top and fern
+function clusterTexture() {
+  const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d');
+  let s = 7; const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  for (let i = 0; i < 46; i++) {
+    const a = r() * 6.28, d = Math.sqrt(r()) * 44, v = 150 + r() * 105 | 0;
+    g.save(); g.translate(64 + Math.cos(a) * d, 64 + Math.sin(a) * d); g.rotate(r() * 6.28);
+    g.fillStyle = `rgb(${v},${v},${v})`; g.beginPath(); g.moveTo(-13, 0); g.quadraticCurveTo(0, -10, 13, 0); g.quadraticCurveTo(0, 10, -13, 0); g.fill(); g.restore();
+  }
+  g.fillStyle = '#ccc'; g.fillRect(0, 0, 14, 14);
+  const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.flipY = false; return t;
+}
+mats.heap = hook(new T.MeshLambertMaterial({ map: clusterTexture(), alphaTest: .42, side: T.DoubleSide, vertexColors: true }), {});
+mats.canopy = hook(new T.MeshLambertMaterial({ map: clusterTexture(), alphaTest: .42, side: T.DoubleSide, vertexColors: true }), { fade: true, sway: true });
+
+export function canopyGeo(r, n = 78, flat = 1) {              // fluffy ball of leaf cards around a dark core
+  const p = [], nn = [], u = [], c = [], q = new T.Quaternion(), zv = new T.Vector3(0, 0, 1), d = new T.Vector3(), v = new T.Vector3();
+  const core = new T.IcosahedronGeometry(.74, 1), cp = core.attributes.position;
+  for (let i = 0; i < cp.count; i++) { p.push(cp.getX(i), cp.getY(i) * flat, cp.getZ(i)); d.set(cp.getX(i), cp.getY(i), cp.getZ(i)).normalize(); nn.push(d.x, d.y, d.z); u.push(.04, .04); const k = .42 + .22 * d.y; c.push(k, k * .93, k * .9); }
+  for (let i = 0; i < n; i++) {
+    const y = 1 - 2 * (i + .5) / n, a = i * 2.39996, h = Math.sqrt(1 - y * y), rad = .72 + r() * .26, s = .34 + r() * .2;
+    d.set(Math.cos(a) * h, y, Math.sin(a) * h); q.setFromUnitVectors(zv, d);
+    const roll = new T.Quaternion().setFromAxisAngle(zv, r() * 6.28), tilt = new T.Quaternion().setFromAxisAngle(new T.Vector3(1, 0, 0), (r() - .5) * 1.1);
+    const Q = q.clone().multiply(tilt).multiply(roll), sh = (.74 + .3 * y) * (.86 + r() * .28);
+    for (const [ux, uy] of [[-1, -1], [1, -1], [1, 1], [-1, -1], [1, 1], [-1, 1]]) {
+      v.set(ux * s, uy * s, 0).applyQuaternion(Q).addScaledVector(d, rad); p.push(v.x, v.y * flat, v.z);
+      nn.push(d.x, d.y * .8 + .3, d.z); u.push(.5 + ux * .48, .5 + uy * .48); c.push(sh, sh, sh);
+    }
+  }
+  const g = new T.BufferGeometry();
+  g.setAttribute('position', new T.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(nn, 3));
+  g.setAttribute('uv', new T.Float32BufferAttribute(u, 2)); g.setAttribute('color', new T.Float32BufferAttribute(c, 3)); return g;
+}
+
+// ---- collects coloured shapes into a few big meshes
+const flatG = g => g.index ? g.toNonIndexed() : g;
+const taper = (tx, tz) => { const g = new T.BoxGeometry(1, 1, 1), p = g.attributes.position; for (let i = 0; i < p.count; i++) if (p.getY(i) > 0) { p.setX(i, p.getX(i) * tx); p.setZ(i, p.getZ(i) * tz); } const f = flatG(g); f.computeVertexNormals(); return f; };
+const gable = () => { const g = new T.BufferGeometry(), a = [-.5, 0, .5], b = [.5, 0, .5], c = [.5, 0, -.5], d = [-.5, 0, -.5], e = [-.5, 1, 0], f = [.5, 1, 0];
+  g.setAttribute('position', new T.Float32BufferAttribute([a, b, f, a, f, e, c, d, e, c, e, f, b, c, f, d, a, e, d, c, b, d, b, a].flat(), 3)); g.computeVertexNormals(); return g; };
+export const G = {
+  box: flatG(new T.BoxGeometry(1, 1, 1)), round: flatG(new RBG()), cyl: flatG(new T.CylinderGeometry(.5, .5, 1, 14)), pole: flatG(new T.CylinderGeometry(.5, .5, 1, 7)),
+  cone: flatG(new T.ConeGeometry(.5, 1, 12)), ball: flatG(new T.SphereGeometry(.5, 14, 10)), cab: taper(.82, .62), tub: taper(1.12, 1.12), van: taper(.9, .72), gable: gable(),
+};
+function RBG() { return new T.RoundedBoxGeometry(1, 1, 1, 2, .14); }
+const _m = new T.Matrix4(), _q = new T.Quaternion(), _e = new T.Euler(), _p = new T.Vector3(), _s = new T.Vector3(), _c = new T.Color(), _n = new T.Vector3();
+export const TR = (x, y, z, ry = 0, sx = 1, sy = sx, sz = sx, rx = 0, rz = 0) => new T.Matrix4().compose(_p.set(x, y, z), _q.setFromEuler(_e.set(rx, ry, rz, 'YXZ')), _s.set(sx, sy, sz));
+const welded = new WeakMap(), weld = g => { let o = welded.get(g); if (o) return o; const p = g.attributes.position, n = g.attributes.normal, at = new Map(), P = [], N = [], I = [];   // each corner once, where neighbouring triangles face the same way
+  for (let k = 0; k < (g.index ? g.index.count : p.count); k++) { const i = g.index ? g.index.getX(k) : k, v = [p.getX(i), p.getY(i), p.getZ(i), n.getX(i), n.getY(i), n.getZ(i)], key = v.map(x => Math.round(x * 1e4)).join(); let j = at.get(key); if (j === undefined) { at.set(key, j = P.length / 3); P.push(v[0], v[1], v[2]); N.push(v[3], v[4], v[5]); } I.push(j); }
+  o = new T.BufferGeometry(); o.setAttribute('position', new T.Float32BufferAttribute(P, 3)); o.setAttribute('normal', new T.Float32BufferAttribute(N, 3)); o.setIndex(I); welded.set(g, o); return o; };
+export class Batch {
+  // every shape's repeated corners are shared (see weld). tight: numbers packed small too, for the big sets of houses. A set must stick to one or the other per material
+  constructor(cell = 0, ao = false, hill = false, tight = false) { this.tight = tight; this.cell = cell; this.ao = ao; this.hill = hill; this.flat = null;   // hill: stands on the ground, each corner following it, or all at one height when flat is set
+    this.m = new Map(); }
+  add(geo, mat, col, key) {
+    geo = weld(geo); const P = geo.attributes.position, N = geo.attributes.normal, e = mat.elements;
+    key ??= this.cell ? Math.floor(e[12] / this.cell) + ',' + Math.floor(e[14] / this.cell) : '0';
+    let b = this.m.get(key); if (!b) this.m.set(key, b = { p: [], n: [], c: [], d: [], i: [] });
+    _m.copy(mat).invert().transpose(); _c.set(col);
+    const first = b.p.length / 3; for (const j of geo.index.array) b.i.push(first + j);
+    for (let i = 0; i < P.count; i++) {
+      _p.fromBufferAttribute(P, i).applyMatrix4(mat); _n.fromBufferAttribute(N, i).transformDirection(_m);
+      b.p.push(_p.x, _p.y + (this.hill ? this.flat ?? rise(_p.x, _p.z) : 0), _p.z); b.n.push(_n.x, _n.y, _n.z);
+      const k = this.ao ? .62 + .38 * Math.min(1, Math.max(0, _p.y / .9)) : 1; b.c.push(_c.r * k, _c.g * k, _c.b * k);
+      if (this.det) b.d.push(this.det[0], _p.y, this.det[2] && Math.abs(_n.x * this.det[2][0] + _n.z * this.det[2][1]) < .5 ? 99 : this.det[1] - _p.y);                    // what it is made of, height, distance below the eaves (see detail.js)
+    }
+  }
+  meshes(mat, cast = true, recv = true) {
+    return [...this.m.values()].map(b => { const g = new T.BufferGeometry();
+      if (this.tight) { const n = b.p.length / 3, pack = (Kind, src, k, top) => { const o = new Kind(n * 4); for (let i = 0; i < n; i++) { for (let j = 0; j < 3; j++) o[i * 4 + j] = Math.round(src[i * 3 + j] * (k[j] ?? k)); o[i * 4 + 3] = top; } return new T.BufferAttribute(o, 4, top > 0); };
+        g.setIndex(n > 65535 ? new T.BufferAttribute(new Uint32Array(b.i), 1) : new T.BufferAttribute(new Uint16Array(b.i), 1)); g.setAttribute('normal', pack(Int8Array, b.n, 127, 127)); g.setAttribute('color', pack(Uint16Array, b.c, 65535, 65535)); if (b.d.length) g.setAttribute('det', pack(Int16Array, b.d, [1, 256, 256], 0)); }
+      g.setAttribute('position', new T.Float32BufferAttribute(b.p, 3)); if (!this.tight) { g.setAttribute('normal', new T.Float32BufferAttribute(b.n, 3)); g.setAttribute('color', new T.Float32BufferAttribute(b.c, 3)); g.setIndex(b.i); }
+      const o = new T.Mesh(g, mat); o.castShadow = cast; o.receiveShadow = recv; return o; });
+  }
+  mesh(mat = mats.toy, cast, recv) { return this.meshes(mat, cast, recv)[0]; }
+}
+// flat strip along a way, with round ends
+export function ribbon(w, hw, y, col, off = 0) {
+  const p = [], pt = w.pts, N = pt.length, L = [], R = [];
+  for (let i = 0; i < N; i++) { const a = pt[Math.max(0, i - 1)], b = pt[Math.min(N - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, nx = (b[1] - a[1]) / l, nz = -(b[0] - a[0]) / l;
+    L.push([pt[i][0] + nx * (off + hw), y, pt[i][1] + nz * (off + hw)]); R.push([pt[i][0] + nx * (off - hw), y, pt[i][1] + nz * (off - hw)]); }
+  for (let i = 1; i < N; i++) p.push(...L[i - 1], ...R[i - 1], ...R[i], ...L[i - 1], ...R[i], ...L[i]);
+  if (!off) for (const c of [pt[0], pt[N - 1]]) for (let k = 0; k < 20; k++) { const a = k / 20 * 6.2832, b = (k + 1) / 20 * 6.2832; p.push(c[0], y, c[1], c[0] + Math.sin(a) * hw, y, c[1] + Math.cos(a) * hw, c[0] + Math.sin(b) * hw, y, c[1] + Math.cos(b) * hw); }
+  const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(p, 3));
+  g.setAttribute('normal', new T.Float32BufferAttribute(p.map((_, i) => i % 3 === 1 ? 1 : 0), 3));
+  const c = new T.Color(col || '#fff'); g.setAttribute('color', new T.Float32BufferAttribute(p.map((_, i) => [c.r, c.g, c.b][i % 3]), 3)); return g;
+}
