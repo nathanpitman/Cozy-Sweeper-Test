@@ -5,7 +5,7 @@ import * as T from './lib/three.js';
 import { Batch, G, TR, mats } from './gfx.js';
 import { rise } from './ground.js';
 
-export const PLAIN = 5, BRICK = 1, TILE = 2, HUNG = 3, BOARD = 4, SOLDIER = 6, FELT = 7, STONE = 8, DRY = 9, QUOIN = 10, COPE = 11, SLAT = 12, SHEET = 13;   // 8 to 11 are for villages: rubble walls, dry stone walls, dressed corners, and stones on edge. SLAT is boards that run up and down. SHEET (and 14) is a corrugated roof
+export const PLAIN = 5, BRICK = 1, TILE = 2, HUNG = 3, BOARD = 4, SOLDIER = 6, FELT = 7, STONE = 8, DRY = 9, QUOIN = 10, COPE = 11, SLAT = 12, SHEET = 13, FENCE = 100;   // 8 to 11 are for villages: rubble walls, dry stone walls, dressed corners, and stones on edge. SLAT is boards that run up and down. SHEET (and 14) is a corrugated roof. FENCE and up are the panels of a garden fence, each number with boards of its own (see fences.js)
 const WHITE = '#efe9dc', GUTTER = '#4a4a4b', SAND = '#c9ac7c', SET = .15;                        // SET: how far windows and doors sit back
 
 // a wall face w wide from y0 to y1 with holes [x0, x1, y0, y1], its front at z = 0, with the sides of the holes and its own edges going back `deep`

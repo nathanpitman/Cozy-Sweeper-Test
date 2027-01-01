@@ -46,6 +46,7 @@ import { landmark, inn, innGarden, inInnGarden, innClear, innCars, setOut, schoo
 import { estate } from './estate.js';
 import { carports, BLOCKS } from './carports.js';
 import * as Quin from './quintilis.js';
+import { fencing, spare } from './fences.js';
 import * as Water from './water.js';
 import * as Power from './substations.js';
 import { Rigid } from './bushes.js';
@@ -120,7 +121,7 @@ export function build(scene) {
   const court = place.estate && place.estate.split(' ').map(p => M.toW(...p.split(',').map(Number))), NOR = ['#7f4b3a', '#87513e', '#774535', '#7f4b3a'].map((wall, i) => ({ wall, trim: '#ece8de', roof: ['#4a4541', '#45403d', '#4e4844', '#474240'][i] })), towers = new Set((place.towers || []).map(p => { const [x, z] = M.toW(...p); return houses.reduce((a, b) => b.w * b.d > 13 && Math.hypot(b.x - x, b.z - z) < Math.hypot(a.x - x, a.z - z) ? b : a); }));
   const norKind = (h, i) => !court || !inside(court, h.x, h.z) || h.w < 1.7 || h.d < 2.6 ? null : towers.has(h) ? 'block' : tall.homeTops[i] < 7.6 ? 'link' : h.w > 8.5 || h.pl < 0 ? 'flats' : houses.some(o => o !== h && o.w * o.d > 13 && Math.hypot(o.x - h.x, o.z - h.z) < 7.2) ? 'terrace' : 'gable';
   const norWalls = (h, i, k) => { const m = tall.homeTops[i] || 10; if (k === 'block') { const t = Math.max(12.4, Math.min(13, m)) * .86; return [t, 0, t]; } const t = Math.max(k === 'link' ? 5.4 : 8.4, Math.min(k === 'link' ? 7 : 10.7, m) * .86), up = k === 'link' ? 1.4 : k === 'gable' ? Math.min(3.6, (h.ridge ? h.d : h.w) * .5) : t - 5.3; return [t, up, t - up]; };
-  const paving = new Batch(60), parked = [], yard = []; info.plots = []; info.fronts = []; info.bases = [];
+  const paving = new Batch(60), parked = [], yard = [], loose = []; info.plots = []; info.fronts = []; info.bases = [];
   const rigid = info.rigid = new Rigid(); solid.log = rigid; const X = new Builder(44); X.b.log = rigid; rigid.house = true;                                    // walls, roofs, windows and doors (see detail.js)
   // the pub and the cottage on its end are drawn whole, from what they really look like (see inn in landmarks.js). What the loop below makes up for them goes into a set that is never shown, so all that comes after stays the same
   const build = X, unseen = new Builder(44), special = new Set(); if (village) { const [, px, pz] = village.spots.find(s => s[0] === 'pub'), far = h => Math.hypot(h.x - px, h.z - pz), first = houses.filter(h => h.w * h.d > 13).reduce((a, b) => far(b) < far(a) ? b : a); special.add(first); houses.forEach(h => { if (h !== first && first.parts.some(p => Math.hypot(p.x - h.x, p.z - h.z) < 4)) special.add(h); }); inn(first, { X, win, info, scene, label }); }
@@ -209,7 +210,7 @@ export function build(scene) {
     if (ga > .8 && r() < .4) O(G.ball, TR(dx + sx * .62, .2, ff + .4, 0, .38, .32, .38), '#e07a25');                                           // pumpkin
     const back = reach(-w * .4, w * .4, -1, 7), fb = wallAt(-w * .4, w * .4, -1);
     if (back > 1.6) { const y = -fb - back; plot.push([-w * .4, y], [w * .4, y]);
-      if (h.pl < 0 && !village) { for (const x of [-w / 2, w / 2]) O(G.box, TR(x, .5, -fb - back / 2, 0, .08, 1, back), '#7c5b41'); O(G.box, TR(0, .5, y, 0, w, 1, .08), '#7c5b41'); }
+      if (h.pl < 0 && !village) for (const [a, b] of [[[-w / 2, -fb], [-w / 2, y]], [[w / 2, -fb], [w / 2, y]], [[-w / 2, y], [w / 2, y]]]) loose.push([...at(...a), ...at(...b)]);   // a home with no plot of its own on the map
       if (back > 3.4 && r() < .5) { yard.push([...at(w * .24, y + 1), 1.15]); O(G.box, TR(w * .24, .75, y + 1, 0, 1.5, 1.5, 1.2), '#8a6547'); O(G.gable, TR(w * .24, 1.5, y + 1, 0, 1.7, .5, 1.5), '#5a4338'); }
       else if (back > 2.6 && r() < .4) { for (const q of [-.32, -.16, 0, .16, .32]) yard.push([...at(w * q, -fb - back * .5), .65]); for (const x of [-w * .32, w * .32]) O(G.pole, TR(x, .8, -fb - back * .5, 0, .06, 1.6, .06), '#ddd'); for (let k = 0; k < 3; k++) O(G.box, TR((k - 1) * w * .19, 1.2, -fb - back * .5, 0, .5, .6, .03), pick(['#f3ead8', '#d9775a', '#7fa3b5', '#e8c46a'])); } }
     info.plots.push(plot.map(([a, b]) => at(a, b)));
@@ -263,7 +264,7 @@ export function build(scene) {
     const made = Sides.missing({ gates: ways.gates(), shut: Closed.shut, fields: Farm.entrances }, [...info.fieldWalls, ...info.fences, ...(info.hallWall || []).slice(1).map((b, i) => [...info.hallWall[i], ...b])].map(l => [...l.slice(0, 4), 'wall']).concat(Sides.pieces(village.hedges).map(l => [...l, 'hedge']), Sides.pieces(village.rails).map(l => [...l, 'rail'])), stops);
     for (const [x, z, ux, uz] of place.touches?.walls || []) { const w = Sides.walk({ x, z, ux, uz }, [], [], stops); if (w.line.length > 3) made.out.push([w.line.filter((_, i, l) => i % 3 === 0 || i === l.length - 1).flat(), 'wall', w.to]); }
     const of = k => made.out.filter(q => q[1] === k).map(q => q[0]); V.walls(X, of('wall'), .7, homeAt, ways); V.walls(X, of('hedge'), .42, homeAt, ways);  V.rails(solid, homeAt, ways, of('rail')); info.sides = made.out; info.sideLines = Sides.pieces(made.out.map(q => q[0]));  info.stops = stops; info.gates = ways.draw(X, parked.map(p => p.m)); }
-  if (!village) for (const q of fences) for (let i = 0; i + 3 < q.length; i += 2) { const dx = q[i + 2] - q[i], dz = q[i + 3] - q[i + 1], l = Math.hypot(dx, dz); if (l < .1) continue; const ry = Math.atan2(dx, dz), n = Math.ceil(l / 2); for (let k = 0; k < n; k++) { const x = q[i] + dx * (k + .5) / n, z = q[i + 1] + dz * (k + .5) / n; solid.add(G.box, TR(x, .46, z, ry, .08, 1, l / n + .06), (i >> 1) % 2 ? '#7c5b41' : '#84634a'); solid.add(G.box, TR(x, .98, z, ry, .13, .05, l / n + .06), '#6a4c36'); } info.fences.push([q[i], q[i + 1], q[i + 2], q[i + 3]]); }
+  const timber = fencing(X); if (!village) for (const [n, q] of fences.entries()) for (let i = 0; i + 3 < q.length; i += 2) { if (Math.hypot(q[i + 2] - q[i], q[i + 3] - q[i + 1]) < .1) continue; timber.run([q[i], q[i + 1]], [q[i + 2], q[i + 3]], n); info.fences.push([q[i], q[i + 1], q[i + 2], q[i + 3]]); } info.loose = spare(loose, info.fences); info.loose.forEach(([a, b, c, d], n) => timber.run([a, b], [c, d], n)); timber.posts(); info.panels = timber.panels;
 
   // ---------- fill the rest of the world with garden trees and hedges
   for (let i = 0; i < 1700; i++) { const x = -245 + r() * 480, z = -300 + r() * 540; if ((village ? r() < .55 || !(M.inWood(x, z) || x < M.X0 || x > M.X0 + M.SX || z < M.Z0 || z > M.Z0 + M.SZ) : x > -132 && x < 132 && z > -198 && z < 198) || homeAt(x, z, 2.2)) continue; add(x, z, 1.7 + r() * 1.8, r() < .3 ? 1 : 0); }
@@ -428,7 +429,7 @@ export function build(scene) {
     info.sign = [x, z]; info.signTurn = ry; scene.add(nameplate(x, z, ry, place.entrance ? 1 : 0));
     if (place.entrance) { const seek = (x0, z0, ok) => { for (let q = 0; q < 9; q += .2) for (let k = 0; k < 24; k++) { const a = x0 + Math.cos(k * .2618) * q, b = z0 + Math.sin(k * .2618) * q; if (ok(a, b)) return [a, b]; } return [x0, z0]; }, clear = (x, z, m) => near(x, z).d > m && !within(paved, x, z) && !within(tarred, x, z) && !homeAt(x, z, m) && !onDrive(x, z, m) && !onStrip(x, z, m) && !trees.some(t => Math.hypot(t.x - x, t.z - z) < m + .3);
       const [a, b] = seek(...M.toW(...place.entrance.sign), (x, z) => firm(x, z) && !trees.some(t => Math.hypot(t.x - x, t.z - z) < 1.5)); scene.add(nameplate(a, b, ry, -1)); info.sign2 = [a, b];
-      Quin.wayIn({ solid, scene, info, label, clipped, lampAt, flat, put, mats, seek: (x, z, m) => seek(x, z, (a, b) => clear(a, b, m)) }); info.rails[0].push(info.sign2); } }   // one sign, where you turn in. It faces the road you come from, and its back is plain
+      Quin.wayIn({ solid, X, scene, info, label, clipped, lampAt, flat, put, mats, seek: (x, z, m) => seek(x, z, (a, b) => clear(a, b, m)) }); info.rails[0].push(info.sign2); } }   // one sign, where you turn in. It faces the road you come from, and its back is plain
   solid.meshes(mats.solid).forEach(o => scene.add(o)); win.meshes(mats.glass, false).forEach(o => scene.add(o)); X.into(scene);
   if (mouth) { let u = 0, back = 2.2; const seek = () => { u = 0; while (u < 12 && near(...mouth.at(-u, back)).d < .5) u += .1; return u < 12; }; while (!seek() && back < 9) back += .8;   // further in where a path runs beside the mouth
    const [x, z] = mouth.at(-u, back), o = new T.Group(), b = new Batch(); info.giveWay = [x, z]; b.add(G.box, TR(0, .85, 0, 0, .09, 1.7, .09), '#8d9092'); o.add(b.mesh());
