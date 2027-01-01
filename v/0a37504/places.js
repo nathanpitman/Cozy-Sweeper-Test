@@ -108,6 +108,8 @@ export const places = {
     drives: true, anyDrive: false, narrow: 2.6, tallest: 11.5, drawn: [330, 200],
     // homes that get a drive although OpenStreetMap shows none: the newer houses around Croft Avenue, Smithy Close and The Green (Nathan). The old cottages go without. In metres, the middle of each home
     driveAt: [[168.8, -45.6], [225.8, -53.3], [102.0, -32.9], [134.5, -9.0], [135.3, -36.9], [165.1, -13.7], [187.3, -43.5], [196.5, -11.9], [238.9, -35.9], [241.0, -23.2], [252.5, -11.3], [144.1, 31.6], [149.8, 29.6], [164.7, 26.0], [159.5, 26.8], [175.7, 25.0], [182.0, 23.8], [-8.8, 161.6], [14.2, 163.4], [25.2, 164.5], [41.3, 171.2], [49.5, 174.6], [110.1, 152.0], [115.6, 154.7], [131.3, 164.2], [137.5, 167.6], [150.8, 176.0], [156.9, 179.5], [64.0, 181.4], [71.2, 185.1], [84.4, 189.4], [92.4, 193.2], [171.5, 188.5], [179.2, 190.2], [-19.7, 158.8]],
+    // cars left along the road near the newer houses: which road, how far along it in the game's own units, which side (1 is the left). Each leaves room to drive past
+    kerbside: [[7, 8, 1], [7, 31, -1], [4, 8, -1], [4, 25, 1], [0, 100, 1], [0, 114, 1], [2, 85.5, 1]],
     signAt: [[294, 197], -1], box: [-13.8, 18.5],
     route: [[400, 253], [373, 235.2], [346, 216]],
     folk: [['E', 60, 1, 3.4], ['p4', 20, 1, .3], ['W', 30, 1, 3.4], ['r5', 60, 1, -.7], ['r9', 40, 1, .6], ['t1', 12, 1, .2], ['r11', 40, -1, -.7], ['r6', 90, 1, .6], ['r7', 30, 1, 3], ['r2', 90, -1, -2.6]],

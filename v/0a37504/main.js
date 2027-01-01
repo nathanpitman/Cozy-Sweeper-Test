@@ -56,6 +56,7 @@ function start(hot, old) {
   const town = build(scene); town.standing = [{ ...vanP, l: 2.4, w: .95 }, { ...trP, l: 1.8, w: .95 }, ...parkedF.map(p => ({ ...p, l: 1.75, w: .8 })), ...gaps.map(p => ({ ...p, l: 1.1, w: .8 }))];
   for (const o of town.posts || []) { solids.push({ ...o, tag: 'yard' }); still.push(solids.at(-1)); } town.standing.push(...town.off || []);
   for (const c of town.bays) { town.standing.push(c); for (const k of [-1, 0, 1]) { const o = { x: c.x + c.dx * k * c.k * 1.15, z: c.z + c.dz * k * c.k * 1.15, r: .68, tag: 'bay' }; solids.push(o); still.push(o); } }
+  for (const c of town.kerbside) { const n = solids.length; block(c, 1.05, .82, 'kerb'); still.push(...solids.slice(n)); }
   const ROUNDS = place.rounds.map((_, i) => i + 1), none_ = () => [0, ...ROUNDS.map(() => 0)], L = makeLeaves(town), N = L.n, tot = none_(); for (let i = 0; i < N; i++) if (L.tar[i]) tot[L.side[i]]++;
   let big = kit.has('press'), quick = kit.has('gear'), broad = kit.has('wide'); const SPEED = 6.2, LOAD = place.hopper || Math.ceil(L.targets / (place.loads || 6.2)), holds = big => big ? Math.ceil(LOAD * upgrade('press').more) : LOAD; let CAP = holds(big);   // what a full hopper holds
 
