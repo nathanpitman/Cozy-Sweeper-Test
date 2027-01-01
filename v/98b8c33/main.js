@@ -327,9 +327,10 @@ function start(hot, old) {
     if (ate && !team.on && !yard) { S.due = both() ? Date.now() + GRACE : 0; if (both()) S.fin = 1; }   // leaves drift back only once the street is done
     if (both()) once('all', `${place.name} is looking lovely. Head for the van when you’re ready.`, 7);
     if (n.w && n.w.kind === 'track') once('track', 'No tarmac here, so the brushes lift. It’s a leafy shortcut.', 5);
-    const dv = Math.hypot(P.x - ring.position.x, P.z - ring.position.z); if (!tip && S.hop > 0 && dv < 3.4 && (S.hop > CAP * .45 || (!mag && S.hop > CAP * .06) || both() || yard && class_.tips)) { const at = team.on && team.waitTurn(); if (at) once('turn', team.name(at) === 'Your friend' ? 'Your friend’s tipping. You’re next.' : `${team.name(at)} is tipping. Wait your turn.`, 4, 'tip'); else { tip = .001; tipN = S.hop; audio.do('tip'); if (!yard) weighIn(); } }
+    // a few leaves are enough once the street is done, and in the tipping lesson, but only once a visit: or every leaf swept while turning beside the van would be tipped by itself
+    const dv = Math.hypot(P.x - ring.position.x, P.z - ring.position.z); if (dv > 4.6) tipped = false; if (!tip && S.hop > 0 && dv < 3.4 && (S.hop > CAP * .45 || (yard ? class_.tips : !mag && S.hop > CAP * .06 || both() && !(tipped && S.asked)))) { const at = team.on && team.waitTurn(); if (at) once('turn', team.name(at) === 'Your friend' ? 'Your friend’s tipping. You’re next.' : `${team.name(at)} is tipping. Wait your turn.`, 4, 'tip'); else { tip = .001; tipped = true; tipN = S.hop; audio.do('tip'); if (!yard) weighIn(); } }
     if (!yard && both() && !S.asked && !S.hop && !tip && dv < 4) { S.asked = true; show('ready', true); audio.do('done'); }
-  } let tipN = 0;
+  } let tipN = 0, tipped = false;
   // ------------------------------------------------ kilos: every load is weighed at the van, and the total earns a compactor for the hopper (see kit.js). Leaves put back by starting a street again were weighed the first time, so that many don't count twice
   const owed = () => Math.max(0, S.owe + done_() - S.hop - (team.on ? team.mates.reduce((t, Q) => t + Q.hop, 0) : 0));
   const weigh = n => { if (yard) return; const old = Math.min(n, S.owe); S.owe -= old; kit.add(n - old); };

@@ -26,7 +26,7 @@ export function lessons({ S, P, load, mate, ramp, say, praise, board, keys }) {
   ];
   let i = 0, wait = .6, told = '';
   return {
-    list, get i() { return i; }, get now() { return list[i]; }, get tips() { return i >= 3; },
+    list, get i() { return i; }, get now() { return list[i]; }, get tips() { return i === 3 && !S.loads; },   // the hopper tips at the ring for this lesson, and once only
     // where the arrow points, or 'van' for the ring beside it
     get to() { return i < list.length && wait <= 0 ? list[i].at() : null; },
     tick(dt) {
