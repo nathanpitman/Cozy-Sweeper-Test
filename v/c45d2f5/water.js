@@ -108,9 +108,11 @@ export function furnish({ solid, X: B, info, over, path, homeAt, clear }) {
   const pebble = new T.IcosahedronGeometry(.56, 0), r = M.rng(4417), stone = () => ['#a39a86', '#8f887a', '#b3aa95', '#7f7b72'][r() * 4 | 0], village = !!M.village, rock = (x, z, y, k) => { solid.flat = y; solid.add(pebble, TR(x, 0, z, r() * 3, k * (1.2 + r() * .5), k * (.7 + r() * .4), k * (.95 + r() * .4)), stone()); solid.flat = null; };
   info.culverts = []; info.slabs = []; info.bridges = []; info.reeds = []; const was = [B.m, B.b.flat];
   runs.forEach(({ w, n, L }, k) => {
-    // a stone bridge wherever a path goes over
+    // a stone bridge wherever a path goes over. A front path that runs on to a track's bridge stops at the edge of it, so the two floors never lie in one another
+    const due = [], floor = (x, z) => info.bridges.some(b => { const u = x - b.x, v = z - b.z, t = u * b.dx + v * b.dz; return b.track && t > b.a && t < b.b && Math.abs(u * b.dz - v * b.dx) < b.hw; });
     for (let s = 0; s < w.len; s += .25) { const on = q => { const p = w.at(q); return over(p.x, p.z); }; if (!on(s)) continue; let e = s; while (e < w.len && on(e)) e += .25; const m = (s + e) / 2, p = w.at(m), way = path(p.x, p.z), across = way || { at: [p.x, p.z], d: [p.dz, -p.dx], hw: Math.min(.7, (e - s) / 2) }; s = e; if (dug(p.x, p.z) < .15) continue; info.slabs.push([p.x, p.z]);
-      info.bridges.push(bridge({ solid, X: B, ...across, flow: [p.dx, p.dz], level: L[Math.max(0, Math.min(n, Math.round(m * 2)))], dug, homeAt })); }
+      due.push({ solid, X: B, ...across, flow: [p.dx, p.dz], level: L[Math.max(0, Math.min(n, Math.round(m * 2)))], dug }); }
+    for (const b of due.sort((a, b) => !!b.track - !!a.track)) info.bridges.push(bridge({ ...b, homeAt: (x, z, m) => homeAt(x, z, m) || !b.track && floor(x, z) }));
     // where it goes underground: a wall with a dark round mouth
     [0, w.len].forEach((s, e) => { const p = w.at(s), q = [p.x, p.z]; if (pools.some(o => edge(o.p, ...q) < 1.5)) return; let i = 0; const inn = e ? -1 : 1; while (i < 5 && dug(...(o => [o.x, o.z])(w.at(s + inn * i))) < .4) i += .1; if (i >= 5) return;
       const f = w.at(s + inn * i), level = L[Math.max(0, Math.min(n, Math.round((s + inn * i) * 2)))], top = Math.max(rise(f.x, f.z), ...[-1, 1].map(t => rise(f.x + f.dz * t, f.z - f.dx * t))) + .2, a = Math.atan2(f.dx * inn, f.dz * inn), m = TR(f.x, 0, f.z, a), high = top - level + .4; info.culverts.push([f.x, f.z]);

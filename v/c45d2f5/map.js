@@ -127,3 +127,14 @@ export function inside(p, x, z) {
 }
 export const inWood = (x, z) => woods.some(p => inside(p, x, z));
 export function rng(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+
+// ---------- houses only ever seen from afar
+// The camera always looks the same way as it follows the sweeper, so most homes away from the street are only in the whole-street views at the start and end of a shift.
+// Those do without sills, glazing bars, gutters, downpipes and chimney pots. Gives a test for whether a spot, r across, is one of them.
+// go: everywhere the sweeper can be, view: which way the camera looks. The picture covers a patch of ground wider at the far side: half its width near and far, then how far it reaches ahead and behind.
+// Both are for the camera pulled right back (see look in main.js), on a phone held upright and on a wide screen, with some to spare
+export const SEES = [[10, 15, 36, 25], [34, 48, 28, 19]], SPARE = 9;
+export function afar(go, view, SPARE_ = SPARE) {
+  const s = Math.sin(view), c = Math.cos(view);
+  return (x, z, r) => !go.some(([a, b]) => { const u = Math.abs((x - a) * c - (z - b) * s) - r - SPARE_, f = -(x - a) * s - (z - b) * c, R = r + SPARE_; return SEES.some(([near, far, on, back]) => f < on + R && f > -back - R && u < near + (far - near) * Math.max(0, Math.min(1, (f + back) / (on + back)))); });
+}

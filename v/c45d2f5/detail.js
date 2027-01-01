@@ -39,16 +39,7 @@ export function columns(w, dx) {
   const n = Math.max(1, Math.round(w * .6 / 2.1)), step = w * .6 / n, wide = Math.max(.56, Math.min(1.25, w * .4 - .56, step - .55)), xs = []; for (let k = -9; k <= 9; k++) { const x = dx + k * step; if (Math.abs(x) + wide / 2 < w / 2 - .2) xs.push(x); } return [xs, wide];
 }
 
-// ---------- houses only ever seen from afar
-// The camera always looks the same way as it follows the sweeper, so most homes away from the street are only in the whole-street views at the start and end of a shift.
-// Those do without sills, glazing bars, gutters, downpipes and chimney pots. Gives a test for whether a spot, r across, is one of them.
-// go: everywhere the sweeper can be, view: which way the camera looks. The picture covers a patch of ground wider at the far side: half its width near and far, then how far it reaches ahead and behind.
-// Both are for the camera pulled right back (see look in main.js), on a phone held upright and on a wide screen, with some to spare
-const SEES = [[10, 15, 36, 25], [34, 48, 28, 19]], SPARE = 9;
-export function afar(go, view) {
-  const s = Math.sin(view), c = Math.cos(view);
-  return (x, z, r) => !go.some(([a, b]) => { const u = Math.abs((x - a) * c - (z - b) * s) - r - SPARE, f = -(x - a) * s - (z - b) * c, R = r + SPARE; return SEES.some(([near, far, on, back]) => f < on + R && f > -back - R && u < near + (far - near) * Math.max(0, Math.min(1, (f + back) / (on + back)))); });
-}
+export { afar } from './map.js';   // houses only ever seen from afar are made simpler
 
 export class Builder {
   constructor(cell) { this.b = new Batch(cell, false, true, true); this.b.det = [0, 99]; this.shades = new Map(); this.k = BRICK; }

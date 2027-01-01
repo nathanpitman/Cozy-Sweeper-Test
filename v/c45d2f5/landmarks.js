@@ -44,7 +44,7 @@ function kit({ X, win, r, dig }) {
 
 // ---------- the pub: a long white-grey stone front with two storeys, a brick range behind it and a low cottage at the far end
 export function inn(h, { X, win, info, scene, label }) {
-  const turn = Math.atan2(h.dz, -h.dx), m0 = TR(h.x, 0, h.z, turn), v = (a, b) => { const p = new T.Vector3(a, 0, b).applyMatrix4(m0); return up(p.x, p.z); };
+  const turn = Math.atan2(h.dx, h.dz), m0 = TR(h.x, 0, h.z, turn).multiply(TR(-.12, 0, -.05)), v = (a, b) => { const p = new T.Vector3(a, 0, b).applyMatrix4(m0); return up(p.x, p.z); };
   const hs = [[-3.7, 3.2], [2, 3.4], [8.6, 3.2], [13.9, 3.2], [-4.6, -4.1], [4.8, -4.1], [13.9, -3]].map(p => v(...p)), base = v(2.9, 3.6) + .04, dig = base - Math.min(...hs) + .4, r = rng(1737); win.when = 9;                    // its lights come on early, all together
   X.at(m0, base); X.k = STONE; X.wall = new T.Color(PALE); win.flat = base; const { at, box, range, quoins, sash, chimney } = kit({ X, win, r, dig });
   const x0 = -3.7, x1 = 8.6, W = x1 - x0, F = 3.2, D = 4.1, cx = (x0 + x1) / 2, e = 4.2, t = 1.55, u = f => x0 + W * f, tile = '#4d4846', CREAM = '#e4dcc2'; info.inn = { m0, base, F, u, e, turn, garden: world(m0, [[-3.5, 3.1], [28.6, -.6], [28.6, 9.9], [27.2, 11.3], [14.7, 11.1], [6.2, 10], [4.4, 9.9], [2.9, 8.7], [-2.6, 4.3]]) }; (info.setOut ||= []).push(info.inn.garden);
