@@ -1,5 +1,5 @@
 // Woods, grass and street lights from open data only, made by tools/make-open.mjs. Do not edit by hand.
-// Street lights and play area (c) Bracknell Forest Council, 2026, Open Government Licence v3. Woods: (c) OpenStreetMap contributors, (c) Forestry Commission.
+// Street lights and grit bins: contains public sector information from Derbyshire County Council licensed under the Open Government Licence v3.0. Contains OS data (c) Crown copyright and database rights. Ordnance Survey AC0000805472. Woods: (c) OpenStreetMap contributors, (c) Forestry Commission.
 export const trees = [];
 export const grass = [
 
@@ -18,26 +18,45 @@ export const copses = [
 [[194.67,-150.64,199.36,-162.75,200.55,-182.07,202.23,-190.12,197.82,-188.93,194.04,-187.88,189.14,-187.6,181.72,-189.77,176.68,-173.11,178.99,-166.46,188.09,-151.76]]
 ];
 export const lights = [
-[26.89,38.88],
-[55.2,30.99],
-[83.79,41.33],
-[113.7,35.59],
-[143.44,31.7],
-[172.49,32.79],
-[177.69,26.12],
-[159.39,1.2],
-[150.52,-30.28],
-[133.02,-57.35],
-[138.19,-24.82],
-[113.05,-19.52],
-[87.08,-17.12],
-[21.47,104.35],
-[-2.11,103.34],
-[215.38,133.9],
-[177.85,142.93],
-[139.7,142.22],
-[102.56,136.66],
-[70.98,114.79],
-[34.12,103.33],
-[22.35,67.7]
+[182,48.3],
+[151.9,-23.1],
+[136.5,-59.5],
+[184.1,-149.8],
+[105.7,-23.8],
+[134.4,-18.2],
+[81.9,-9.1],
+[11.9,44.1],
+[-60.9,-45.5],
+[66.5,-134.4],
+[-52.5,-100.1],
+[44.1,-132.3],
+[-20.3,100.8],
+[1.4,105.7],
+[16.8,109.9],
+[112,-161],
+[-118.3,-42.7],
+[-21.7,-9.8],
+[-39.2,-28.7],
+[216.3,133],
+[117.6,146.3],
+[74.9,123.2],
+[-93.8,49.7],
+[-150.5,29.4],
+[-78.4,12.6],
+[2.1,30.8],
+[44.8,28.7],
+[150.5,28],
+[93.8,37.1],
+[117.6,-142.8],
+[-99.4,-98],
+[-4.2,11.2]
+];
+export const grit = [
+[62.16,-129.5],
+[-99.54,-52.5],
+[-57.54,-88.2],
+[132.86,-63],
+[-126,-11.41],
+[-26.04,-11.9],
+[97.93,-101.01]
 ];
