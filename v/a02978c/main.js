@@ -38,7 +38,7 @@ function start(hot, old) {
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFShadowMap; renderer.toneMapping = T.NoToneMapping; renderer.outputColorSpace = T.LinearSRGBColorSpace;
   const scene = new T.Scene(), camera = new T.PerspectiveCamera(26, 1, 15, 420), post = new Post(renderer), audio = new Audio();
   scene.background = new T.Color(); scene.fog = new T.Fog(0, 70, 150);
-  const sun = new T.DirectionalLight(0xffffff, 3), hemi = new T.HemisphereLight(0xffffff, 0xffffff, 1); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -.0006; sun.shadow.normalBias = .05; scene.add(sun, sun.target, hemi);
+  const sun = new T.DirectionalLight(0xffffff, 3), hemi = new T.HemisphereLight(0xffffff, 0xffffff, 1); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.normalBias = .02; scene.add(sun, sun.target, hemi);
 
   // ------------------------------------------------ where things stand
   // V is that road the way the van drives it: from its far end where the street says so (vanFrom), and then it pulls in on the left instead of crossing over
@@ -405,7 +405,7 @@ function start(hot, old) {
   function light(dt) {
     S.dusk = damp(S.dusk, clamp(whole() / .92), .25, dt); const k = S.dusk * 1.999, a = sky[k | 0], b = sky[(k | 0) + 1], t = k % 1, m = (x) => lerp(a[x], b[x], t);
     sun.color.lerpColors(a.sun, b.sun, t); sun.intensity = m('si'); hemi.color.lerpColors(a.up, b.up, t); hemi.groundColor.lerpColors(a.dn, b.dn, t); hemi.intensity = m('hi'); scene.fog.color.lerpColors(a.fog, b.fog, t); scene.background.copy(scene.fog.color); post.u.exposure.value = m('ex'); U.uGlow.value = m('g'); const l = m('l'); town.pool.opacity = l * .8; green.beam.material.opacity = l * l * .85; for (const s in rigs) rigs[s].m.beam.material.opacity = l * l * .85; lampM.color.setRGB(1.1 + l * 1.6, 1.02 + l * 1.3, .85 + l * .7); beacons(l, dt);
-    sd.set(Math.sin(m('az')) * Math.cos(m('el')), Math.sin(m('el')), Math.cos(m('az')) * Math.cos(m('el'))); const z = S.mode === 'outro' || S.mode === 'end' ? clamp((cam.d - 60) / 150) : 0, R = z ? lerp(27, 150, z) : Math.min(150, Math.ceil(27 * Math.max(1, cam.d / base()) / 3 - .02) * 3), px = R * 2 / 2048 * 4, cx = Math.round((cam.x - Math.sin(cam.yaw) * 2) / px) * px, cz = Math.round((cam.z - Math.cos(cam.yaw) * 2) / px) * px; sun.target.position.set(cx, cam.y, cz); sun.position.set(cx, cam.y, cz).addScaledVector(sd, 140); const s = sun.shadow.camera; if (s.right !== R) { s.left = s.bottom = -R; s.right = s.top = R; s.near = 10; s.far = 330; s.updateProjectionMatrix(); }
+    sd.set(Math.sin(m('az')) * Math.cos(m('el')), Math.sin(m('el')), Math.cos(m('az')) * Math.cos(m('el'))); const z = S.mode === 'outro' || S.mode === 'end' ? clamp((cam.d - 60) / 150) : 0, R = z ? lerp(27, 150, z) : Math.min(150, Math.ceil(27 * Math.max(1, cam.d / base()) / 3 - .02) * 3), px = R * 2 / 2048 * 4, cx = Math.round((cam.x - Math.sin(cam.yaw) * 2) / px) * px, cz = Math.round((cam.z - Math.cos(cam.yaw) * 2) / px) * px; sun.target.position.set(cx, cam.y, cz); sun.position.set(cx, cam.y, cz).addScaledVector(sd, 140); const s = sun.shadow.camera; if (s.right !== R) { sun.shadow.bias = -.00012 * R / 27; s.left = s.bottom = -R; s.right = s.top = R; s.near = 10; s.far = 330; s.updateProjectionMatrix(); }
   }
 
   // ------------------------------------------------ camera

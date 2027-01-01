@@ -4,6 +4,7 @@ import * as T from './lib/three.js';
 import * as M from './map.js';
 import { Batch, G, TR } from './gfx.js';
 import { rise } from './ground.js';
+import { fencing } from './fences.js';
 
 const RED = '#c02b30', BLUE = '#2b4a8f', YELLOW = '#e6bd2c', GREEN = '#2f7a4d', LEG = '#2a6156', STEEL = '#c3c8ca', BLACK = '#24262a', TIMBER = ['#77684c', '#6b5e45', '#82724f'];
 const on = (S, m) => (g, t, c) => S.add(g, m.clone().multiply(t), c);
@@ -58,7 +59,7 @@ export function lines({ marks, put, flat, mats }) {
   piece([[3.4, .2], [3.4, 2.3], [6.2, 1.9], [6.2, .5]], .66); piece([[4.2, -2], [4.2, .2], [7.4, .5], [7.4, -1.9]], .74);
 }
 // free(x, z, m): open grass with room to spare. seek(x, z, m): the nearest such place
-export function wayIn({ solid, scene, info, label, seek, clipped, lampAt, flat, put, mats }) {
+export function wayIn({ solid, X, scene, info, label, seek, clipped, lampAt, flat, put, mats }) {
   const E = M.eastMain, e = E.at(6), face = Math.atan2(-e.dx, -e.dz), posts = [], plate = (x, y, z, ry, w, h, draw, W = 128, H = 128) => { const p = new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshLambertMaterial({ map: label('', W, H, draw) })); p.position.set(x + Math.sin(ry) * .05, rise(x, z) + y, z + Math.cos(ry) * .05); p.rotation.y = ry; scene.add(p); solid.add(G.box, TR(x + Math.sin(ry) * .02, y, z + Math.cos(ry) * .02, ry, w, h, .03), '#8d9092'); };
   // the blue sign on the lamp post at the corner
   const corner = E.at(11, 3.2), [lx, lz] = lampAt.reduce((a, p) => Math.hypot(p[0] - corner.x, p[1] - corner.z) < Math.hypot(a[0] - corner.x, a[1] - corner.z) ? p : a); plate(lx + Math.sin(face) * .08, 2.35, lz + Math.cos(face) * .08, face, .62, .62, (c, w) => blue(c, 0, 0, w));
@@ -69,7 +70,7 @@ export function wayIn({ solid, scene, info, label, seek, clipped, lampAt, flat, 
   // a grey box on a post on the left, where the post box was, and a little green cabinet on the right
   { const [x, z] = info.box, n = M.near(x, z), m = TR(x, 0, z, Math.atan2(n.px - x, n.pz - z)), A = on(solid, m); A(G.box, TR(0, .3, 0, 0, .12, .6, .1), '#4d3a2c'); A(G.box, TR(0, .95, 0, 0, .56, .8, .42), '#77807b'); A(G.cyl, TR(0, 1.35, 0, 0, .42, .56, .3, 0, Math.PI / 2), '#8b938e'); }
   // the garden on the left has a wooden fence along the footpath, with ivy on top, and a hedge round the corner beside the road
-  const f = M.place.entrance.fence.map(p => M.toW(...p)), [p, q] = f, dx = q[0] - p[0], dz = q[1] - p[1], l = Math.hypot(dx, dz), a = Math.atan2(dx, dz), n = Math.round(l / 1.8); for (let k = 0; k < n; k++) { const x = p[0] + dx * (k + .5) / n, z = p[1] + dz * (k + .5) / n; solid.add(G.box, TR(x, .5, z, a, .07, 1, l / n - .04), k % 2 ? '#8d8068' : '#978a71'); solid.add(G.box, TR(p[0] + dx * k / n, .54, p[1] + dz * k / n, a, .13, 1.1, .13), '#7b6f5a'); }
+  const f = M.place.entrance.fence.map(p => M.toW(...p)), [p, q] = f, dx = q[0] - p[0], dz = q[1] - p[1], l = Math.hypot(dx, dz); const fence = fencing(X); fence.run(p, q, 0, { panel: 1.8, colour: '#978a71', concrete: false }); fence.posts();
   for (let s = 0; s < l; s += .36) clipped.push([p[0] + dx * s / l, p[1] + dz * s / l, 1.04, .26, .2, s % .72 < .3 ? '#7d8f3c' : '#8a963f']);
   const h = f[2], hx = h[0] - p[0], hz = h[1] - p[1], hl = Math.hypot(hx, hz); for (let s = 0; s < hl; s += .3) clipped.push([p[0] + hx * s / hl, p[1] + hz * s / hl, .5, .42, .58, '#4f6a2c']);
   info.rails = [[...posts, ...Array.from({ length: Math.ceil(l) + 1 }, (_, k) => [p[0] + dx * k / Math.ceil(l), p[1] + dz * k / Math.ceil(l)])]];

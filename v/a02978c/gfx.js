@@ -38,6 +38,11 @@ wq=instanceMatrix*wq;
 ${det ? 'vD=vec3(det.x,det.yz/256.);vN=mat3(modelMatrix)*normal;' : ''}wq=modelMatrix*wq;vW=wq.xyz;vH=${fade || sway ? 'wq.y-lie(wq.xz)' : '0.'};
 ${sway ? 'float sw=smoothstep(.8,6.,vH)*.16;vec2 wv=vec2(sin(uTime*.9+vW.x*.35+vW.z*.2),cos(uTime*.7+vW.z*.3))*sw+sin(uTime*2.7+vW.xz*2.1)*sw*.25;transformed.xz+=wv*.35;' : ''}
 #include <project_vertex>`);
+    // the ground throws no shadow, so it can't be striped by its own. Its shadows are looked up a hair deeper instead, so they start right under a thing and not just beside it
+    if (ground && !det && !fade) s.vertexShader = s.vertexShader.replace('#include <shadowmap_vertex>', `#include <shadowmap_vertex>
+#if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 0
+vDirectionalShadowCoord[0].z+=.0003;
+#endif`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + NOISE + (det ? 'varying vec3 vD;varying vec3 vN;' : ''))
       .replace('#include <color_fragment>', '#include <color_fragment>\n' + (fade ? FADE : '') + (ground || ''));
   };
@@ -57,7 +62,10 @@ export const mats = {
   // houses built by detail.js. vD is what the surface is, the height above the house's floor, and how far below the eaves it is
   house: L({ vertexColors: true }, { fade: true, det: true, ground: `
 {vec3 n=normalize(vN);float hl=max(length(n.xz),.05),K=vD.x;vec2 q=vec2(dot(vW.xz,vec2(n.z,-n.x)/hl),vD.y),w=vec2(fwidth(q.x),fwidth(vW.y));vec3 c=diffuseColor.rgb;   // w: size of a pixel on the wall, so a pattern fades out before it gets too fine to draw
- if(K>12.5){vec2 a=vec2(.975,-.222),b=vec2(.222,.975);if(K>13.5){vec2 t=a;a=b;b=t;}float u=dot(vW.xz,a),v=dot(vW.xz,b),e=fwidth(u),i=floor(u/.92),j=floor(v/2.3+h1(vec2(floor(u/7.),2.))),r=h1(vec2(i,j+4.)),f=fract(u/.23);   // corrugated sheets, the ridges running from front to back. 13 for a row that runs one way, 14 for the other: the estate has only two
+ if(K>99.5){float id=floor(K-99.5),u=vD.z,e=fwidth(u),a=1.-smoothstep(.4,1.,e),f=fract(u),y=vD.y;vec2 r=h2(vec2(floor(u)+id*31.,id+3.));   // a timber fence: upright boards, each its own shade, lapped over the next, and weathered
+  vec3 b=c*(.7+.56*r.x);b=mix(b,vec3(dot(b,vec2(.4,.2).xxy))*vec3(1.1,1.03,.94),step(.62,r.y)*.65);b*=.9+.2*vn(vec2(u*9.,y*1.6+r.x*40.));b*=mix(1.08-.2*f,.4,max(smoothstep(.86-e*.5,.95,f),smoothstep(.06+e*.3,.0,f)));float lv=log2(max(e*2.5,1.)),g=exp2(floor(lv));c=mix(c*(.58+.52*mix(h1(vec2(floor(u/g)+id*7.,id+g)),h1(vec2(floor(u/g*.5)+id*7.,id+g*2.)),fract(lv))),b,a);   // seen too edge-on for single boards, they go in twos, fours and so on, so the side never turns plain
+  c*=.88+.24*vn(vec2(u*.13+id*7.,y*.8));if(n.y<.5){c=mix(c,c*vec3(.62,.68,.5),smoothstep(.42,.0,y+.2*(vn(vec2(u*.6,id))-.5)));c*=.72+.28*smoothstep(-.05,.5,y);}}   // greener and darker near the ground
+ else if(K>12.5){vec2 a=vec2(.975,-.222),b=vec2(.222,.975);if(K>13.5){vec2 t=a;a=b;b=t;}float u=dot(vW.xz,a),v=dot(vW.xz,b),e=fwidth(u),i=floor(u/.92),j=floor(v/2.3+h1(vec2(floor(u/7.),2.))),r=h1(vec2(i,j+4.)),f=fract(u/.23);   // corrugated sheets, the ridges running from front to back. 13 for a row that runs one way, 14 for the other: the estate has only two
   c*=mix(1.,.7+.42*sin(f*3.1416),1.-smoothstep(.07,.2,e));c*=(.9+.17*r)*(1.-.3*smoothstep(.95,1.,fract(u/.92))*(1.-smoothstep(.04,.12,e)));c=mix(c,c*vec3(1.24,1.23,1.2),step(.93,h1(vec2(i*.5,j+9.))));   // a paler sheet here and there, where one was replaced
   c*=.78+.34*vn(vW.xz*vec2(.8,.8))+.12*vn(vW.xz*7.);c=mix(c,vec3(.23,.135,.06)*(.7+.6*vn(vW.xz*5.)),.55*smoothstep(.8,1.05,vn(vW.xz*.33+13.)+.35*vn(vW.xz*2.6)));c=mix(c,vec3(.4,.41,.36),.4*smoothstep(.76,.9,vn(vW.xz*11.)));}   // moss and lichen
  else if(K>11.5){float f=fract(q.x/.19);c*=mix(1.,(1.05-.42*smoothstep(.8,1.,f))*(.94+.12*h1(vec2(floor(q.x/.19),3.))),1.-smoothstep(.05,.16,w.x));}
@@ -297,7 +305,7 @@ export class Batch {
       _p.fromBufferAttribute(P, i).applyMatrix4(mat); _n.fromBufferAttribute(N, i).transformDirection(_m);
       b.p.push(_p.x, _p.y + (this.hill ? this.flat ?? rise(_p.x, _p.z) : 0), _p.z); b.n.push(_n.x, _n.y, _n.z);
       const k = this.ao ? .62 + .38 * Math.min(1, Math.max(0, _p.y / .9)) : 1; b.c.push(_c.r * k, _c.g * k, _c.b * k);
-      if (this.det) b.d.push(this.det[0], _p.y, this.det[2] && Math.abs(_n.x * this.det[2][0] + _n.z * this.det[2][1]) < .5 ? 99 : this.det[1] - _p.y);                    // what it is made of, height, distance below the eaves (see detail.js)
+      if (this.det) b.d.push(this.det[0], _p.y, this.along ? (P.getZ(i) + .5) * this.along : this.det[2] && Math.abs(_n.x * this.det[2][0] + _n.z * this.det[2][1]) < .5 ? 99 : this.det[1] - _p.y);                    // what it is made of, height, distance below the eaves (see detail.js), or for a fence how many boards along
     }
   }
   meshes(mat, cast = true, recv = true) {
