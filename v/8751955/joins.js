@@ -52,7 +52,7 @@ export function lay({ put, under, mats, shape }) {
     const out = d => { let u = 0; while (u < 11 && tar(...P(d * u, y(d * u)))) u += .05; return u; }, l = out(-1), r = out(1), [Q, I] = shape.others, box = [([u, v]) => y(u) - v, ([, v]) => v + 6, ([u]) => u + l, ([u]) => r - u];
     const uv = i => { const x = Q[i * 2] - g.x, z = Q[i * 2 + 1] - g.z; return [x * g.dz - z * g.dx, -x * g.dx - z * g.dz]; }; for (let i = 0; i < I.length; i += 3) { let q = [0, 1, 2].map(j => uv(I[i + j])); for (const f of box) { const o = []; q.forEach((p, j) => { const n = q[(j + 1) % q.length], A = f(p), B = f(n); if (A >= 0) o.push(p); if (A >= 0 !== B >= 0) { const t = A / (A - B); o.push([p[0] + (n[0] - p[0]) * t, p[1] + (n[1] - p[1]) * t]); } }); q = o; if (q.length < 3) break; } for (let j = 2; j < q.length; j++) ends.push([P(...q[0]), P(...q[j - 1]), P(...q[j])]); }
     seams.push(...quad(P(-l, y(-l) - .03), P(r, y(r) - .03), P(r, y(r) + .03), P(-l, y(-l) + .03))); g.out = Math.min(...[-2.5, 0, 2.5].map(y)) - .5; found.push({ kind: 'mouth', x: P(0, c)[0], z: P(0, c)[1], l, r, at: (u, v) => P(u, y(u) - v), turn: Math.atan2(g.dx, g.dz) - Math.atan(k) }); }   // out: how far beyond the gate the sweeper may go (see main.js)
-  if (kerbs.length) put(sheet(kerbs, .0585, '#e4dccb'), mats.edging);
+  if (kerbs.length) put(sheet(kerbs, .0595, '#e4dccb'), mats.edging);
   if (ends.length) { put(sheet(ends, .0615), mats.asphalt); put(sheet(seams, .0635, '#4a4444'), mats.toy); }
   return found;
 }
