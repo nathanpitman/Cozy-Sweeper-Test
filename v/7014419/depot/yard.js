@@ -6,7 +6,8 @@ import { place } from '../places.js';
 import { fence, shed, roof } from './data.js';
 import { Batch, G, TR } from '../gfx.js';
 import { SLAT, FELT } from '../detail.js';
-import { makeVan, makePerson } from '../machines.js';
+import { makeVan } from '../machines.js';
+import { makePerson } from '../folk.js';
 const GREEN = '#3f6b4a', STEEL = '#8d9290', DARK = '#33383a', WHITE = '#f1ede2';
 const pairs = a => a.flatMap((_, i) => i % 2 ? [] : [[a[i], a[i + 1]]]), sides = p => p.map((a, i) => { const b = p[(i + 1) % p.length], l = Math.hypot(b[0] - a[0], b[1] - a[1]); return { a, l, ux: (b[0] - a[0]) / l, uz: (b[1] - a[1]) / l }; });
 const prism = (p, y0, y1, grow = 0) => { const v = [], s = sides(p), area = p.reduce((t, a, i) => { const b = p[(i + 1) % p.length]; return t + a[0] * b[1] - b[0] * a[1]; }, 0), k = area > 0 ? 1 : -1, q = grow ? p.map((a, i) => { const e = s[(i + p.length - 1) % p.length], f = s[i], nx = (e.uz + f.uz) * k, nz = -(e.ux + f.ux) * k, l = Math.hypot(nx, nz) || 1, c = Math.max(.5, (nx * f.uz - nz * f.ux) * k / l); return [a[0] + nx / l * grow / c, a[1] + nz / l * grow / c]; }) : p;
@@ -53,7 +54,6 @@ export function furnish(scene, { solid, win, info, label, X }) {
 
 // the workmate by the hut, in orange, holding a mug. They stay where they are, turn to look when you come by and wave when you beep
 export function workmate(scene) {
-  const m = makePerson(0), [x, z, a] = place.mate, v = new Batch(), A = (g, t, c) => v.add(g, t, c); A(G.round, TR(0, 1, 0, 0, .57, .7, .41), '#f07a1c'); for (const y of [.86, 1.12]) A(G.round, TR(0, y, 0, 0, .585, .07, .425), '#f2ee9a'); for (const k of [-.15, .15]) A(G.box, TR(k, 1.12, .2, 0, .07, .4, .03), '#f2ee9a'); A(G.ball, TR(0, 1.7, 0, 0, .45, .3, .47), '#f7f4ea'); A(G.cyl, TR(0, 1.67, .04, 0, .5, .035, .54), '#f7f4ea'); m.body.add(v.mesh());
-  const mug = new Batch(); mug.add(G.cyl, TR(0, -.6, .13, 0, .2, .2, .24, Math.PI / 2), '#2f6fb0'); mug.add(G.cyl, TR(0, -.6, .235, 0, .17, .02, .2, Math.PI / 2), '#8a5a34'); m.arms[0].add(mug.mesh()); m.g.scale.setScalar(1.15); scene.add(m.g);
+  const m = makePerson(0, false, { coat: '#f07a1c', band: '#f2ee9a' }), [x, z, a] = place.mate; scene.add(m.g);
   return { ...m, w: M.eastMain, s: 5, d: 1, off: 0, cur: 0, side: 0, sp: 0, t: 0, wave: 0, hold: 0, said: false, x, z, a, dog: null, post: { x, z, a } };
 }

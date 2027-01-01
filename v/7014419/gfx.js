@@ -38,6 +38,11 @@ wq=instanceMatrix*wq;
 ${det ? 'vD=vec3(det.x,det.yz/256.);vN=mat3(modelMatrix)*normal;' : ''}wq=modelMatrix*wq;vW=wq.xyz;vH=${fade || sway ? 'wq.y-lie(wq.xz)' : '0.'};
 ${sway ? 'float sw=smoothstep(.8,6.,vH)*.16;vec2 wv=vec2(sin(uTime*.9+vW.x*.35+vW.z*.2),cos(uTime*.7+vW.z*.3))*sw+sin(uTime*2.7+vW.xz*2.1)*sw*.25;transformed.xz+=wv*.35;' : ''}
 #include <project_vertex>`);
+    // the ground throws no shadow, so it can't be striped by its own. Its shadows are looked up a hair deeper instead, so they start right under a thing and not just beside it
+    if (ground && !det && !fade) s.vertexShader = s.vertexShader.replace('#include <shadowmap_vertex>', `#include <shadowmap_vertex>
+#if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 0
+vDirectionalShadowCoord[0].z+=.0003;
+#endif`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + NOISE + (det ? 'varying vec3 vD;varying vec3 vN;' : ''))
       .replace('#include <color_fragment>', '#include <color_fragment>\n' + (fade ? FADE : '') + (ground || ''));
   };
@@ -78,6 +83,7 @@ export const mats = {
  else if(K<4.5){float f=fract(q.y/.2);c*=mix(1.,(1.05-.38*smoothstep(.8,1.,f))*(.95+.1*h1(vec2(floor(q.y/.2),3.))),1.-smoothstep(.05,.16,w.y));}
  if(((K>2.5||K<1.5)&&K<6.5)||(K>7.5&&K<8.5)||(K>9.5&&K<10.5)||(K>11.5&&K<12.5)){c*=(.52+.48*smoothstep(-.15,.9,vD.y))*(.5+.5*smoothstep(.0,.85,vD.z));}
  diffuseColor.rgb=c;}` }),
+  soft: L({ vertexColors: true }),
   toy: L({ vertexColors: true }),                                                     // things that never dissolve
   window: L({ vertexColors: true, emissive: 0xffffff }, { fade: true }),
   // house windows: dark glass that catches the sky, and a warm light behind the ones with someone in, each coming on at its own moment as it gets dark. vD is that moment (1 to 100), then height, then how far below the top of the pane
@@ -203,6 +209,14 @@ mats.window.onBeforeCompile = (base => s => { base(s); s.fragmentShader = s.frag
 mats.window.customProgramCacheKey = () => 'window';
 mats.glass.onBeforeCompile = (base => s => { base(s); s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance=gWarm*gOn*(.35+.75*uGlow);'); })(mats.glass.onBeforeCompile);
 mats.glass.customProgramCacheKey = () => 'glass';
+// people and animals (folk.js): mottled matte colour, and fibres that thin out the further a layer stands off the shape
+mats.soft.onBeforeCompile = (base => s => { base(s); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 pile;varying float vK;varying vec3 vB;').replace('#include <begin_vertex>', 'vK=pile.x;vB=position;vec3 transformed=position+normal*pile.y;');
+  s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
+varying float vK;varying vec3 vB;float h3(vec3 p){p=fract(p*.3183099+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
+float n3(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);vec2 e=vec2(0.,1.);return mix(mix(mix(h3(i),h3(i+e.yxx),f.x),mix(h3(i+e.xyx),h3(i+e.yyx),f.x),f.y),mix(mix(h3(i+e.xxy),h3(i+e.yxy),f.x),mix(h3(i+e.xyy),h3(i+e.yyy),f.x),f.y),f.z);}`)
+    .replace('#include <color_fragment>', `#include <color_fragment>
+if(vK>.01&&h3(floor(vB*26.+sin(vB.yzx*40.)*.5))<.2+vK*.65)discard;diffuseColor.rgb*=.74+.34*n3(vB*9.)+.26*n3(vB*24.)+vK*.1;`); })(mats.soft.onBeforeCompile);
+mats.soft.customProgramCacheKey = () => 'soft';
 mats.water.onBeforeCompile = (base => s => { base(s); s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance=wSky;'); })(mats.water.onBeforeCompile);
 mats.water.customProgramCacheKey = () => 'water';
 

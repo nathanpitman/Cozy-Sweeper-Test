@@ -60,20 +60,3 @@ export function makeVan() {
   const ramp = new T.Group(), q = new Batch(); for (const x of [-.55, .55]) { q.add(G.box, TR(x, 0, -.85, 0, .5, .06, 1.7), '#8f9497'); for (let k = .2; k < 1.7; k += .25) q.add(G.box, TR(x, .04, -k, 0, .5, .03, .05), '#5d6265'); } ramp.add(q.mesh()); ramp.position.set(0, .42, -1.65); tr.add(ramp);
   return { van, heap, tr, ramp };
 }
-const skin = ['#e8b796', '#c98d67', '#8a5a3f', '#f0c9ac'];
-export function makePerson(i, small) {
-  const g = new T.Group(), coat = ['#b8433a', '#35597a', '#d59a2e', '#5b7350', '#7a4a6b', '#c9764a', '#3e6e6a', '#8c8f94', '#e0c9a0'][i % 9], hat = ['#efe3c8', '#d9622a', '#2f4858', '#8a2f3c'][i % 4], s = small ? .68 : 1;
-  const part = f => { const b = new Batch(); f((q, m, c) => b.add(q, m, c)); return b.mesh(); };
-  const body = part(A => { A(G.round, TR(0, .98, 0, 0, .52, .72, .36), coat); A(G.ball, TR(0, 1.55, 0, 0, .36, .38, .36), skin[i % 4]); A(G.ball, TR(0, 1.66, -.02, 0, .4, .28, .4), hat); A(G.ball, TR(0, 1.83, -.02, 0, .13, .13, .13), '#f7f1e3'); A(G.cyl, TR(0, 1.34, .01, 0, .4, .12, .36), hat); A(G.box, TR(.1, 1.18, .19, 0, .11, .34, .04), hat); for (const x of [-.07, .07]) A(G.ball, TR(x, 1.55, .17, 0, .045, .055, .03), '#2a2220'); });
-  const limb = (x, y, h, w, c, foot) => { const p = part(A => { A(G.round, TR(0, -h / 2, 0, 0, w, h, w), c); foot && A(G.round, TR(0, -h + .04, .05, 0, w * 1.1, .12, w * 1.7), '#3a2c25'); }); p.position.set(x, y, 0); return p; };
-  const legs = [limb(-.13, .66, .66, .19, '#3d4250', 1), limb(.13, .66, .66, .19, '#3d4250', 1)], arms = [limb(-.33, 1.26, .56, .15, coat), limb(.33, 1.26, .56, .15, coat)]; g.add(body, ...legs, ...arms); g.scale.setScalar(s); return { g, body, legs, arms };
-}
-export function makeDog(i) {
-  const c = ['#8a5a34', '#e9dfca', '#3a322e', '#c98a4b'][i % 4], g = new T.Group(), b = new Batch(), A = (q, m, k) => b.add(q, m, k); A(G.round, TR(0, .38, 0, 0, .26, .28, .62), c); A(G.ball, TR(0, .58, .36, 0, .28, .27, .3), c); A(G.round, TR(0, .54, .52, 0, .13, .11, .16), c); A(G.ball, TR(0, .57, .61, 0, .06, .05, .05), '#1d1a19'); for (const x of [-.13, .13]) { A(G.ball, TR(x, .6, .32, 0, .07, .2, .13), '#4a3526'); for (const z of [-.22, .22]) A(G.box, TR(x * .75, .13, z, 0, .07, .26, .07), c); } A(G.cyl, TR(0, .48, .24, 0, .27, .05, .27, 1.1), '#c4281f'); g.add(b.mesh());
-  const tail = new T.Group(), t = new Batch(); t.add(G.round, TR(0, .12, -.05, 0, .06, .28, .06, -.4), c); tail.add(t.mesh()); tail.position.set(0, .45, -.3); g.add(tail); return { g, tail };
-}
-export function makeCat(c, d) {
-  const g = new T.Group(), sleep = new T.Group(), up = new T.Group(), b = new Batch(), s = new Batch();
-  b.add(G.ball, TR(0, .13, 0, 0, .62, .3, .5), c); b.add(G.ball, TR(.2, .17, .16, 0, .25, .22, .24), c); for (const x of [.12, .28]) b.add(G.cone, TR(x, .3, .16, 0, .08, .1, .06), d); for (let i = 0; i < 6; i++) b.add(G.ball, TR(-.28 + i * .07, .06, .2 + Math.sin(i * .6) * .06, 0, .11, .1, .11), i % 2 ? c : d); for (const x of [-.12, .02]) b.add(G.box, TR(x, .275, -.02, 0, .04, .02, .3), d); sleep.add(b.mesh());
-  s.add(G.ball, TR(0, .24, 0, 0, .28, .44, .36), c); s.add(G.ball, TR(0, .5, .1, 0, .27, .24, .25), c); for (const x of [-.08, .08]) { s.add(G.cone, TR(x, .64, .1, 0, .09, .12, .06), d); s.add(G.ball, TR(x * .7, .52, .22, 0, .04, .05, .02), '#2a2a18'); s.add(G.box, TR(x, .1, .14, 0, .06, .2, .07), c); } s.add(G.ball, TR(.2, .07, -.08, 0, .3, .08, .09), d); up.add(s.mesh()); up.visible = false; g.add(sleep, up); return { g, sleep, up };
-}
