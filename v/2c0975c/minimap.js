@@ -5,7 +5,7 @@ import { streams } from './water.js';
 import { TEAM } from './machines.js';
 const PX = 4, LOW = .62, TAU = Math.PI * 2, wrap = a => Math.atan2(Math.sin(a), Math.cos(a));   // dots to the metre, and how far down the map the sweeper sits
 
-export function minimap({ L, N, S, P, swept, team, vanP, calm }) {
+export function minimap({ L, N, S, P, swept, team, vanP, calm, people }) {
   const face = document.querySelector('#mini canvas'), g = face.getContext('2d', { alpha: false });
   let bare = null, street = null, s = null, was = null, wx = null, wz = null, a = null, t = 0, scanT = 0, last = '';
   const shape = (o, c = s) => { o.forEach(([x, z], i) => i ? c.lineTo(x, z) : c.moveTo(x, z)); c.closePath(); };
@@ -36,15 +36,15 @@ export function minimap({ L, N, S, P, swept, team, vanP, calm }) {
     // the way the sweeper faces is up. With less motion asked for, the map holds still, the same way up as the street, and the arrow turns instead
     const to = calm ? M.VIEW : wrap(P.a - Math.PI); a = a === null ? to : wrap(a + wrap(to - a) * Math.min(1, dt * 4));
     if ((t += dt) < 1 / 32) return; t = 0; if (fresh()) last = '';
-    const pals = team().seen, key = [P.x, P.z, P.a * 20, a * 60, ...pals.flatMap(Q => [Q.x, Q.z])].map(v => Math.round(v * 8)).join(); if (key === last) return; last = key;
+    const pals = team().seen, near = people.waiting(), key = [near.map(n => n.i + 1 + 10 * n.pic.complete), P.x, P.z, P.a * 20, a * 60, ...pals.flatMap(Q => [Q.x, Q.z])].flat().map(v => Math.round(v * 8)).join(); if (key === last) return; last = key;
     const d = Math.min(3, devicePixelRatio || 1), w = face.clientWidth, px = Math.round(w * d); if (!w) return; if (face.width !== px) face.width = face.height = px;
     const cx = w / 2, cy = w * (calm ? .5 : LOW), small = w < 150, z = small ? .75 : 1, k = cy / (small ? 28 : 40), c = Math.cos(a), n = Math.sin(a);
     g.setTransform(d, 0, 0, d, 0, 0); g.fillStyle = '#e9dfc3'; g.fillRect(0, 0, w, w);
     g.save(); g.translate(cx, cy); g.rotate(a); g.scale(k, k); g.translate(-P.x, -P.z); g.drawImage(street, M.X0, M.Z0, M.SX, M.SZ); g.restore();
     const at = (x, z) => { const u = (x - P.x) * k, v = (z - P.z) * k; return [cx + u * c - v * n, cy + u * n + v * c]; }, rim = w / 2 - 15 * z;
-    const mark = (o, col, label) => { let [x, y] = at(o.x, o.z); const u = x - w / 2, v = y - w / 2, l = Math.hypot(u, v), off = l > rim; if (off) { x = w / 2 + u / l * rim; y = w / 2 + v / l * rim; } pin(x, y, 8 * z, col); if (label) { g.font = `800 ${11 * z}px Overpass, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#fff'; g.fillText(label, x, y + .8); } };
+    const mark = (o, col, label, pic) => { let [x, y] = at(o.x, o.z); const u = x - w / 2, v = y - w / 2, l = Math.hypot(u, v), off = l > rim; if (off) { x = w / 2 + u / l * rim; y = w / 2 + v / l * rim; } pin(x, y, (pic ? 12 : 8) * z, col); if (pic) { const r = 12 * z; g.save(); g.beginPath(); g.arc(x, y, r - 1, 0, TAU); g.clip(); g.drawImage(pic, x - r, y - r, r * 2, r * 2); g.restore(); } if (label) { g.font = `800 ${11 * z}px Overpass, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#fff'; g.fillText(label, x, y + .8); } };
     { const x = w / 2 + n * rim, y = w / 2 - c * rim; g.font = `800 ${14 * z}px Overpass, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round'; g.lineWidth = 4; g.strokeStyle = '#fbf8ee'; g.strokeText('N', x, y); g.fillStyle = '#6b5a3c'; g.fillText('N', x, y); }
-    mark(vanP, '#3f7f33', 'V'); for (const Q of pals) mark(Q, TEAM[Q.slot], pals.length > 1 ? '' : 'F');
+    mark(vanP, '#3f7f33', 'V'); for (const n of near) mark(n, n.look.behind, '', n.pic.complete && n.pic.naturalWidth ? n.pic : null); for (const Q of pals) mark(Q, TEAM[Q.slot], pals.length > 1 ? '' : 'F');
     g.save(); g.translate(cx, cy); g.rotate(Math.PI - P.a + a); g.scale(z, z); g.beginPath(); g.moveTo(0, -12); g.lineTo(9, 9); g.lineTo(0, 4.5); g.lineTo(-9, 9); g.closePath(); g.lineJoin = 'round'; g.lineWidth = 5; g.strokeStyle = '#fff'; g.stroke(); g.fillStyle = '#231f1a'; g.fill(); g.restore();
   };
   const fresh = () => { scanT -= 1; if (street && scanT > 0) return false; scanT = 12; return scan(); };

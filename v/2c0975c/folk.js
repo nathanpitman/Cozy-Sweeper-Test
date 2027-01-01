@@ -26,22 +26,26 @@ const COATS = ['#c9574a', '#4f86a8', '#e0a94a', '#739a62', '#a06a94', '#dd8a5a',
 // One person, or one person and a dog, fits on a pavement a metre wide (Nathan's rule), and a person fits in the sweeper's cab
 export const SIZE = .65;
 const H = 3.02, HIP = -1.85, ARM = -1.12;
-// dress: what someone wears instead of their own coat and hat ({ coat, band, helmet })
-export function makePerson(i, small, dress) {
-  const g = new T.Group(), s = small ? .38 : .5, [skin, blush] = SKIN[i % 4], coat = dress?.coat || COATS[i % 9], hat = HATS[i % 4], scarf = dress?.band || HATS[(i + 1) % 4], head = dress ? 'helmet' : !small && i % 10 === 7 ? 'curls' : !small && i % 10 === 3 ? 'cap' : 'bobble';
+// look: what one person looks like, where they aren't one of the crowd: { skin, blush, hair, beard, glasses, head (bobble, cap, curls, bun, short or helmet), hat, coat, scarf, mit, leg, boot, band, mug }
+export function makePerson(i, small, look) {
+  const o = { skin: SKIN[i % 4][0], blush: SKIN[i % 4][1], hair: WOOL, coat: COATS[i % 9], hat: HATS[i % 4], scarf: HATS[(i + 1) % 4], leg: '#4a5068', boot: '#6b4630', head: !small && i % 10 === 7 ? 'curls' : !small && i % 10 === 3 ? 'cap' : 'bobble', ...look }, g = new T.Group(), s = small ? .38 : .5, { coat, hat, scarf, head, hair } = o; if (!look && head === 'cap') { o.hat = '#4f7a68'; o.beard = WOOL; }
   const part = (x, y, f) => { const b = new Soft(); f((q, X, Y, Z, c, sx, sy = sx, sz = sx, rx = 0, rz = 0, bare) => b.add(q, TR((X - x) * s, (Y - y) * s, Z * s, 0, sx * s, sy * s, sz * s, rx, rz), c, bare)); const m = b.mesh(); m.position.set(x * s, (y + H) * s, 0); return m; };
   const body = part(0, -H, A => {
-    A(G.ball, 0, 0, 0, skin, 2.08, 1.94, 2, 0, 0, 1); A(G.ball, 0, -.1, 1, skin, .28, .28, .28, 0, 0, 1);
-    for (const e of [-1, 1]) { A(G.ball, e * .32, .03, .96, INK, .2, .24, .14, 0, 0, 1); A(G.ball, e * .55, -.2, .8, blush, .36, .26, .2, 0, 0, 1); }
+    const fringe = (y, r) => { for (let k = 0; k < 9; k++) { const a = -1 + k * .25; A(G.ball, Math.sin(a), y - Math.abs(a) * .2, Math.cos(a) * .88, hair, r); } };
+    A(G.ball, 0, 0, 0, o.skin, 2.08, 1.94, 2, 0, 0, 1); A(G.ball, 0, -.1, 1, o.skin, .28, .28, .28, 0, 0, 1);
+    for (const e of [-1, 1]) { A(G.ball, e * .32, .03, .96, INK, .2, .24, .14, 0, 0, 1); A(G.ball, e * .55, -.2, .8, o.blush, .36, .26, .2, 0, 0, 1); }
     A(G.cone, 0, -1.3, 0, coat, 1.72, 2.3, 1.5); A(G.round, 0, -1.72, 0, coat, 1.5, .62, 1.22); A(G.ball, 0, -1.05, 0, scarf, 1.45, .62, 1.35); A(G.round, .3, -1.45, .62, scarf, .36, .8, .18, -.15);
-    if (dress) A(G.round, 0, -1.72, 0, dress.band, 1.54, .2, 1.26);
-    if (head === 'bobble') { A(G.ball, 0, .52, -.05, hat, 2.2, 1.75, 2.16); A(G.cyl, 0, .45, 0, '#fff3e0', 2.26, .42, 2.22, -.06); A(G.ball, 0, 1.5, -.1, '#fff3e0', .7); }
-    if (head === 'curls') { A(G.ball, 0, .2, -.16, WOOL, 2.36, 2.1, 2.1); for (let k = 0; k < 13; k++) { const a = -1.5 + k * .25; A(G.ball, Math.sin(a), .62 - Math.abs(a) * .28, Math.cos(a) * .86, WOOL, .52); } }
-    if (head === 'cap') { A(G.ball, 0, .52, -.06, '#4f7a68', 2.3, 1.1, 2.25, -.06); A(G.ball, 0, .42, .95, '#4f7a68', 1.4, .2, .9, .2); for (let k = 0; k < 11; k++) { const a = -1.3 + k * .26; A(G.ball, Math.sin(a) * .94, -.55 + Math.abs(a) * .25, Math.cos(a) * .82, WOOL, .56); } }
+    if (o.band) A(G.round, 0, -1.72, 0, o.band, 1.54, .2, 1.26);
+    if (head === 'bobble') { if (look) fringe(.42, .34); A(G.ball, 0, .52, -.05, hat, 2.2, 1.75, 2.16); A(G.cyl, 0, .45, 0, '#fff3e0', 2.26, .42, 2.22, -.06); A(G.ball, 0, 1.5, -.1, '#fff3e0', .7); }
+    if (head === 'curls') { A(G.ball, 0, .2, -.16, hair, 2.36, 2.1, 2.1); for (let k = 0; k < 13; k++) { const a = -1.5 + k * .25; A(G.ball, Math.sin(a), .62 - Math.abs(a) * .28, Math.cos(a) * .86, hair, .52); } }
+    if (head === 'bun' || head === 'short') { A(G.ball, 0, .26, -.17, hair, 2.26, 1.94, 2.06); fringe(.66, .44); if (head === 'bun') { A(G.ball, 0, 1.34, -.2, hair, .9, .8, .86); A(G.ball, 0, 1.06, -.18, hat, .78, .2, .74); } }
+    if (head === 'cap') { A(G.ball, 0, .52, -.06, o.hat, 2.3, 1.1, 2.25, -.06); A(G.ball, 0, .42, .95, o.hat, 1.4, .2, .9, .2); }
+    if (o.beard) for (let k = 0; k < 11; k++) { const a = -1.3 + k * .26; A(G.ball, Math.sin(a) * .94, -.55 + Math.abs(a) * .25, Math.cos(a) * .82, o.beard, .56); }
+    if (o.glasses) for (const e of [-1, 1]) for (let k = 0; k < 8; k++) A(G.ball, e * .32 + Math.cos(k * .785) * .2, .03 + Math.sin(k * .785) * .2, 1.03, o.glasses, .09, .09, .09, 0, 0, 1);
     if (head === 'helmet') { A(G.ball, 0, .5, -.05, WOOL, 2.3, 1.7, 2.3, 0, 0, 1); A(G.cyl, 0, .42, .12, WOOL, 2.4, .14, 2.6, 0, 0, 1); }
   });
-  const legs = [-1, 1].map(e => part(e * .36, HIP, A => { A(G.round, e * .36, -2.3, 0, '#4a5068', .5, .95, .5); A(G.round, e * .36, -2.76, .16, '#6b4630', .58, .5, .95); }));
-  const arms = [-1, 1].map(e => part(e * .62, ARM, A => { A(G.round, e * .82, -1.55, .08, coat, .42, 1, .42, 0, e * .36); A(G.ball, e * 1.02, -2.08, .1, scarf, .46); if (dress && e < 0) { A(G.cyl, e * 1.02, -2.4, .25, '#2f6fb0', .42, .46, .42, Math.PI / 2, 0, 1); A(G.cyl, e * 1.02, -2.4, .49, '#8a5a34', .36, .03, .36, Math.PI / 2, 0, 1); } }));   // whoever is dressed for work holds a mug, level once the arm is raised
+  const legs = [-1, 1].map(e => part(e * .36, HIP, A => { A(G.round, e * .36, -2.3, 0, o.leg, .5, .95, .5); A(G.round, e * .36, -2.76, .16, o.boot, .58, .5, .95); }));
+  const arms = [-1, 1].map(e => part(e * .62, ARM, A => { A(G.round, e * .82, -1.55, .08, coat, .42, 1, .42, 0, e * .36); A(G.ball, e * 1.02, -2.08, .1, o.mit || scarf, .46); if (o.mug && e < 0) { A(G.cyl, e * 1.02, -2.4, .25, '#2f6fb0', .42, .46, .42, Math.PI / 2, 0, 1); A(G.cyl, e * 1.02, -2.4, .49, '#8a5a34', .36, .03, .36, Math.PI / 2, 0, 1); } }));   // the mug is level once the arm is raised
   g.add(body, ...legs, ...arms); g.rotation.order = 'YXZ'; g.scale.setScalar(SIZE); return { g, body, legs, arms };
 }
 // puts a walking person's arms, legs and body where they are at ph, from -1 to 1 through each step. st: 0 standing, 1 walking

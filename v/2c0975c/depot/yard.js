@@ -54,6 +54,6 @@ export function furnish(scene, { solid, win, info, label, X }) {
 
 // the workmate by the hut, in orange, holding a mug. They stay where they are, turn to look when you come by and wave when you beep
 export function workmate(scene) {
-  const m = makePerson(0, false, { coat: '#f07a1c', band: '#f2ee9a' }), [x, z, a] = place.mate; scene.add(m.g);
+  const m = makePerson(0, false, { head: 'helmet', coat: '#f07a1c', scarf: '#f2ee9a', band: '#f2ee9a', mug: 1 }), [x, z, a] = place.mate; scene.add(m.g);
   return { ...m, w: M.eastMain, s: 5, d: 1, off: 0, cur: 0, side: 0, sp: 0, t: 0, wave: 0, hold: 0, said: false, x, z, a, dog: null, post: { x, z, a } };
 }

@@ -6,7 +6,7 @@ const $ = id => document.getElementById(id), el = (tag, cls, ...kids) => { const
 const bar = (at, of) => { const i = el('i'); i.style.width = Math.min(100, at / of * 100) + '%'; return el('div', 'bar', i); };
 
 // sides(): each round's name and how much of it is swept, 0 to 1. have[id]() and goal(sticker): how far along a sticker is. litter: how many bits there are
-export function logbook({ S, finds, litter, sides, goal, have, drawMap, kit, tap }) {
+export function logbook({ S, finds, people, litter, sides, goal, have, drawMap, kit, tap }) {
   const sheet = $('menu'), tabs = [...sheet.querySelectorAll('[role=tab]')], page = t => $(t.getAttribute('aria-controls')); let picked = null;
   const street = () => { $('sides').replaceChildren(...sides().map(([n, f]) => el('div', 'side', el('span', '', n), bar(f, 1), el('span', '', Math.min(100, Math.floor(f * 100 + .001)) + '%')))); drawMap(); };
   const tally = () => $('tally').replaceChildren(...[[S.loads, S.loads === 1 ? 'load tipped' : 'loads tipped'], [`${S.lit.length} of ${litter}`, 'bits of litter'], [S.waves, S.waves === 1 ? 'friendly wave' : 'friendly waves']].map(([n, t]) => el('div', '', el('b', '', String(n)), el('span', '', t))));
@@ -24,9 +24,13 @@ export function logbook({ S, finds, litter, sides, goal, have, drawMap, kit, tap
     const y = r.top - p.top + pg.scrollTop - pop.offsetHeight - 9; pop.style.top = y + 'px'; if (y < pg.scrollTop + 4) pg.scrollTop = y - 4;   // never cut off at the top of a scrolled page
   };
   sheet.addEventListener('click', e => { if (!e.target.closest('#stickers button, #finds button')) hush(); });
+  // a found thing that belongs to a neighbour has their face beside it, ringed in green once they have it back. Nobody is named until their things turn up
   const lost = () => {
-    const have = i => S.finds.includes(i), n = finds.filter((_, i) => have(i)).length; $('lostCount').textContent = `${n} of ${finds.length} found`;
-    $('finds').replaceChildren(...finds.map((f, i) => { const b = el('button', '', have(i) ? badge(f.n) : el('i', 'pic no', '?')), words = have(i) ? f.n : 'Still under the leaves'; b.setAttribute('aria-label', words); b.onclick = () => { tap(); say(b, words); }; return b; }));
+    const have = i => S.finds.includes(i), n = finds.filter((_, i) => have(i)).length, back = people.all.filter(people.done).length; $('lostCount').textContent = `${n} of ${finds.length} found${back ? `, ${back} given back` : ''}`;
+    $('finds').replaceChildren(...finds.map((f, i) => {
+      const o = people.all.find(o => o.find === i && (people.done(o) || people.waits(o))), d = o && people.done(o), b = el('button', d ? 'back' : '', have(i) || d ? badge(f.n) : el('i', 'pic no', '?'), ...o ? [o.pic.cloneNode()] : []);
+      const words = d ? `${o.n}: ${o.did}` : o ? `${o.has}. Look for the face on the map.` : have(i) ? f.n : 'Still under the leaves'; b.setAttribute('aria-label', words); b.onclick = () => { tap(); say(b, words); }; return b;
+    }));
   };
   const pick = (t, focus) => { for (const o of tabs) { o.setAttribute('aria-selected', o === t); o.tabIndex = o === t ? 0 : -1; page(o).hidden = o !== t; } page(t).scrollTop = 0; hush(); if (focus) t.focus({ preventScroll: true }); if (t === tabs[0]) street(); };
   tabs.forEach((t, i) => { t.onclick = () => { tap(); pick(t); }; t.onkeydown = e => { const d = { ArrowLeft: 3, ArrowRight: 1 }[e.code]; if (d) { e.preventDefault(); pick(tabs[(i + d) % 4], true); } }; });
