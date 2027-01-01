@@ -4,7 +4,7 @@
 import * as M from './map.js';
 import { rise } from './ground.js';
 import { sunk, pondLevel } from './water.js';
-import { duck } from './village.js';
+import { duck } from './folk.js';
 const WALK = 1.5, NEAR = 9, LEGS = .13 * 1.35, STEP = .25, SIZE = 1.35, clamp = v => Math.max(0, Math.min(1, v)), wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 // where each sits, along and across the road from the middle of the group, which way it faces, and which kind it is
 const SEATS = [[0, .1, .4, 0], [1.05, -.4, 2.2, 1], [-.95, -.5, -.9, 2], [.4, .9, 3.6, 0], [-.8, .85, 1.3, 1]];
@@ -25,7 +25,7 @@ function flock(scene, [way, s, off, pond], walls) {
   });
   const c = { from, birds, t: -1, away: false, quiet: 0, back: 0 };
   const seat = (b, now) => { const k = Math.min(b.path.length - 1, b.d / STEP), i = Math.min(b.path.length - 2, Math.floor(k)), f = k - i, A = b.path[i], B = b.path[i + 1]; b.wet = (f > .5 ? B : A)[3]; b.x = A[0] + (B[0] - A[0]) * f; b.z = A[2] + (B[2] - A[2]) * f; b.y = A[1] + (B[1] - A[1]) * f; b.way = Math.atan2(B[0] - A[0], B[2] - A[2]); b.up = Math.max(0, ...b.over.map(s => 1.25 * (1 - ((b.d - s) / 1.6) ** 2))); b.g.scale.x = SIZE * (b.up > .1 ? 1.3 + Math.sin(now * 34 + b.i) * .3 : 1);
-    const sat = b.d === 0, afloat = b.d >= b.far; b.g.position.set(b.x + (afloat ? Math.sin(now * .31 + b.i) * .18 : 0), b.y + b.up - (sat ? LEGS - .01 : 0) + (b.wet ? Math.sin(now * 1.7 + b.i) * .012 : b.moving && !b.up ? Math.abs(Math.sin(b.d * 9)) * .04 : 0), b.z + (afloat ? Math.cos(now * .27 + b.i * 2) * .18 : 0)); b.g.rotation.z = b.moving && !b.wet && !b.up ? Math.sin(b.d * 9) * .16 : 0; };
+    const sat = b.d === 0, afloat = b.d >= b.far; b.g.position.set(b.x + (afloat ? Math.sin(now * .31 + b.i) * .18 : 0), b.y + b.up - (sat ? LEGS - .01 : 0) + (b.wet ? Math.sin(now * 1.7 + b.i) * .012 : b.moving && !b.up ? Math.abs(Math.sin(b.d * 9)) * .04 : 0), b.z + (afloat ? Math.cos(now * .27 + b.i * 2) * .18 : 0)); const step = b.moving && !b.wet && !b.up ? Math.sin(b.d * 9) : 0; b.g.rotation.z = step * .16; b.g.userData.feet.forEach((f, i) => f.rotation.x = (i ? step : -step) * .7); };
   c.reset = () => { c.t = -1; c.away = false; for (const b of birds) { b.d = 0; b.wait = b.up = 0; b.moving = false; b.g.rotation.y = b.home; seat(b, 0); } };
   // others: anything else on the road that they should get out of the way of. Says 'wake' when the player gets them up and 'shoo' when something else does
   c.step = (dt, now, me, others) => {

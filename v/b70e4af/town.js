@@ -472,7 +472,7 @@ export function build(scene) {
   { const q = rng(608); for (const [x, z, y, w, t, c] of clipped) if (!onStrip(x, z, .3) && !onDrive(x, z, .3)) into(tuft, mats.canopy, TR(x + (q() - .5) * .08, y * (.95 + q() * .1), z + (q() - .5) * .08, q() * 6.28, w * (.95 + q() * .15), t * (.94 + q() * .12), w * (.95 + q() * .15)), new T.Color(c).multiplyScalar(.9 + q() * .22)); }
   { const q = rng(727); for (const { x, z } of young) { const s = .62 + q() * .25, h = 1.35 + q() * .5, a = q() * 6.28; into(trunkG, mats.trunk, TR(x, 0, z, a, .07, h + .3, .07), new T.Color('#7a5a42')); into(broad[1], mats.canopy, TR(x, h + s * 1.1, z, a, s, s * 1.55, s), new T.Color(['#c23a2c', '#e0b23a', '#a83232', '#d9622a', '#8a9440'][q() * 5 | 0])); } }   // young trees: red, gold and a few still green
   if (info.inn) extras = [...extras.filter(e => !setOut(info, e.x, e.z)), ...pubTufts];                    // only what the photographs show grows at the pub and the school
-  for (const e of extras) { held = e.on; into(tuft, mats.canopy, TR(e.x, e.y, e.z, e.a, e.w, e.h, e.d), new T.Color(e.c)); } held = 0; info.rigid = null;
+  for (const e of extras) { held = e.on; into(tuft, mats.canopy, TR(e.x, e.y, e.z, e.a, e.w, e.h, e.d), new T.Color(e.c)); } held = 0; info.hard = rigid; info.rigid = null;
   if (info.reeds?.length) { const g = Water.rushes(), q = rng(31), l = info.reeds.map(([x, z, y, k]) => [TR(x, y, z, q() * 6.28, k * (.85 + q() * .3), k, k), new T.Color('#fff').multiplyScalar(.85 + q() * .3)]); kinds.set(g, { geo: g, mat: mats.trunk, l }); }
   info.grove = new Grove(scene, [...kinds.values()].map(q => [q.geo, q.mat, q.l, extras.length && q.geo === tuft]));
   info.trees = trees; info.lampAt = lampAt; info.houses = houses; info.homeAt = homeAt; info.surveyed = surveyed;
