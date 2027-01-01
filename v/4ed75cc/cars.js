@@ -2,6 +2,7 @@
 // Every kind keeps to the same footprint (1.55 wide, 3.5 long, before scaling), because main.js and town.js steer the sweeper round that size.
 // Shade and shine are fixed in the corners' colours, so cars join the street's big meshes and cost nothing extra for each pixel.
 import * as T from './lib/three.js';
+import { Batch } from './gfx.js';
 import { rise } from './ground.js';
 
 export const paint = ['#c8452f', '#3f6f8f', '#e9e4d6', '#4b4f55', '#7d9a76', '#d9a441', '#8a2f3c', '#9fb7c4', '#2f4858'];
@@ -81,25 +82,34 @@ function model(K) {
 
   // ---- wheels: tyre, a rim with five spokes, and a hub
   const SEG = 15, prof = [[.27, -.2], [WHEEL, -.17], [WHEEL, -.045], [.275, 0], [.205, .002], [.19, -.022], [.06, -.004]], ink = (b, k) => b < 4 ? rgb(RUBBER, b < 2 ? .8 : b < 3 ? 1.1 : 1.6) : b < 5 ? rgb(SILVER, 1) : k % 3 === 0 ? rgb(DEEP, 1.6) : rgb(SILVER, .92);
-  for (const sd of [1, -1]) for (const a of [AXLE, -AXLE]) { const pt = (r, x, k) => { const q = k / SEG * Math.PI * 2; return [sd * (W - .012 + x), WHEEL + Math.cos(q) * r, a + Math.sin(q) * r]; }, nn = (b, k) => { const [r0, x0] = prof[b], [r1, x1] = prof[b + 1], l = Math.hypot(r1 - r0, x1 - x0) || 1, q = k / SEG * Math.PI * 2, nr = (x1 - x0) / l, nx = (r0 - r1) / l; return [sd * nx, Math.cos(q) * nr, Math.sin(q) * nr]; };
-    for (let k = 0; k < SEG; k++) { for (let b = 1; b < prof.length - 1; b++) { const c = ink(b, k), q = [pt(...prof[b], k), pt(...prof[b + 1], k), pt(...prof[b + 1], k + 1), pt(...prof[b], k + 1)], n = [nn(b, k), nn(b, k), nn(b, k + 1), nn(b, k + 1)]; quad(sd > 0 ? q.reverse() : q, c, sd > 0 ? n.reverse() : n); } const m = pt(0, 0, 0), u = pt(.06, -.004, k), v = pt(.06, -.004, k + 1), w = rgb(SILVER, .9); tri(sd > 0 ? [m, v, u] : [m, u, v], null, [w, w, w]); } }
+  const from = [P.length / 3]; for (const a of [AXLE, -AXLE]) { for (const sd of [1, -1]) { const pt = (r, x, k) => { const q = k / SEG * Math.PI * 2; return [sd * (W - .012 + x), WHEEL + Math.cos(q) * r, a + Math.sin(q) * r]; }, nn = (b, k) => { const [r0, x0] = prof[b], [r1, x1] = prof[b + 1], l = Math.hypot(r1 - r0, x1 - x0) || 1, q = k / SEG * Math.PI * 2, nr = (x1 - x0) / l, nx = (r0 - r1) / l; return [sd * nx, Math.cos(q) * nr, Math.sin(q) * nr]; };
+    for (let k = 0; k < SEG; k++) { for (let b = 1; b < prof.length - 1; b++) { const c = ink(b, k), q = [pt(...prof[b], k), pt(...prof[b + 1], k), pt(...prof[b + 1], k + 1), pt(...prof[b], k + 1)], n = [nn(b, k), nn(b, k), nn(b, k + 1), nn(b, k + 1)]; quad(sd > 0 ? q.reverse() : q, c, sd > 0 ? n.reverse() : n); } const m = pt(0, 0, 0), u = pt(.06, -.004, k), v = pt(.06, -.004, k + 1), w = rgb(SILVER, .9); tri(sd > 0 ? [m, v, u] : [m, u, v], null, [w, w, w]); } } from.push(P.length / 3); }   // from: where the wheels begin, front pair then back
   // where fallen leaves can lie: on the bonnet, the roof and against the wipers
   const rest = r => { const q = r(); if (q < .4) { const z = mix(K.f[0] + .1, H - .3, r()); return [(r() - .5) * 1.1, topAt(z) + .024, z]; } if (q < .75) return [(r() - .5) * .8, K.roof + .014, mix(K.b[1] + .15, K.f[1] - .15, r())]; const x = (r() - .5) * 1.1; return [x, topAt(K.f[0]) + .035, K.f[0] + .03 + r() * .05]; };
   // each corner once, where neighbouring triangles agree on it
   const seen = new Map(), I = [], keep = []; for (let i = 0; i < P.length / 3; i++) { const key = [...P.slice(i * 3, i * 3 + 3), ...N.slice(i * 3, i * 3 + 3), ...C.slice(i * 5, i * 5 + 5)].map(v => Math.round(v * 2e3)).join(); let j = seen.get(key); if (j === undefined) { seen.set(key, j = keep.length); keep.push(i); } I.push(j); }
+  const part = (a, b) => { const l = I.slice(a, b), v = l.reduce((m, k) => Math.min(m, k), 1e9), top = l.reduce((m, k) => Math.max(m, k), 0); return { i: l.map(k => k - v), v, n: top - v + 1 }; };   // no corner belongs to two parts: their colours or places differ
   const pick = (a, n) => Float32Array.from(keep.flatMap(i => a.slice(i * n, i * n + n)));
-  return { P: pick(P, 3), N: pick(N, 3), C: pick(C, 5), I, rest };
+  return { P: pick(P, 3), N: pick(N, 3), C: pick(C, 5), I, rest, all: { i: I, v: 0, n: keep.length }, body: part(0, from[0]), axle: part(from[0], from[1]) };
 }
 const made = [], leafy = ['#c4561d', '#d98a25', '#a8431c', '#e0ab3a', '#8a4a22'], _n = new T.Vector3(), _p = new T.Vector3(), _r = new T.Matrix4(), _c = new T.Color();
 // adds a car to a Batch. kind: which shape, or any number; leaves: how many have settled on it. The Batch's own shading is skipped, since a car brings its own
-export function car(b, m, col, { kind = 0, leaves = 0 } = {}) {
+// part: 'all' for a parked car, or 'body' or 'axle' (the front pair of wheels) for one that moves
+export function car(b, m, col, { kind = 0, leaves = 0, part = 'all' } = {}) {
   kind = Math.floor(Math.abs(kind)); const g = made[kind % KINDS.length] ||= model(KINDS[kind % KINDS.length]), e = m.elements; b.log?.add(g.solid ||= new T.BufferGeometry().setAttribute('position', new T.Float32BufferAttribute(g.P, 3)), m, b.flat); const key = b.cell ? Math.floor(e[12] / b.cell) + ',' + Math.floor(e[14] / b.cell) : '0';
   let o = b.m.get(key); if (!o) b.m.set(key, o = { p: [], n: [], c: [], d: [], i: [] }); _r.copy(m).invert().transpose(); _c.set(col); const { r, g: gg, b: bb } = _c;
   const put = (x, y, z, nx, ny, nz, cr, cg, cb) => { _p.set(x, y, z).applyMatrix4(m); _n.set(nx, ny, nz).transformDirection(_r); o.p.push(_p.x, _p.y + (b.hill ? b.flat ?? rise(_p.x, _p.z) : 0), _p.z); o.n.push(_n.x, _n.y, _n.z); o.c.push(Math.min(1, cr), Math.min(1, cg), Math.min(1, cb)); }, one = i => { const k = i * 5, s = g.C[k + 4], on = g.C[k + 3], q = (v, own, sky) => on ? mix(v * own, sky, s) : v; i *= 3; put(g.P[i], g.P[i + 1], g.P[i + 2], g.N[i], g.N[i + 1], g.N[i + 2], q(g.C[k], r, .8), q(g.C[k + 1], gg, .82), q(g.C[k + 2], bb, .85)); };
   const join = (list, n, f) => { const at = o.p.length / 3; for (const k of list) o.i.push(at + k); for (let k = 0; k < n; k++) f(k); };   // corners shared between triangles
-  join(g.I, g.P.length / 3, one);
+  const own = g[part]; join(own.i, own.n, i => one(own.v + i));
   let s = kind * 7919 + 13; const rnd = () => (s = s * 16807 % 2147483647) / 2147483647; rnd();
   for (let i = 0; i < leaves; i++) { const [x, y, z] = g.rest(rnd), a = rnd() * 6.28, l = .075 + rnd() * .045, w = l * .55, c = new T.Color(leafy[rnd() * 5 | 0]), q = [[0, l], [w, 0], [0, -l], [-w, 0]].map(([u, v], j) => [x + u * Math.cos(a) + v * Math.sin(a), y + (j % 2 ? .012 : 0), z - u * Math.sin(a) + v * Math.cos(a)]); join([0, 1, 2, 0, 2, 3], 4, j => put(...q[j], 0, 1, 0, c.r, c.g, c.b)); }
+}
+// a car that can be driven, with wheels that turn: the mesh, and its axles in m.axles for wheels.js
+let axle;
+export function driven(col, opts) {
+  const b = new Batch(); car(b, new T.Matrix4(), col, { ...opts, part: 'body' }); const m = b.mesh();
+  if (!axle) { const q = new Batch(); car(q, new T.Matrix4().makeTranslation(0, -WHEEL, -AXLE), '#ffffff', { part: 'axle' }); axle = q.mesh(); }
+  m.axles = [AXLE, -AXLE].map(z => { const o = axle.clone(); o.position.set(0, WHEEL, z); m.add(o); return { o, r: WHEEL }; }); return m;
 }
 // the same car always gets the same shape and leaves, from where it stands, without touching the street's own random numbers
 export const looks = (x, z) => { const s = Math.sin(x * 12.9898 + z * 78.233) * 43758.5453, v = s - Math.floor(s); return { kind: Math.floor(v * 9973), leaves: v * 10 % 1 < .7 ? 3 + Math.floor(v * 100 % 1 * 9) : 0 }; };

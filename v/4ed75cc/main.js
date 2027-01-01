@@ -3,7 +3,8 @@ import * as M from './map.js';
 import { place, places, depot, choose } from './places.js';
 import { rise, slope, seat } from './ground.js';
 import { canopyGeo, U, mats, G, TR, Batch } from './gfx.js';
-import { build, makeLeaves, car, paint, shade } from './town.js';
+import { build, makeLeaves, paint, shade } from './town.js';
+import { driven } from './cars.js';
 import { live } from './village.js';
 import { workmate } from './depot/yard.js';
 import { cones } from './depot/cones.js';
@@ -27,6 +28,7 @@ import { badge } from './pictures.js';
 import { minimap } from './minimap.js';
 import { together } from './together.js';
 import { TEAM, NAMES } from './machines.js';
+import { wheels } from './wheels.js';
 import { clipboard } from './clipboard.js';
 import { lanes } from './lanes.js';
 import { GRACE, back, stands } from './drift.js';
@@ -116,16 +118,16 @@ function start(hot, old) {
   const repaint = () => { wipe(); for (let i = 0; i < N; i++) if (swept[i] && L.tar[i]) stamps.push([L.x[i], L.z[i], i, .95, .95]); flush(); }; repaint();
 
   // ------------------------------------------------ machines and neighbours
-  let sw = makeSweeper(); const green = sw, van = makeVan(); scene.add(sw.g, van.van, van.tr); sw.press.visible = big; sw.wide.visible = broad;
+  let sw = makeSweeper(); const green = sw, van = makeVan(); scene.add(sw.g, van.van, van.tr); const wheels_ = wheels(), rolls_ = m => wheels_.add(m.g, m.axles, van.tr, () => m.up); wheels_.add(van.van, van.axles); wheels_.add(van.tr, van.trAxles); rolls_(sw); sw.press.visible = big; sw.wide.visible = broad;
   const heapB = new Batch(); { const r = M.rng(3), cs = LC.map(c => '#' + c.getHexString()); heapB.add(G.ball, TR(0, .1, 0, 0, 1.66, 1.0, 2.5), '#a8551f'); for (let i = 0; i < 340; i++) { const a = r() * 6.28, d = Math.sqrt(r()), y = Math.sqrt(1 - d * d * .96); heapB.add(leafG, TR(Math.cos(a) * d * .82, .1 + y * .5, Math.sin(a) * d * 1.24, r() * 6, .4, .5, .4, (r() - .5) * 1.4, (r() - .5) * 1.4), cs[r() * 9 | 0]); } } van.heap.add(heapB.mesh());
   const P = { x: 0, z: 0, a: 0, v: 0, y: 0, brush: 0, w: 0, steer: 0, kerb: 0, vx: 0, vz: 0, arm: [0, 0], room: [0, 0] }; const me = P;
-  const cars = parkedF.map((p, i) => { const b = new Batch(); car(b, new T.Matrix4(), paint[[1, 0, 5][i]], { kind: [1, 0, 3][i], leaves: [9, 0, 6][i] }); const m = b.mesh(); m.add(shade()); seat(m, p.x, 0, p.z, p.a + (i === 1 ? Math.PI : 0)); scene.add(m); return m; });
+  const cars = parkedF.map((p, i) => { const m = driven(paint[[1, 0, 5][i]], { kind: [1, 0, 3][i], leaves: [9, 0, 6][i] }); m.add(shade()); seat(m, p.x, 0, p.z, p.a + (i === 1 ? Math.PI : 0)); scene.add(m); return m; });
   const src = place.route.map(p => M.toW(...p)), jx = M.westMain.pts[0], js = E.nearS(...jx), route = new M.Way([...src, ...E.pts.filter((_, i) => i % 5 === 2 && E.s[i] < js - 3 && (place.route.length <= 3 || E.s[i] > 9)), ...M.westMain.pts.filter((_, i) => i % 5 === 3)], M.roads[0].hw, 'route', 0);
-  const mover = { m: null, on: false, s: 0, dir: 1, off: 1.3, v: 0, next: yard ? 1e9 : 26, wait: 0, toot: 0 }; { const b = new Batch(); car(b, new T.Matrix4(), '#5f8f8a', { kind: 2 }); mover.m = mover.car = b.mesh(); mover.m.add(shade()); mover.m.visible = false; scene.add(mover.m); }
+  const mover = { m: null, on: false, s: 0, dir: 1, off: 1.3, v: 0, next: yard ? 1e9 : 26, wait: 0, toot: 0 }; { mover.m = mover.car = driven('#5f8f8a', { kind: 2 }); wheels_.add(mover.car, mover.car.axles); mover.m.add(shade()); mover.m.visible = false; scene.add(mover.m); }
   // in a village it is a tractor now and then, right through on the main road and out the far side, dropping mud as it goes
   const farm = place.tractor === undefined ? null : { ...makeTractor(), mud: mudTrail(scene), trips: 0, beat: 0, way: new M.Way([...place.tractor[0].flatMap(k => M.outer[k].pts.filter((_, i, a) => i % 3 === 1 && i > a.length - 54)), ...E.pts.filter((_, i) => i % 3 === 2), ...M.westMain.pts.filter((_, i) => i % 3 === 2), ...place.tractor[1].flatMap(k => M.outer[k].pts.filter((_, i) => i % 3 === 2 && i < 90))], route.hw, 'route', 0) }; if (farm) { farm.g.add(shade()); scene.add(farm.g); }
   const drives = tractor => { mover.car.visible = false; if (farm) farm.g.visible = false; mover.farm = !!(tractor && farm); mover.m = mover.farm ? farm.g : mover.car; mover.r = mover.farm ? farm.way : route; if (mover.farm) farm.mud.start(); }; drives(false);
-  const far = (place.calm ? [] : M.outer).flatMap((w, i) => [1, -1].map((d, k) => { const b = new Batch(); car(b, new T.Matrix4(), paint[(i * 2 + k + 3) % 9], { kind: i + k * 2 }); const m = b.mesh(); scene.add(m); return { m, w, d, s: (k * .5 + .2 * i) * w.len, v: 6.5 + i }; }));
+  const far = (place.calm ? [] : M.outer).flatMap((w, i) => [1, -1].map((d, k) => { const m = driven(paint[(i * 2 + k + 3) % 9], { kind: i + k * 2 }); wheels_.add(m, m.axles); scene.add(m); return { m, w, d, s: (k * .5 + .2 * i) * w.len, v: 6.5 + i }; }));
   const folk = place.folk.map(([w, ...a]) => [M.named(w), ...a]).map(([w, s, d, off], i) => {
     const m = makePerson(i, i === 4), q = { ...m, w, s, d, off, cur: off, side: 0, sp: .85 + (i * 37 % 10) * .05, t: i, wave: 0, hold: 0, said: false, x: 0, z: 0, a: 0, dog: [1, 5, 6, 8].includes(i) ? makeDog(i) : null }; scene.add(m.g); if (q.dog) { scene.add(q.dog.g); q.dx = 0; q.dz = 0; } return q; });
   if (yard) folk.push(workmate(scene)); const walks = new Map(), walk = (w, s, sd) => { const k = w.pts.length + '|' + w.len + '|' + sd; let a = walks.get(k); if (!a) { const e = []; for (let i = 0; i <= w.len; i++) e.push(M.rim(w, i, sd)); a = e.map((_, i) => { let t = 0, n = 0; for (let j = Math.max(0, i - 2); j <= Math.min(e.length - 1, i + 2); j++) { t += e[j]; n++; } return Math.max(t / n, e[i]) + .58; }); walks.set(k, a); } return a[Math.max(0, Math.min(a.length - 1, Math.round(s)))]* sd; };   // along the pavement, just behind the kerb
@@ -472,7 +474,7 @@ function start(hot, old) {
 
   // ------------------------------------------------ one tick
   const machine = (sw, P, hop, dt, cap = CAP) => {
-    const run = S.mode === 'title' ? 0 : 1, load = hop / cap; if (S.mode === 'title') seat(sw.g, waits.x, .06, waits.z, waits.a); else seat(sw.g, P.x, .06 + P.y, P.z, P.a); sw.beam.visible = S.mode !== 'title'; sw.g.scale.setScalar(P.pop || .001); sw.body.position.y = Math.sin(now * 31) * .006 * run - load * .05; sw.body.rotation.z = P.steer * P.v * .009; sw.body.rotation.x = -load * .02 + Math.sin(now * 5) * .004 * P.v;
+    const run = S.mode === 'title' ? 0 : 1, load = hop / cap; if (S.mode === 'title') seat(sw.g, waits.x, .06, waits.z, waits.a); else seat(sw.g, P.x, .06 + P.y, P.z, P.a); sw.up = P.y > .45; sw.beam.visible = S.mode !== 'title'; sw.g.scale.setScalar(P.pop || .001); sw.body.position.y = Math.sin(now * 31) * .006 * run - load * .05; sw.body.rotation.z = P.steer * P.v * .009; sw.body.rotation.x = -load * .02 + Math.sin(now * 5) * .004 * P.v;
     // brake lights: on as soon as it is being brought to a stop, which is quicker than any other slowing down, and for a moment once it has stopped
     if (dt > 0) { if (run && sw.was > .25 && (sw.was - P.v) / dt > sw.was * 2.5) sw.held = .5; sw.was = P.v; sw.held = Math.max(0, sw.held - dt); sw.brake = damp(sw.brake, sw.held > 0 ? 1 : 0, sw.held > 0 ? 30 : 9, dt); }
     signal(sw, P, run && S.mode === 'play', dt);
@@ -503,7 +505,7 @@ function start(hot, old) {
     const tb = tip ? ease(clamp(tip / .6)) * ease(clamp((2.9 - tip) / .6)) : 0; sw.hop.rotation.x = -tb * .85; if (team.on) for (const Q of team.mates) mate(Q, dt); van.heap.scale.set(clamp(.35 + S.bed / L.targets * 1.5, 0, 1), clamp(S.bed / L.targets * 1.25 + .02, .02, 1.15), clamp(.4 + S.bed / L.targets * 1.5, 0, 1)); van.heap.visible = S.bed > 0;
     drainage(dt); life(dt); people.tick(dt, P, cam.yaw); award(dt); light(dt); if (S.mode === 'play' && !yard) lanes_.tick(dt, P.x, P.z);
     // sweeper pose
-    stretch_(P, broad && S.mode === 'play' && P.brush > .3, dt); machine(sw, P, S.hop, dt);
+    stretch_(P, broad && S.mode === 'play' && P.brush > .3, dt); machine(sw, P, S.hop, dt); wheels_.tick();
     U.uP.value.set(P.x, rise(P.x, P.z), P.z);
     // leaves in the air
     for (let j = bits.length - 1; j >= 0; j--) { const b = bits[j]; b.t += dt / b.d; const t = Math.min(1, b.t); let x, y, z, s = 1; if (b.to) { x = lerp(b.x, b.to[0], t); z = lerp(b.z, b.to[1], t); y = lerp(b.y, .1, t) + Math.sin(t * Math.PI) * .9; } else if (b.k) { x = lerp(b.x, b.tx, t); z = lerp(b.z, b.tz, t); y = lerp(b.y, 1.3, t) + Math.sin(t * Math.PI) * 1.3; } else { const [bx, bz] = toWorld(b.sd * .68, 1.62, b.o), [ix, iz] = toWorld(0, .85, b.o), a = b.r + t * 9 * -b.sd, r = .62 * (1 - t), u = ease(t); x = lerp(lerp(b.x, bx + Math.cos(a) * r, Math.min(1, t * 2.6)), ix, u * u); z = lerp(lerp(b.z, bz + Math.sin(a) * r, Math.min(1, t * 2.6)), iz, u * u); y = b.y + Math.sin(t * Math.PI) * .42 + t * .25; s = t > .75 ? (1 - t) * 4 : 1; } if (t >= 1) { pool.setMatrixAt(b.i, zero); free.push(b.i); bits.splice(j, 1); } else pool.setMatrixAt(b.i, TR(x, y + rise(x, z), z, b.r + t * 8, .38 * s, .5 * s, .38 * s, t * 9, b.r)); }
@@ -518,7 +520,7 @@ function start(hot, old) {
     wants(); for (const b of bubbles) { if (b.t <= 0) continue; b.t -= dt; if (b.t <= 0) { b.el.classList.remove('on'); continue; } v3.set(b.q.x, (b.q.legs ? 1.8 : 2.5) + rise(b.q.x, b.q.z), b.q.z).project(camera); b.el.style.transform = `translate(${clamp((v3.x * .5 + .5) * innerWidth, 90, innerWidth - 90)}px,${(.5 - v3.y * .5) * innerHeight}px) translate(-50%,-100%)`; }
   }
   // ------------------------------------------------ a friend on another phone (see together.js)
-  const rigs = {}, rig = s => rigs[s] ||= (() => { const m = makeSweeper(s), el = $('mate').cloneNode(true); el.id = 'mate' + s; el.setAttribute('aria-label', NAMES[s] + ' is this way'); el.style.background = TEAM[s]; $('mate').after(el); scene.add(m.g); m.g.visible = false; return { m, el, badges: onSweeper(m.hop, calm) }; })(); const peel = b => { b.on.forEach(o => o.both.forEach(m => m.removeFromParent())); b.on.length = 0; };
+  const rigs = {}, rig = s => rigs[s] ||= (() => { const m = makeSweeper(s), el = $('mate').cloneNode(true); el.id = 'mate' + s; el.setAttribute('aria-label', NAMES[s] + ' is this way'); el.style.background = TEAM[s]; $('mate').after(el); scene.add(m.g); rolls_(m); m.g.visible = false; return { m, el, badges: onSweeper(m.hop, calm) }; })(); const peel = b => { b.on.forEach(o => o.both.forEach(m => m.removeFromParent())); b.on.length = 0; };
   const take = (i, near) => { if (swept[i]) return; swept[i] = 1; const c = chunkBy(i); c.mesh.setMatrixAt(slot[i], zero); c.mesh.instanceMatrix.needsUpdate = true; const cl = clumpOf.get(i); if (cl) setClump(cl, false); if (L.tar[i]) { S.done[L.side[i]]++; stamps.push([L.x[i], L.z[i], i, .95, .95]); } if (near && near.size > .5 && bits.length < 700 && Math.hypot(L.x[i] - cam.x, L.z[i] - cam.z) < 34) fly({ c: colOf[i], x: L.x[i], y: L.y[i], z: L.z[i], sd: i % 2 ? 1 : -1, d: .42 + Math.random() * .3, k: 0, o: near }); };
   // on your own it's the white and green sweeper. Together there's a colour for each place in the team, and you drive the one for your place in the team
   const dress = s => {
@@ -578,7 +580,7 @@ function start(hot, old) {
     scene.traverse(o => { if (!o.isMesh) return; const k = [o.material.uuid, !!o.isInstancedMesh, !!o.instanceColor, o.castShadow, o.receiveShadow, Object.entries(o.geometry.attributes).map(([n, a]) => n + a.itemSize)].join(), show = !seen.has(k); seen.add(k); was.push([o, o.visible, o.frustumCulled]); o.visible = show; o.frustumCulled = false; }); const groups = []; scene.traverse(o => { if (!o.isMesh && !o.visible) { groups.push(o); o.visible = true; } });
     stamps.push([0, 0, 0, 0, 0]); draw(); draw(); for (const [o, v, f] of was) { o.visible = v; o.frustumCulled = f; } for (const o of groups) o.visible = false; scene.remove(sticker); sticker.geometry.dispose(); }; if (saved && S.due === 0 && saved.due === undefined && both()) { S.due = Date.now() + GRACE; S.fin = 1; saved = { ...saved, due: S.due, fin: 1 }; try { localStorage.setItem(KEY, JSON.stringify(saved)); } catch {} } settle(); warm();   // a street finished before leaves could drift back starts its half day now
   if (yard) openYard(); else if (settingOff() && !saved) begin(true); document.body.classList.add('ready');
-  return { S, P, L, vanG: van.van, solids, tot, get CAP() { return CAP; }, kit, owed, stick, cam, update, draw, begin, again, home, along, get vanF() { return vanF; }, get leafF() { return leafF; }, frac, both, town, renderer, ring, mover, folk, treads, camera, cats, waits, farm, drives, parkAt, post, sun, N, swept, FINDS, people, litter, mini, get badges() { return badges; }, have, goal, team, spread, spot, stand, piles, drift, settle, layout, get sw() { return sw; }, reach, get broad() { return broad; }, green, rigs, get red() { return rigs.A?.m; }, get blue() { return rigs.B?.m; }, van, lessons: class_, lessonF, lanes: lanes_, audio, pylons, save, get arr() { return arr; }, set arr(v) { arr = v; } };
+  return { S, P, L, vanG: van.van, van, far, solids, tot, get CAP() { return CAP; }, kit, owed, stick, cam, update, draw, begin, again, home, along, get vanF() { return vanF; }, get leafF() { return leafF; }, frac, both, town, renderer, ring, mover, folk, treads, camera, cats, waits, farm, drives, parkAt, post, sun, N, swept, FINDS, people, litter, mini, get badges() { return badges; }, have, goal, team, spread, spot, stand, piles, drift, settle, layout, get sw() { return sw; }, reach, get broad() { return broad; }, green, rigs, get red() { return rigs.A?.m; }, get blue() { return rigs.B?.m; }, van, lessons: class_, lessonF, lanes: lanes_, audio, pylons, save, get arr() { return arr; }, set arr(v) { arr = v; } };
 }
 const boot = async d => { let old = null; try { const s = d && d.v ? d : JSON.parse(localStorage.getItem(place.key)); if (place.id === 'quintilis' && s && !s.c && s.n === 14422) old = await (await fetch('./old-leaves.json')).json(); } catch {} 
   // building the street holds the page up, so let the spinner reach the screen first: once it's turning, the phone keeps it going by itself. A hidden page never gets a frame, hence the timer
