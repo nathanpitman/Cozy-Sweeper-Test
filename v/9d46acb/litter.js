@@ -5,13 +5,15 @@ import * as M from './map.js';
 import { rise } from './ground.js';
 import { busy, snacks } from './life.js';
 import { G, TR, Batch } from './gfx.js';
-const LIE = [Math.PI / 2, 0], made = f => { const b = new Batch(); f((g, x, y, z, w, h, d, c, rx = 0, rz = 0) => b.add(g, TR(x, y, z, 0, w, h, d, rx, rz), c)); return b; };
+import { COLOURS } from './colours.js';
+export const PAINT = {};   // the colours each was made with, for tools/check-colours.mjs
+const LIE = [Math.PI / 2, 0], made = (n, f) => { const b = new Batch(), used = PAINT[n] = []; f((g, x, y, z, w, h, d, c, rx = 0, rz = 0) => { used.push(c); b.add(g, TR(x, y, z, 0, w, h, d, rx, rz), c); }, COLOURS[n]); return [n, b]; };
 const KINDS = [
-  ['can', made(A => { A(G.cyl, 0, .12, 0, .24, .4, .24, '#c9362c', ...LIE); for (const z of [-.21, .21]) A(G.cyl, 0, .12, z, .21, .03, .21, '#cfd3d4', ...LIE); A(G.cyl, 0, .12, 0, .246, .07, .246, '#f4efe4', ...LIE); })],
-  ['coffee cup', made(A => { A(G.cyl, 0, .14, 0, .27, .36, .27, '#f4efe4', ...LIE); A(G.cyl, 0, .14, .02, .282, .15, .282, '#9a6b43', ...LIE); A(G.cyl, 0, .14, .2, .31, .05, .31, '#3a2f2a', ...LIE); })],
-  ['bottle', made(A => { A(G.cyl, 0, .11, 0, .22, .42, .22, '#8fc4d8', ...LIE); A(G.cyl, 0, .11, .27, .1, .14, .1, '#b8dde8', ...LIE); A(G.cyl, 0, .11, .35, .12, .06, .12, '#2f6fb0', ...LIE); A(G.cyl, 0, .11, -.02, .227, .14, .227, '#f4efe4', ...LIE); })],
-  ['crisp packet', made(A => { A(G.box, 0, .07, 0, .36, .05, .44, '#2c8f5a', .16, .1); A(G.box, 0, .1, .02, .2, .04, .18, '#f2c230', .16, .1); for (const z of [-.24, .24]) A(G.box, 0, .07 - z * .16, z, .37, .02, .05, '#dfe5e2', .1, .1); })],
-  ['juice carton', made(A => { A(G.box, 0, .1, 0, .24, .2, .36, '#f08a24'); A(G.box, 0, .1, .1, .246, .206, .08, '#f7f4ea'); A(G.pole, .05, .24, .16, .03, .2, .03, '#f7f4ea', .5, .2); })],
+  made('can', (A, k) => { A(G.cyl, 0, .12, 0, .24, .4, .24, k.paint, ...LIE); for (const z of [-.21, .21]) A(G.cyl, 0, .12, z, .21, .03, .21, k.ends, ...LIE); A(G.cyl, 0, .12, 0, .246, .07, .246, k.band, ...LIE); }),
+  made('coffee cup', (A, k) => { A(G.cyl, 0, .14, 0, .27, .36, .27, k.cup, ...LIE); A(G.cyl, 0, .14, .02, .282, .15, .282, k.sleeve, ...LIE); A(G.cyl, 0, .14, .2, .31, .05, .31, k.lid, ...LIE); }),
+  made('bottle', (A, k) => { A(G.cyl, 0, .11, 0, .22, .42, .22, k.plastic, ...LIE); A(G.cyl, 0, .11, .27, .1, .14, .1, k.plastic, ...LIE); A(G.cyl, 0, .11, .35, .12, .06, .12, k.cap, ...LIE); A(G.cyl, 0, .11, -.02, .227, .14, .227, k.label, ...LIE); }),
+  made('crisp packet', (A, k) => { A(G.box, 0, .07, 0, .36, .05, .44, k.packet, .16, .1); A(G.box, 0, .1, .02, .2, .04, .18, k.badge, .16, .1); for (const z of [-.24, .24]) A(G.box, 0, .07 - z * .16, z, .37, .02, .05, k.ends, .1, .1); }),
+  made('juice carton', (A, k) => { A(G.box, 0, .1, 0, .24, .2, .36, k.carton); A(G.box, 0, .1, .1, .246, .206, .08, k.band); A(G.pole, .05, .24, .16, .03, .2, .03, k.straw, .5, .2); }),
 ];
 export function scatter(solids, sheds = []) {
   const r = M.rng(4207), at = [], shop = [0, 0, 1, 2, 3], other = [2, 3, 3, 4, 4];

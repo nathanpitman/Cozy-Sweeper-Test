@@ -1,0 +1,26 @@
+// The lost things neighbours are given back, small enough to hop over from the cab and bold enough to read from the height the game is seen at. Named as in places.js
+import { Batch, G, TR, mats } from './gfx.js';
+import { COLOURS } from './colours.js';
+const ring = (p, x, y, r, c, d = .09, n = 12) => { for (let k = 0; k < n; k++) p(G.ball, x + Math.cos(k * 6.2832 / n) * r, y + Math.sin(k * 6.2832 / n) * r, 0, c, d); };
+const key = (p, c) => { ring(p, 0, .3, .2, c.metal, .15); p(G.box, 0, -.16, 0, c.metal, .11, .6, .1); p(G.box, .12, -.28, 0, c.metal, .2, .1, .1); p(G.box, .1, -.42, 0, c.metal, .16, .1, .1); };
+// c: its colours, from colours.js. No other colour may be used
+const ALL = {
+  'Somebody’s door key': key,
+  'Somebody’s front door key': (p, c) => { key(p, c); ring(p, -.16, .58, .14, c.cord, .08, 10); p(G.box, -.34, .46, 0, c.cord, .07, .34, .06, 0, -.4); },
+  'A red woolly glove': (p, c) => { p(G.round, 0, -.02, 0, c.wool, .5, .5, .24); [-.18, -.06, .06, .18].forEach((x, k) => p(G.round, x, .28 + (k % 3 ? .05 : 0), 0, c.wool, .13, .34, .18)); p(G.round, .3, .06, 0, c.wool, .15, .34, .18, 0, -.7); p(G.round, 0, -.3, 0, c.cuff, .46, .2, .27); },
+  'A toy car': (p, c) => { p(G.round, 0, 0, 0, c.paint, .84, .28, .42); p(G.round, -.04, .2, 0, c.windows, .46, .28, .36); p(G.round, -.04, .31, 0, c.paint, .4, .1, .36); for (const z of [-.13, .13]) p(G.ball, .4, .02, z, c.lamps, .08, .1, .1); for (const x of [-.25, .25]) for (const z of [-.2, .2]) p(G.ball, x, -.14, z, c.tyres, .22, .22, .12); },
+  'Somebody’s bus pass': (p, c) => { p(G.box, 0, 0, 0, c.card, .8, .52, .07); p(G.box, -.1, .18, .01, c.stripe, .5, .06, .07); p(G.box, -.2, -.07, .02, c.photo, .26, .32, .05); p(G.ball, -.2, -.01, .05, c.face, .13, .14, .04); p(G.box, -.2, -.16, .03, c.coat, .2, .12, .05); for (const y of [.03, -.07, -.17]) p(G.box, .17, y, .03, c.print, y < -.1 ? .2 : .3, .05, .05); },
+  'A golden acorn button': (p, c) => { p(G.ball, 0, 0, 0, c.face, .74, .74, .2); ring(p, 0, 0, .34, c.rim, .12, 16); p(G.ball, 0, -.07, .1, c.acorn, .28, .34, .1); p(G.ball, 0, .1, .11, c.cup, .34, .18, .1); },
+  'A red yo-yo': (p, c) => { for (const z of [-.11, .11]) p(G.ball, 0, -.1, z, c.body, .66, .66, .2); p(G.ball, 0, -.1, .2, c.middle, .24, .24, .06); p(G.box, .03, .42, 0, c.string, .05, .5, .05); ring(p, .03, .72, .08, c.string, .06, 8); },
+  'Somebody’s reading glasses': (p, c) => { for (const x of [-.25, .25]) { ring(p, x, 0, .19, c.frame, .1); p(G.ball, x, 0, 0, c.lenses, .32, .32, .04); } p(G.box, 0, .05, 0, c.frame, .14, .07, .07); for (const x of [-.45, .45]) p(G.box, x, .05, -.18, c.frame, .06, .07, .4); },
+  'A shiny whistle': (p, c) => { p(G.ball, -.12, -.02, 0, c.metal, .5, .5, .3); p(G.box, .2, .13, 0, c.metal, .5, .2, .24); p(G.ball, -.12, -.02, .12, c.hole, .24, .24, .1); p(G.ball, -.1, -.05, .16, c.pea, .13, .13, .06); ring(p, -.4, .28, .12, c.cord, .08, 10); },
+  'A tiny football boot': (p, c) => { p(G.round, .12, -.06, 0, c.boot, .62, .26, .3); p(G.round, -.1, .12, 0, c.boot, .32, .52, .3); p(G.round, -.1, .36, 0, c.laces, .36, .13, .34); for (const k of [.02, .14]) p(G.round, k, .12 - k * .6, 0, c.laces, .06, .1, .32, 0, .9); p(G.box, .1, -.2, 0, c.stripe, .6, .07, .28); for (const k of [-.1, .1, .32]) p(G.ball, k, -.26, 0, c.studs, .1); },
+  'A bowls player’s hat': (p, c) => { p(G.ball, 0, -.1, 0, c.brim, .96, .12, .9); p(G.cyl, 0, .05, 0, c.crown, .58, .26, .56); p(G.ball, 0, .17, 0, c.crown, .58, .28, .56); p(G.cyl, 0, -.03, 0, c.band, .62, .1, .6); },
+  'Somebody’s raffle prize': (p, c) => { p(G.box, 0, -.08, 0, c.box, .6, .44, .5); p(G.box, 0, .18, 0, c.lid, .68, .14, .58); p(G.box, 0, -.08, 0, c.ribbon, .12, .45, .52); p(G.box, 0, .18, 0, c.ribbon, .13, .15, .6); for (const x of [-.13, .13]) p(G.ball, x, .33, 0, c.ribbon, .26, .16, .12, 0, x * 3); },
+  'A stripy school scarf': (p, c) => { for (let k = 0; k < 8; k++) p(G.round, (k - 3.5) * .13, Math.sin(k * .8) * .1, 0, k % 2 ? c.stripes : c.wool, .17, .32, .18); for (const k of [-.08, .08]) { p(G.round, .5 + k, -.24, 0, c.wool, .13, .3, .14); } },
+  'A pair of tiny binoculars': (p, c) => { for (const x of [-.2, .2]) { p(G.cyl, x, -.06, 0, c.tubes, .34, .5, .34); p(G.cyl, x, .1, 0, c.bands, .35, .06, .35); p(G.cyl, x, .24, 0, c.tubes, .25, .2, .25); p(G.cyl, x, -.33, 0, c.lenses, .28, .05, .28); } p(G.box, 0, .05, 0, c.hinge, .14, .2, .16); },
+  'A knitted hedgehog': (p, c) => { p(G.ball, -.06, 0, 0, c.body, .76, .58, .56); for (let k = 0; k < 16; k++) { const a = k * 2.4, r = .1 + (k % 4) * .07; p(G.cone, -.1 + Math.cos(a) * r, .2 - r * .25, Math.sin(a) * r, k % 2 ? c.body : c.spines, .16, k % 2 ? .24 : .34, .16); } p(G.ball, .3, -.06, 0, c.spines, .34, .3, .32); p(G.ball, .48, -.05, 0, c.eyes, .1); for (const z of [-.1, .1]) p(G.ball, .4, .05, z, c.eyes, .07); p(G.ball, -.06, -.24, 0, c.mat, .74, .12, .55); }
+};
+export const paint = n => { const used = []; ALL[n]?.((shape, x, y, z, c) => used.push(c), COLOURS[n]); return used; };   // for tools/check-colours.mjs
+export const shaped = n => Object.hasOwn(ALL, n);
+export function lostThing(n) { const b = new Batch(); ALL[n]?.((shape, x, y, z, c, sx, sy = sx, sz = sx, rx = 0, rz = 0) => b.add(shape, TR(x, y, z, 0, sx, sy, sz, rx, rz), c), COLOURS[n]); return b.m.size ? b.mesh(mats.toy, true, false) : null; }
