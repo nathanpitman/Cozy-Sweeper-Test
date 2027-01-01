@@ -2,7 +2,8 @@
 // Everything solid leaves a footprint here as it is built (see Batch in gfx.js), then every bush is tried against them just before it is drawn. One that touches is moved a little, or made smaller, or as a last resort left out.
 import * as T from './lib/three.js';
 import { rise } from './ground.js';
-const CELL = 2, LOW = .1, SLOPE = .12, ROOM = 1.04, v = new T.Vector3(), key = (i, j) => i * 100003 + j;   // LOW: kerbs, slabs and rails lying on the ground don't count. SLOPE and ROOM: a little to spare, for ground that isn't level
+import { place } from './places.js';
+const CELL = 2, LOW = .1, SLOPE = place.village ? .2 : .12, ROOM = 1.04, v = new T.Vector3(), key = (i, j) => i * 100003 + j;   // LOW: kerbs, slabs and rails lying on the ground don't count. SLOPE and ROOM: a little to spare, for ground that isn't level. A village on a hill needs more
 export class Rigid {
   constructor() { this.cells = new Map(); this.n = 0; }
   // one shape, as it goes into a batch: the box round it, turned the way it is turned. y is above the ground, or above `flat`

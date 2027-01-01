@@ -1,4 +1,4 @@
-# Cozy Streets
+# Cozy Sweeper
 
 A cosy street sweeping game set on Quintilis, Holbeck, Tawny Owl Square and Northcott, four real places in Bracknell, and in Parwich, a village in the Peak District, in autumn. By [Nathan Pitman](https://nathanpitman.com).
 

@@ -1,6 +1,6 @@
 {
-  "name": "Cozy Streets",
-  "short_name": "Cozy Streets",
+  "name": "Cozy Sweeper",
+  "short_name": "Cozy Sweeper",
   "start_url": "../",
   "scope": "../",
   "display": "standalone",
