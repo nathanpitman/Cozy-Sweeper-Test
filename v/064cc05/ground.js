@@ -22,6 +22,17 @@ const normal = (x, z) => { const [a, b] = slope(x, z, C), l = Math.hypot(a, 1, b
 // stand something on the ground, y above it and facing a, leaning with the hill
 export function seat(o, x, y, z, a) { const [e, s] = slope(x, z), c = Math.cos(a), n = Math.sin(a); o.rotation.order = 'YXZ'; o.position.set(x, rise(x, z) + y, z); o.rotation.set(-Math.atan(e * n + s * c), a, Math.atan(e * c - s * n)); }
 
+// a patch of light on the ground round something that moves, as wide and long as asked. It belongs to the thing that casts it, but every corner follows the ground under it, so a dip can't swallow the far end
+export class Patch extends T.Mesh {
+  constructor(wide, long, mat) { const g = new T.PlaneGeometry(wide, long, Math.ceil(wide / .8), Math.ceil(long / .8)).rotateX(-Math.PI / 2); super(g, mat); g.attributes.position.setUsage(T.DynamicDrawUsage); g.computeBoundingSphere(); g.boundingSphere.radius += 2; this.flat = g.attributes.position.array.slice(); }
+  updateMatrixWorld(force) {
+    super.updateMatrixWorld(force); if (!this.visible || this.material.opacity < .002) return;
+    const e = this.matrixWorld.elements, o = this.parent.matrixWorld.elements, at = this.geometry.attributes.position, p = at.array, q = this.flat, up = o[13] - rise(o[12], o[14]) + this.position.y, k = 1 / (e[1] ** 2 + e[5] ** 2 + e[9] ** 2);
+    for (let i = 0; i < p.length; i += 3) { const x = q[i], z = q[i + 2], d = (rise(e[0] * x + e[8] * z + e[12], e[2] * x + e[10] * z + e[14]) + up - e[1] * x - e[9] * z - e[13]) * k; p[i] = x + e[1] * d; p[i + 1] = e[5] * d; p[i + 2] = z + e[9] * d; }
+    at.needsUpdate = true;
+  }
+}
+
 // lay flat shapes over the hill: cut every triangle along the grid, then lift each corner
 export function drape(g) {
   if (g.index) g = g.toNonIndexed(); const names = Object.keys(g.attributes), at = names.map(n => g.attributes[n]), P = names.indexOf('position'), Q = names.indexOf('normal'), off = []; let n = 0; for (const a of at) { off.push(n); n += a.itemSize; } const px = off[P], out = names.map(() => []);
