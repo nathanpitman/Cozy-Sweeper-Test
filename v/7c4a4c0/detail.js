@@ -5,7 +5,7 @@ import * as T from './lib/three.js';
 import { Batch, G, TR, mats } from './gfx.js';
 import { rise } from './ground.js';
 
-export const PLAIN = 5, BRICK = 1, TILE = 2, HUNG = 3, BOARD = 4, SOLDIER = 6, FELT = 7, STONE = 8, DRY = 9, QUOIN = 10, COPE = 11, SLAT = 12, SHEET = 13, FENCE = 100;   // 8 to 11 are for villages: rubble walls, dry stone walls, dressed corners, and stones on edge. SLAT is boards that run up and down. SHEET (and 14) is a corrugated roof. FENCE and up are the panels of a garden fence, each number with boards of its own (see fences.js)
+export const PLAIN = 5, BRICK = 1, TILE = 2, HUNG = 3, BOARD = 4, SOLDIER = 6, FELT = 7, STONE = 8, DRY = 9, QUOIN = 10, COPE = 11, SLAT = 12, SHEET = 13, FENCE = 100, GRIT = 20, CONCRETE = 21, CLAY = 22, ROCK = 23, WOOD = 24, PRESSED = 25, STEEL = 26, BIN = 27, NUMBER = 1000;   // 8 to 11 are for villages: rubble walls, dry stone walls, dressed corners, and stones on edge. SLAT is boards that run up and down. SHEET (and 14) is a corrugated roof. FENCE and up are the panels of a garden fence, each number with boards of its own (see fences.js). GRIT to BIN are for things that aren't buildings, and NUMBER and up is a house number painted on a bin
 const WHITE = '#efe9dc', GUTTER = '#4a4a4b', SAND = '#c9ac7c', SET = .15;                        // SET: how far windows and doors sit back
 
 // a wall face w wide from y0 to y1 with holes [x0, x1, y0, y1], its front at z = 0, with the sides of the holes and its own edges going back `deep`
@@ -128,7 +128,28 @@ export class Builder {
   dormer(x, pane) { const { h, hh, rise: R } = this, s = h.d / 2, z = s * .6, y = hh + R * .4 - .12, t = 1.2, back = Math.min(z, t / R * s + .1); this.add(G.box, TR(x, y + t / 2, z - back / 2, 0, 1.35, t, back), this.roof.clone().multiplyScalar(.9)); this.add(G.box, TR(x, y + t / 2, z + .01, 0, 1.35, t, .06), WHITE); for (const d of [-.29, .29]) pane(TR(x + d, y + t / 2 + .02, z + .05, 0, .5, .84, .06)); this.add(G.box, TR(x, y + t + .05, z - back / 2 + .1, 0, 1.6, .11, back + .32), WHITE); this.add(G.box, TR(x, y + t + .115, z - back / 2 + .1, 0, 1.52, .03, back + .26), '#6d7176', FELT); }
   // a way through the ground floor of the flats, dark inside
   arch(x, w, t) { this.hole(1, x, t / 2, w, t); this.add(G.box, TR(x, t / 2, this.h.d / 2 - SET + .02, 0, w, t, .04), '#2c2622', PLAIN, .5); this.add(G.box, TR(x, t + .09, this.h.d / 2 + .005, 0, w + .24, .18, .03), '#d9d3c4'); }
-  chimney(x, y, z) { this.add(G.box, TR(x, y, z, 0, .58, 1.4, .58), this.wall, this.k); if (this.far) return; this.add(G.box, TR(x, y + .62, z, 0, .7, .12, .7), this.wall.clone().multiplyScalar(.8), PLAIN); for (const d of [-.13, .13]) this.add(G.pole, TR(x + d, y + .85, z, 0, .2, .32, .2), '#b9623f'); }
+  chimney(x, y, z) { this.add(G.box, TR(x, y, z, 0, .58, 1.4, .58), this.wall, this.k); if (this.far) return; this.add(G.box, TR(x, y + .6, z, 0, .7, .16, .7), this.wall.clone().multiplyScalar(.86), this.k); this.add(G.cab, TR(x, y + .71, z, 0, .58, .07, .58), '#9a9082', CONCRETE); for (const d of [-.13, .13]) this.add(G.pole, TR(x + d, y + .85, z, 0, .2, .32, .2), '#b9623f', CLAY, y + 1.01); }   // a brick cap, a bed of mortar and two clay pots
+  // draws something finer than `shapes`, [what, where] each, which is what bushes keep clear of: so making a thing better never moves a bush
+  as(shapes, draw) { const b = this.b, log = b.log; for (const [g, t] of shapes) log?.add(g, this.m.clone().multiply(t), b.flat, log.house); b.log = null; draw(); b.log = log; }
+  // a tiled roof over a front door, leaning on the wall at z, on a white frame
+  porch(x, z) { this.add(G.box, TR(x, 2.03, z + .3, 0, 1.34, .07, .7, .38), this.roof, TILE); this.add(G.box, TR(x, 1.99, z + .29, 0, 1.28, .07, .66, .38), WHITE); this.add(G.box, TR(x, 1.86, z + .56, 0, 1.3, .13, .06), WHITE); for (const s of [-1, 1]) this.add(G.box, TR(x + s * .6, 1.86, z + .28, 0, .06, .1, .56), WHITE); }
+  // a garden shed: lapped boards, a felt roof, a door and a little window. look: 0 to 1, which colour it was painted
+  shed(t, look, floor) {
+    const [wall, trim, felt] = [['#9a7350', '#7d5b40', '#6f6c66'], ['#a98159', '#856344', '#7a6859'], ['#8b694c', '#6d5039', '#687069'], ['#7f8f76', '#dcd6c6', '#6f6c66'], ['#7c909b', '#dcd6c6', '#7a7169']][look * 5 | 0], A = (g, q, c, k, e) => this.add(g, t.clone().multiply(q), c, k, e), a = Math.atan2(.5, .75), w = Math.hypot(.5, .75);
+    this.as([[G.box, t.clone().multiply(TR(0, .75, 0, 0, 1.5, 1.5, 1.2))], [G.gable, t.clone().multiply(TR(0, 1.5, 0, 0, 1.7, .5, 1.5))]], () => {
+      A(G.box, TR(0, .75, 0, 0, 1.5, 1.5, 1.2), wall, BOARD, 1.6); A(G.gable, TR(0, 1.5, 0, 0, 1.5, .44, 1.3), wall, BOARD);
+      for (const s of [-1, 1]) { A(G.box, TR(0, 1.75 + .02, s * .375, 0, 1.7, .05, w, s * a), felt, FELT); for (const e of [-1, 1]) { A(G.box, TR(e * .74, .75, s * .59, 0, .07, 1.5, .07), trim); A(G.box, TR(e * .84, 1.74, s * .375, 0, .04, .1, w, s * a), trim); } }
+      A(G.box, TR(-.3, .7, .61, 0, .62, 1.3, .05), trim, SLAT, 1.6); for (const y of [.3, 1.1]) A(G.box, TR(-.3, y, .64, 0, .56, .07, .03), wall); A(G.box, TR(-.07, .72, .65, 0, .04, .1, .04), '#3b3d3e');
+      A(G.box, TR(.36, .98, .61, 0, .46, .42, .05), trim); A(G.box, TR(.36, .98, .625, 0, .36, .32, .05), '#2b3440'); });
+  }
+  // a wheelie bin, its front to +z: narrower at the foot, a lid that slopes forward with a bar behind it, two wheels. number: the house's, painted on the front, or 0
+  bin(t, colour, number, s = 1, log = [[G.box, TR(0, .38, 0, 0, .42, .72, .46)], [G.box, TR(0, .77, 0, 0, .46, .07, .5)]]) {
+    const A = (g, q, c, k) => this.add(g, t.clone().multiply(q), c, k), lid = new T.Color(colour).multiplyScalar(1.12);
+    this.as(log.map(([g, q]) => [g, t.clone().multiply(q)]), () => {
+      A(G.tub, TR(0, .4 * s, 0, 0, .4 * s, .7 * s, .42 * s), colour, BIN); A(G.box, TR(0, .775 * s, .01, 0, .48 * s, .05 * s, .53 * s, .1), lid, BIN); A(G.box, TR(0, .77 * s, -.28 * s, 0, .38 * s, .05 * s, .06 * s), colour, BIN);
+      for (const e of [-1, 1]) A(G.pole, TR(e * .2 * s, .1 * s, -.19 * s, 0, .2 * s, .06, .2 * s, 0, Math.PI / 2), '#1f2122');
+      if (number) { this.b.along = 1; A(G.box, TR(0, .45, .222, -Math.PI / 2, .02, .24, .26, 0, -.035), colour, NUMBER + number); this.b.along = 0; } });
+  }
   finish() {
     const { h, hh, eave } = this, f = h.d / 2, R = TR(0, 0, -f, Math.PI), way = h.ridge ? 1 : 0;
     this.add(G.box, TR(0, hh / 2, 0, 0, h.w, hh, h.d - SET * 2), this.wall, this.k, eave, way); if (this.jut) this.add(face(h.w, 0, 1.92, this.front, SET), TR(0, 0, f), this.wall, this.k, 1.92, way); else this.add(face(h.w, 0, hh, this.front, SET), TR(0, 0, f), this.wall, this.k, eave, way); this.add(face(h.w, 0, hh, this.back, SET), R, this.wall, this.k, eave, way);

@@ -5,7 +5,7 @@ import * as M from './map.js';
 import { rise as up, drape } from './ground.js';
 import { Batch, G, TR, U, mats } from './gfx.js';
 import { dug } from './water.js';
-import { STONE, DRY, QUOIN, COPE, BRICK, TILE, PLAIN, FELT, BOARD } from './detail.js';
+import { STONE, DRY, QUOIN, COPE, BRICK, TILE, PLAIN, FELT, BOARD, CONCRETE, CLAY } from './detail.js';
 const { near, rng } = M;
 
 const LIME = '#cfc8b6', PALE = '#d9d4c6', SAND = '#c9ac7c', GRIT = '#ab9a78', SLATE = '#50545b', BLUE = '#59606b', DARK = '#23282e', LIT = '#ffc56e', GLASS = '#2b3440', WHITE = '#f1ede2', RED = '#a2563f', OAK = '#c08d54';
@@ -38,7 +38,7 @@ function kit({ X, win, r, dig }) {
     if (lights === 1) { W(G.box, TR(0, 0, .05, 0, w, h, .06), lit); W(g, TR(0, h / 2, .05, 0, w, w, .06), lit); return; }
     const p = w / lights; for (let i = 0; i < lights; i++) { const u = (i + .5) * p - w / 2, t = h + (lights === 3 && i === 1 ? p * .7 : 0); W(G.box, TR(u, (t - h) / 2, .06, 0, p - .09, t - .04, .06), lit); W(g, TR(u, t - h / 2 - .02, .06, 0, p - .09, p - .09, .06), lit); A(G.box, TR(u, 0, .085, 0, p - .08, .05, .04), frame || rim); }
     if (lights === 2) W(G.cyl, TR(0, h / 2 + w * .47, .06, 0, w * .26, .06, w * .26, Math.PI / 2), lit); };
-  const chimney = (x, y0, y1, z, w = .62, d = .62, c = RED, pots = 1) => { box(x, (y0 + y1) / 2, z, w, y1 - y0, d, c, BRICK); box(x, y1 - .06, z, w + .14, .14, d + .14, c === RED ? '#8b4a38' : '#8d8674'); for (let i = 0; i < pots; i++) X.add(G.pole, TR(x, y1 + .2, z + (i - (pots - 1) / 2) * .42, 0, .22, .38, .22), '#b9623f'); };
+  const chimney = (x, y0, y1, z, w = .62, d = .62, c = RED, pots = 1) => { box(x, (y0 + y1) / 2, z, w, y1 - y0, d, c, BRICK); box(x, y1 - .06, z, w + .14, .14, d + .14, c === RED ? '#8b4a38' : '#8d8674', c === RED ? BRICK : CONCRETE); for (let i = 0; i < pots; i++) X.add(G.pole, TR(x, y1 + .2, z + (i - (pots - 1) / 2) * .42, 0, .22, .38, .22), '#b9623f', CLAY, y1 + .39); };
   return { at, box, range, quoins, sash, arched, chimney };
 }
 

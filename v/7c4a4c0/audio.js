@@ -1,4 +1,5 @@
 // Everything you hear is made here; there are no sound files.
+import { snowy } from './season.js';
 export class Audio {
   constructor() { this.on = false; this.music = true; this.sound = true; }
   // iPhones treat page audio as a ringtone-like extra and mute it with the silent switch. Asking for a
@@ -25,7 +26,7 @@ export class Audio {
     this.eng = G(0, this.sfx); const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 260; lp.connect(this.eng); this.osc = [['triangle', 58, .5], ['sine', 87, .35], ['triangle', 174, .16], ['sawtooth', 116, .07]].map(([t, f, v]) => { const o = c.createOscillator(); o.type = t; o.frequency.value = f; o.connect(G(v, lp)); o.start(); o.f0 = f; return o; });
     this.brush = loop('bandpass', 2300, .7, 0); const lfo = c.createOscillator(); lfo.frequency.value = 7; const lg = G(.012, this.brush.g.gain); lfo.connect(lg); lfo.start(); this.lfo = lfo;
     this.rust = loop('highpass', 3600, .4, 0); this.wind = loop('lowpass', 420, .3, .035); this.water = loop('bandpass', 900, .8, 0);
-    this.nextBird = c.currentTime + 2; this.nextBar = c.currentTime + .6; this.bar = 0; this.r = 0;
+    this.nextBird = c.currentTime + (snowy ? 9 : 2); this.nextBar = c.currentTime + .6; this.bar = 0; this.r = 0;
   }
   tone(f, t, d, v, type = 'sine', to = this.sfx, wet = this.revS, f2) {
     const c = this.ctx, o = c.createOscillator(), g = c.createGain(); o.type = type; o.frequency.setValueAtTime(f, t); if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + d);
@@ -35,6 +36,9 @@ export class Audio {
   note(f, t, v) { // felt piano-ish
     const m = this.mus, r = this.rev; this.tone(f, t, 3.2, v, 'sine', m, r); this.tone(f * 2.001, t, 1.6, v * .22, 'sine', m, r); this.tone(f * 3.003, t, .5, v * .07, 'triangle', m, r); this.puffM(t, v); }
   puffM() {}
+  // the snowy level: the same tune on a music box, an octave up, and now and then a robin, the one bird that sings through an English winter
+  chime(f, t, v) { const m = this.mus, r = this.rev; this.tone(f * 2, t, 2.4, v * .62, 'sine', m, r); this.tone(f * 5.4, t, .28, v * .09, 'sine', m, r); this.tone(f, t, 2.8, v * .3, 'sine', m, r); }
+  robin(t) { for (let i = 0, f = 4300 + Math.random() * 500, n = 6 + Math.random() * 5 | 0; i < n; i++) { const d = .06 + Math.random() * .12, g = f * (.72 + Math.random() * .4); this.tone(g, t, d, .006, 'sine', this.sfx, this.revS, g * (.82 + Math.random() * .3)); t += d + .02 + (Math.random() < .25 ? .14 : 0); } }
   do(name) {
     if (!this.ctx) return; const t = this.ctx.currentTime + .01;
     if (name === 'beep') { this.tone(587, t, .16, .16, 'triangle'); this.tone(784, t + .17, .24, .17, 'triangle'); }
@@ -65,12 +69,13 @@ export class Audio {
     this.eng.gain.setTargetAtTime(s.engine * (.2 + .1 * s.speed), t, k); this.osc.forEach(o => o.frequency.setTargetAtTime(o.f0 * (1 + .32 * s.speed + .06 * s.brush), t, .25));
     this.brush.g.gain.setTargetAtTime(.034 * s.brush * s.engine, t, k); this.brush.b.frequency.setTargetAtTime(1900 + 900 * s.speed + s.kerb * 900, t, k); this.lfo.frequency.setTargetAtTime(5 + 5 * s.speed, t, k);
     this.r += (Math.min(1, s.leaves / 7) - this.r) * Math.min(1, dt * 9); this.rust.g.gain.setTargetAtTime(.075 * this.r, t, .05); this.water.g.gain.setTargetAtTime(.04 * s.water, t, .4);
-    if (t > this.nextBird) { this.nextBird = t + 3 + Math.random() * 7; if (s.dusk < .75) { const f = 2300 + Math.random() * 1300, n = 2 + Math.random() * 4 | 0; for (let i = 0; i < n; i++) this.tone(f * (1 + (i % 2) * .16), t + i * .13, .1, .011, 'sine', this.sfx, this.revS, f * (.9 + Math.random() * .35)); }
+    if (snowy && t > this.nextBird) { this.nextBird = t + 22 + Math.random() * 28; if (s.dusk < .9) this.robin(t); }
+    if (!snowy && t > this.nextBird) { this.nextBird = t + 3 + Math.random() * 7; if (s.dusk < .75) { const f = 2300 + Math.random() * 1300, n = 2 + Math.random() * 4 | 0; for (let i = 0; i < n; i++) this.tone(f * (1 + (i % 2) * .16), t + i * .13, .1, .011, 'sine', this.sfx, this.revS, f * (.9 + Math.random() * .35)); }
       else if (Math.random() < .35) { this.tone(690, t, .5, .02, 'sine', this.sfx, this.revS, 640); this.tone(640, t + .9, .9, .02, 'sine', this.sfx, this.revS, 610); } }
     if (this.music && t > this.nextBar - .3) {
-      const ch = [[38, 57, 61, 64, 66], [35, 57, 62, 66, 69], [43, 59, 62, 66, 69], [40, 55, 59, 62, 66], [42, 57, 61, 64, 69], [43, 57, 59, 62, 67], [45, 55, 59, 62, 64], [45, 57, 61, 64, 67]][this.bar++ % 8], f = m => 440 * 2 ** ((m - 69) / 12), b = this.nextBar, L = 4.6;
-      if (this.bar % 24 < 17 || this.bar < 17) { this.note(f(ch[0]), b, .13); this.note(f(ch[0] + 12), b + .02, .06); const seq = [0, 1, 1.5, 2.5, 3, 3.5].filter(() => Math.random() < .62);
-        seq.forEach((q, i) => { let m = ch[1 + (Math.random() * 4 | 0)]; if (Math.random() < .35) m += 12; this.note(f(m), b + q * L / 4 + Math.random() * .03, .05 + Math.random() * .035); }); }
+      const ch = [[38, 57, 61, 64, 66], [35, 57, 62, 66, 69], [43, 59, 62, 66, 69], [40, 55, 59, 62, 66], [42, 57, 61, 64, 69], [43, 57, 59, 62, 67], [45, 55, 59, 62, 64], [45, 57, 61, 64, 67]][this.bar++ % 8], f = m => 440 * 2 ** ((m - 69) / 12), b = this.nextBar, L = snowy ? 5.4 : 4.6;
+      if (this.bar % 24 < 17 || this.bar < 17) { this.note(f(ch[0]), b, snowy ? .1 : .13); this.note(f(ch[0] + 12), b + .02, .06); const seq = [0, 1, 1.5, 2.5, 3, 3.5].filter(() => Math.random() < (snowy ? .5 : .62));
+        seq.forEach((q, i) => { let m = ch[1 + (Math.random() * 4 | 0)]; if (Math.random() < .35) m += 12; this[snowy ? 'chime' : 'note'](f(m), b + q * L / 4 + Math.random() * .03, .05 + Math.random() * .035); }); }
       this.nextBar += L; if (this.nextBar < t) this.nextBar = t + 1;
     }
   }

@@ -23,10 +23,11 @@ export function nextKit() {
 }
 
 // the slim bar on the title screen, and the clipboard it opens
-export function chase(tap) {
+// first(): a new player's first run, which has no bar until practice is done or skipped (Nathan's rule)
+export function chase(tap, first) {
   const button = $('chase'), sheet = $('kitBoard'), list = $('kitList'), shut = () => away(sheet, () => button.focus({ preventScroll: true }));
   button.onclick = () => { tap(); list.replaceChildren(...allKit()); sheet.hidden = false; list.parentElement.scrollTop = 0; $('kitShut').focus({ preventScroll: true }); };
   $('kitShut').onclick = () => { tap(); shut(); }; sheet.onclick = e => { if (e.target === sheet) shut(); }; swipe(sheet, shut, $('kitGrip'));
-  const draw = () => { const u = kit.next; button.hidden = !u; if (!u) return; const what = kit.due ? ' is ready to fit' : `, ${kilos(toGo(u) * PER_KG)} kg to go`; button.replaceChildren(badge(u.id), el('div', '', el('b', '', `${kit.due ? '' : 'Next: '}${kit.due ? u.n : u.n.toLowerCase()}`), what, bar(u))); };
+  const draw = () => { const u = kit.next; button.hidden = !u || first(); if (button.hidden) return; const what = kit.due ? ' is ready to fit' : `, ${kilos(toGo(u) * PER_KG)} kg to go`; button.replaceChildren(badge(u.id), el('div', '', el('b', '', `${kit.due ? '' : 'Next: '}${kit.due ? u.n : u.n.toLowerCase()}`), what, bar(u))); };
   draw(); return draw;
 }

@@ -194,13 +194,15 @@ export const depot = {
   playArea: '900,900 910,900 910,910 900,910 895,905',         // there isn't one, so it is out of sight
   // where the deep pile lies, and the cones, where nothing does
   spots: [[...U(-30.6, -11), 9], [...U(8, 3), -5], [...U(0, 3), -5], [...U(-8, 3), -4]], banks: 1, hopper: 640, gateWide: 2.4,
-  view: 0, vanAt: U(1.4, 13.9), waits: [4, 2, 1], parkedFrom: U(-14, 7.5), bridgeAt: null, box: U(-41.5, 7.2),
+  view: -1.7, vanAt: U(1.4, 13.9), waits: [4, 2, 1], parkedFrom: U(-14, 7.5), bridgeAt: null, box: U(-41.5, 7.2),
   startAt: [15.4, 2.6, -Math.PI / 2], 
   cones: [[10.5, 5.6], [7.75, 6.5], [5, 7.4], [2.25, 6.2], [-.5, 5], [-3.25, 6.2], [-6, 7.4], [-8.75, 7.4], [10.5, .2], [7.75, 1.05], [5, 1.9], [2.25, .65], [-.5, -.6], [-3.25, .65], [-6, 1.9], [-8.75, 1.9]], past: [-9.5, 4.6],
   wayOut: [[13, 31.2], [24, 38], [60, 62]],                    // where the van goes once it is through the gate
-  mate: [-24.2, 5.3, 2.6],                                     // the workmate with the tea: x, z and which way they face
+  mate: [-30.93, 2.32, 3.4],                                  // the workmate with the tea: x, z and which way they face
   route: [U(-43, 10), U(-20, 14.7)], folk: [], cats: [['W', 63, 1.2]], finds: [],
   map: { x: [-44, 46], z: [-34, 34], turn: 0 }, outro: { x: 0, z: 0, across: 74, up: 84, yaw: 0 },
+  keep: [-28.8, 5.9, 3.6],                                     // the cabin, which doesn't fade for standing in front of tarmac (see gfx.js)
+  dips: [[-13.5, -11.5, .5], [6.4, -3.6, .35], [-17.5, 3.5, .3]],   // where puddles stand: x, z and how big
   rounds: ['The yard'], next: '', done: '', fact: 'The real depot is on Old Bracknell Lane West.', legend: 'Leaves. This is only practice, so sweep as many as you like.', sticker: '', turnBack: 'The gates are for the van.',
 };
 // the order of the streets, quickest first, by how long each takes to sweep and how far you drive (docs/game-guide.md has the times).
@@ -208,6 +210,9 @@ export const depot = {
 const ORDER = ['northcott', 'tawnyowl', 'holbeck', 'quintilis', 'parwich'];
 for (const id of [...ORDER, ...Object.keys(places).filter(k => !ORDER.includes(k))]) { const p = places[id]; if (p) { delete places[id]; places[id] = p; } }
 // which street is being played. The page remembers the choice and loads again to change it; the tools read STREET, for example STREET=holbeck
+// Quintilis under snow (Nathan's idea and choice, January 2027): a level of its own in the street picker, on the same map, with its own progress. It isn't in `places`, because it is no new street:
+// its `id` is Quintilis's, so the map, houses and trees are too, and `pick` is what the page remembers it by. Friends, upgrades, stickers and leaves drifting back are for autumn. See season.js and snow.js
+export const winter = { ...places.quintilis, pick: 'snow', season: 'snow', label: 'Quintilis in the snow', key: 'quintilis-snow-demo', done: 'Both sides are clear, and everyone can get about.', legend: 'Snow still to clear. Dashed paths aren’t tarmac, so they stay snowy.' };
 const CHOICE = 'cozy-street-demo';
 // the street last picked. Someone who never picked one stays on Quintilis if they have swept there, since it used to be the first
 const chosen = () => localStorage.getItem(CHOICE) || (localStorage.getItem(places.quintilis.key) ? 'quintilis' : Object.keys(places)[0]);
@@ -222,7 +227,7 @@ export const TAUGHT = 'cozy-depot-demo', YARD = 'cozy-yard-demo', SETOFF = 'cozy
 export const codeFor = c => { const m = /^([a-z]+)\d\d(\d\d)?$/.exec(c); return m ? Object.values(places).find(p => p.words.split(' ').includes(m[1])) : undefined; };
 // an invitation (#maple27) opens the street its code is for
 const wanted = () => { const p = typeof location !== 'undefined' && codeFor((location.hash || '').slice(1).toLowerCase()); if (p) return p.id; try { if (typeof sessionStorage !== 'undefined' && sessionStorage.getItem(YARD)) return 'depot'; } catch {} try { if (typeof localStorage !== 'undefined') return chosen(); } catch {} return globalThis.process?.env?.STREET; };
-export const place = (w => w === 'depot' ? depot : places[w] || places.quintilis)(wanted());
+export const place = (w => w === 'depot' ? depot : w === winter.pick ? winter : places[w] || places.quintilis)(wanted());
 // the street last picked, which is where the van goes after the depot
 export const picked = () => { try { return chosen(); } catch {} };
 export const remember = id => { try { localStorage.setItem(CHOICE, id); } catch {} };
