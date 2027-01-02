@@ -49,8 +49,16 @@ export class Audio {
     if (name === 'woof') { this.tone(330, t, .11, .1, 'triangle', this.sfx, this.revS, 170); this.tone(350, t + .2, .12, .1, 'triangle', this.sfx, this.revS, 180); }
     if (name === 'mew') this.tone(620, t, .35, .04, 'triangle', this.sfx, this.revS, 480);
     if (name === 'quack') [0, .2, .46].forEach((d, i) => this.tone(360 - i * 22, t + d, .13, .045, 'sawtooth', this.sfx, this.revS, 235));
+    // two sweepers meeting: a rubbery squeak at a touch, a spring let go at a knock, and a dropped tray with the spring still going at full tilt
+    if (name.startsWith('bump')) { const k = +name.split(':')[1], far = Math.random() * .12 + .94;
+      if (k < .28) { this.tone(620 * far, t, .09, .05 + k * .1, 'sine', this.sfx, this.revS, 940); this.tone(900 * far, t + .09, .1, .04 + k * .1, 'sine', this.sfx, this.revS, 560); this.puff(t, .06, .05, 700); }
+      else { this.puff(t, .16, .1 + k * .16, 500); this.tone(110, t, .18, .12 + k * .14, 'triangle', this.sfx, null, 58); const n = k > .6 ? 6 : 3; for (let i = 0; i < n; i++) this.tone((210 + i * 34) * far, t + .04 + i * .095, .1, (.11 + k * .05) * (1 - i / (n + 1)), 'triangle', this.sfx, this.revS, (i % 2 ? 150 : 400) * far); }
+      if (k > .6) { [523, 1187, 1741].forEach((f, i) => this.tone(f * far, t, .55 - i * .13, .05 - i * .012, 'triangle', this.sfx, this.revS)); [.3, .43, .53, .6, .65].forEach((d, i) => { this.tone(1500 - i * 90, t + d, .04, .035 - i * .005, 'square', this.sfx, this.revS); this.puff(t + d, .03, .05 - i * .007, 2400); }); } }
+    if (name.startsWith('rub')) { const k = +name.split(':')[1], f = 700 + Math.random() * 260; this.tone(f, t, .2, .018 + k * .025, 'sine', this.sfx, this.revS, f * 1.35); }
     if (name === 'whump') { this.puff(t, .5, .32, 300); this.tone(90, t, .3, .22, 'sine', this.sfx, null, 45); }
     if (name === 'tip') { this.puff(t, 2.1, .2, 2600, 'bandpass'); this.puff(t + .5, 1.5, .28, 700); this.tone(150, t, .7, .05, 'triangle', this.sfx, null, 230); }
+    // the car wash, about ten seconds: spray, rollers going round, a rinse, and bubbles popping here and there
+    if (name === 'wash') { this.puff(t + .5, 3.4, .13, 5200, 'bandpass'); this.puff(t + 6.4, 2.6, .15, 6200, 'bandpass'); for (let i = 0; i < 22; i++) this.puff(t + 2.4 + i * .24, .3, .07 * Math.sin(Math.PI * (i + 1) / 23), 1100, 'bandpass'); this.tone(92, t + 1.2, 6.8, .05, 'triangle', this.sfx, null, 104); for (let i = 0; i < 16; i++) { const f = 700 + Math.random() * 800; this.tone(f, t + 1.5 + Math.random() * 6.5, .07, .03, 'sine', this.sfx, this.revS, f * 1.6); } }
     if (name === 'find') [659, 880, 1109].forEach((f, i) => this.tone(f, t + i * .11, .9, .08));
     if (name === 'lane') [880, 1175, 1480].forEach((f, i) => { this.tone(f, t + i * .13, 1.5 + i * .3, .055); this.tone(f * 2.76, t + i * .13, .35, .012); });   // a small rising bell in D, as the music is: a road or path finished
     if (name === 'done') [440, 554, 659, 880, 1109].forEach((f, i) => this.tone(f, t + i * .16, 1.8, .08));

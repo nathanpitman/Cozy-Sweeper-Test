@@ -176,3 +176,4 @@ export function brush() {
 export const muck = () => skin().dirt();
 export const mucky = mat => strands(new Shell(), true).mesh(mat, false, true);
 export const picture = () => skin().map;
+export const paintM = () => skin().body;

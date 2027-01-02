@@ -103,7 +103,7 @@ export function homelife(scene, { doorway }) {
   const cat = makeCat('#4a4542', '#c9813c'), way = [CRATE, [-31.9, 4.3], MATE], m = makePerson(4, false, { head: 'cap', hat: '#3f5f8a', coat: '#3f5f8a', scarf: '#c9574a', leg: '#3a4658', beard: '#8a6a4a' }), [dx, dz, ry] = doorway;
   scene.add(cat.g); m.g.position.set(dx + Math.cos(ry) * -.45 - Math.sin(ry) * 1.25, .08, dz - Math.sin(ry) * -.45 - Math.cos(ry) * 1.25); m.g.rotation.y = ry + .9; scene.add(m.g);
   let to = 0, at = 0, rest = 6, x = CRATE[0], z = CRATE[1], t = 0; const pose = (bed, moving) => { cat.sleep.visible = bed; cat.up.visible = !bed; if (!bed) cat.go(t * 11, moving); cat.g.position.set(x, bed ? .16 : .065, z); }; cat.g.rotation.y = -1.5; pose(true, false);
-  return { cat, mechanic: m, get at() { return [x, z]; },
+  return { cat, mechanic: m, way, get at() { return [x, z]; },
     // P: the sweeper, or nothing while it isn't being driven
     tick(dt, P) {
       t += dt; m.arms[1].rotation.x = -1.15 + Math.sin(t * 5) * .22 * (Math.sin(t * .7) > -.3 ? 1 : 0); m.arms[0].rotation.x = -.8; m.body.rotation.x = .16 + Math.sin(t * .9) * .03;

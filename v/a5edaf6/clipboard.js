@@ -1,4 +1,5 @@
 // Picking a street: a card on the title screen shows the one you're on, and tapping it slides a clipboard up with all of them, grouped by town
+import { taught } from './lessons.js';
 import { places, place, depot, winter } from './places.js';
 import { shapes } from './map.js';
 import { away, swipe } from './swipe.js';
@@ -32,8 +33,8 @@ export function clipboard({ swept, go, tap, first }) {
     here.replaceChildren(picture(place), words(place), el('span', 'chg', 'Change')); here.setAttribute('aria-label', `${place.label || place.name}, ${says(swept(place), place)}. Change street`); here.classList.toggle('snow', !!place.season);
     list.replaceChildren(...[...new Set(all.map(p => p.town))].flatMap(town => [el('h3', '', town), ...all.filter(p => p.town === town).map(row)]));
   };
-  // the depot always comes first (Nathan's rule), in a row of its own: practice, any time, before the street that's picked
-  const practice = () => { const b = el('button'), t = ropes(); b.append(picture(depot), t); b.onclick = () => { t.children[1].textContent = 'On the way…'; go(depot.id); }; $('yard').replaceChildren(el('h3', '', 'Practice'), b); };
+  // the depot always comes first (Nathan's rule), in a row of its own: practice until it's done, and then just the yard to drive about in. It doesn't say what is there to be found
+  const practice = () => { const b = el('button'), t = ropes(), over = taught(); b.append(picture(depot), t); if (over) { t.children[1].textContent = 'Pop in for a drive round'; b.append(el('span', 'stamp', 'Done')); } b.onclick = () => { t.children[1].textContent = 'On the way…'; go(depot.id); }; $('yard').replaceChildren(el('h3', '', over ? 'The yard' : 'Practice'), b); };
   const open = () => { draw(); practice(); sheet.hidden = false; list.parentElement.scrollTop = 0; $('boardShut').focus({ preventScroll: true }); };
   const shut = () => away(sheet, () => here.focus({ preventScroll: true }));
   here.onclick = () => { tap(); open(); }; $('boardShut').onclick = () => { tap(); shut(); }; sheet.onclick = e => { if (e.target === sheet) shut(); };

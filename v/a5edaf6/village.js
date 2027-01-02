@@ -33,7 +33,7 @@ const unkinked = run => { const out = [...run]; for (let i = 1; i < out.length -
 // The rule for walls, hedges and rails (from Nathan): where a house's path or drive meets one, there is an opening with a gate in it, never a wall across the way.
 // strips: every path and drive, from the house out to the road. cut() gives what is left of a piece of wall, and notes where the gates go; draw() puts them in
 export function gateways(strips) {
-  const EDGE = .1, found = [], ways = strips.map(s => ({ ...s, end: s.l + 1 }));
+  const EDGE = .1, found = [], ways = strips.map(s => ({ ...s, end: s.end ?? s.l + 1 }));
   const cut = (a, b, c, d) => { const L = Math.hypot(c - a, d - b); if (L < .02 || api.clear?.((a + c) / 2, (b + d) / 2)) return []; const ux = (c - a) / L, uz = (d - b) / L; let left = [[0, L]];
     for (const s of ways) { const wx = a - s.x0, wz = b - s.z0, reach = s.end + L + 3; if (Math.abs(wx) > reach || Math.abs(wz) > reach) continue;
       const k0 = wx * s.dx + wz * s.dz, k1 = ux * s.dx + uz * s.dz, q0 = wx * s.dz - wz * s.dx, q1 = ux * s.dz - uz * s.dx, steep = Math.abs(q1), m = steep < .35 ? s.hw - .1 : s.hw + EDGE; let lo = 0, hi = L;      // along the strip and across it, both straight lines in u

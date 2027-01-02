@@ -14,7 +14,7 @@ export const FEEL = {
   road: .15, pavement: .2, path: .17, track: .15, lawn: .27, main: .035,        // how deep it lies
   half: 1.5, slant: .36, speed: 4.3,                                            // the plough: half its width, how far one end trails the other, and how fast it goes
   pack: .5, bank: .8, lean: .2,                                                // pushed snow packs down to this much, piles no higher than this, and stands no steeper than this to each quarter unit
-  soft: .5, thrown: .9, rut: .038,                                               // how wide the slope at the edge of a cut is, how much the brushes throw out to the sides, and how deep a wheel leaves the snow
+  soft: .5, thrown: .9, rut: .038, packed: .085, worn: .024,                                               // how wide the slope at the edge of a cut is, how much the brushes throw out to the sides, and how deep a wheel leaves the snow. Where cars had packed it thinner than `packed` already, it wears nearly through, to `worn`, so a fresh track shows in the old ones
   left: .013,                                                                   // the plough leaves a skin of snow in the grain of the road. The brushes leave none
   bare: .055, dirty: .14,                                                       // a dot counts as cleared below the first, and needs doing again above the second
 };
@@ -46,6 +46,8 @@ export class Snow {
     // people have been through the woods since it fell: a trodden line, and single tracks wandering either side of it
     { const q = M.rng(88); for (const w of M.tracks) { for (let s = 0; s < w.len; s += .2) { const p = w.at(s, Math.sin(s * .31) * .16); this.each(p.x, p.z, .42, (k, x, z) => { const l = Math.hypot(x - p.x, z - p.z); if (l < .4 && d[k] > .06) d[k] = Math.min(d[k], .085 + l * .1 + .03 * hash(k, 2)); }); }
       for (let n = 0; n < 5; n++) { const way = n % 2 ? 1 : -1, off = (q() - .5) * 1.7, wave = q() * 6, pace = .34 + q() * .08; for (let s = q(), e = 1; s < w.len; s += pace, e = -e) { const p = w.at(s, off + Math.sin(s * .17 + wave) * .45 + e * .12), i = this.cell(p.x + p.dx * way * .03, p.z); if (d[i] > .06) d[i] = Math.max(.045, d[i] * .4); } } } }
+    // and up and down the path to each front door: one set of footprints out and one back
+    { const q = M.rng(89); for (const w of town.strips) if (w.home && !town.carDrives.includes(w)) for (const way of [1, -1]) { const off = way * (.13 + q() * .08), wave = q() * 6; for (let s = q() * .3, e = 1; s < w.l; s += .36 + q() * .05, e = -e) { const o = off + Math.sin(s * .8 + wave) * .05 + e * .11, i = this.cell(w.x0 + w.dx * s + w.dz * o, w.z0 + w.dz * s - w.dx * o); if (d[i] > .06) d[i] *= .55; } } }
     this.first = d.slice(); this.bits = new Uint16Array(W * H); this.load = 0; this.box = null;
     const tex = (b) => { const t = new T.DataTexture(b, W, H, 1028, T.HalfFloatType); t.minFilter = t.magFilter = T.LinearFilter; return t; };   // 1028 is three.js’s RedFormat
     this.tex = tex(this.bits); this.src = tex(this.bits); this.fill(); this.tex.needsUpdate = true; U.uSnow.value = this.tex;
@@ -92,8 +94,8 @@ export class Snow {
   // wheels press a rut into whatever is still lying, with a low lip outside it, and carry some of it out on to clear road, less and less the further they go (k.on: how much is still on the tyres)
   rut(x, z, a, wide, back = -.95, k = {}) {
     const c = Math.cos(a), s = Math.sin(a); for (const w of [-wide, wide]) { const X = x + c * w + s * back, Z = z - s * w + c * back, e = Math.sign(w) * .32, D = this.at(X, Z);
-      if (D > .07) { k.on = 1; this.touch(this.each(X, Z, .2, (i, p, q) => { const l = Math.hypot(p - X, q - Z); if (l < .2) this.d[i] = Math.min(this.d[i], Math.max(FEEL.rut, this.first[i] * .24) + (l > .14 ? .02 : 0)); })); const i = this.cell(X + c * e, Z - s * e); if (this.d[i] > .1) this.d[i] = Math.min(Math.max(this.d[i], this.first[i] + .03), this.d[i] + .012); }
-      else if (D < .03 && k.on > .05 && M.near(X, Z).d < .3) { const i = this.cell(X, Z), v = .05 * k.on * (.45 + .55 * hash(i, 9)); if (v > .012 && this.d[i] < v) { this.d[i] = v; this.touch(this.each(X, Z, .01, () => {})); } } }
+      if (D > FEEL.rut + .003) { k.on = 1; this.touch(this.each(X, Z, .2, (i, p, q) => { const l = Math.hypot(p - X, q - Z); if (l < .2) this.d[i] = Math.min(this.d[i], this.first[i] < FEEL.packed ? FEEL.worn : Math.max(FEEL.rut, this.first[i] * .24) + (l > .14 ? .02 : 0)); })); const i = this.cell(X + c * e, Z - s * e); if (this.d[i] > .1) this.d[i] = Math.min(Math.max(this.d[i], this.first[i] + .03), this.d[i] + .012); }
+      else if (D < .022 && k.on > .05 && M.near(X, Z).d < .3) { const i = this.cell(X, Z), v = .05 * k.on * (.45 + .55 * hash(i, 9)); if (v > .012 && this.d[i] < v) { this.d[i] = v; this.touch(this.each(X, Z, .01, () => {})); } } }
     k.on = Math.max(0, (k.on || 0) - .012);
   }
   cell(x, z) { return clamp(Math.floor((z - M.Z0) * R), 0, H - 1) * W + clamp(Math.floor((x - M.X0) * R), 0, W - 1); }

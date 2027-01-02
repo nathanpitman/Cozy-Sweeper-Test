@@ -1,4 +1,4 @@
-// The logbook behind the map button: a clipboard with a tab each for the street, what you've done there, the sweeper and the settings. "Finish for today" is under all four
+// The logbook behind the map button: a clipboard with a tab each for the street, what you've done there, the sweeper and the settings. "Keep sweeping" is under all four, and does the same as the X
 import { STICKERS, picture } from './stickers.js';
 import { badge } from './pictures.js';
 import { away, swipe } from './swipe.js';
@@ -35,7 +35,7 @@ export function logbook({ S, finds, people, litter, sides, goal, have, drawMap, 
   const pick = (t, focus) => { for (const o of tabs) { o.setAttribute('aria-selected', o === t); o.tabIndex = o === t ? 0 : -1; page(o).hidden = o !== t; } page(t).scrollTop = 0; hush(); if (focus) t.focus({ preventScroll: true }); if (t === tabs[0]) street(); };
   tabs.forEach((t, i) => { t.onclick = () => { tap(); pick(t); }; t.onkeydown = e => { const d = { ArrowLeft: 3, ArrowRight: 1 }[e.code]; if (d) { e.preventDefault(); pick(tabs[(i + d) % 4], true); } }; });
   const shut = () => away(sheet);
-  $('close').onclick = () => { tap(); shut(); }; sheet.onclick = e => { if (e.target === sheet) shut(); }; swipe(sheet, shut, $('menuGrip'));
+  $('close').onclick = $('sweepOn').onclick = () => { tap(); shut(); }; sheet.onclick = e => { if (e.target === sheet) shut(); }; swipe(sheet, shut, $('menuGrip'));
   addEventListener('resize', () => { if (!sheet.hidden && !page(tabs[0]).hidden) drawMap(); });
   // it opens on the map, with the sticker you're nearest to earning picked out
   const open = () => { tap(); sheet.hidden = false; picked = STICKERS.filter(s => !got(s)).sort((a, b) => far(b) / goal(b) - far(a) / goal(a))[0] || STICKERS[0]; tally(); stickers(); about(); lost(); kit(); pick(tabs[0]); $('close').focus({ preventScroll: true }); };

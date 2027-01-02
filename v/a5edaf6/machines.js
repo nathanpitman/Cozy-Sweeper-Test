@@ -1,7 +1,8 @@
 import * as T from './lib/three.js';
 import { Batch, G, TR, mats } from './gfx.js';
 import { Patch } from './ground.js';
-import { bodywork, axle, AXLES, glass, sheen, mirrors, hopper, brush, mucky, muck, picture, Shell } from './sweeper.js';
+import { soil, soiling } from './grime.js';
+import { bodywork, axle, AXLES, glass, sheen, mirrors, hopper, brush, mucky, muck, picture, paintM, Shell } from './sweeper.js';
 const glassM = new T.MeshLambertMaterial({ color: '#1b2630', transparent: true, opacity: .62, emissive: '#26333d' });
 const GREEN = '#4c9a3b', WHITE = '#f3f1ea', DARK = '#2b2d30';
 export const lampM = new T.MeshBasicMaterial({ color: '#fff3cf' }), beaconM = new T.MeshBasicMaterial({ color: '#ff7a0a' });
@@ -19,7 +20,7 @@ export const TEAM = { A: '#d3302b', B: '#2f7fc4', C: '#f5c21c', D: '#8a45b5' }, 
 export function makeSweeper(slot) {
   const beacon = slot ? beaconM.clone() : beaconM, STRIPE = TEAM[slot] || GREEN, HAT = TEAM[slot] || '#b3352c';
   const g = new T.Group(), body = new T.Group(); g.add(body);
-  const panes = glass(glassM); body.add(bodywork({ roof: TEAM[slot] || WHITE, stripe: STRIPE, hat: HAT }), panes, sheen(panes), mirrors(.99, 1.84, 1.019, .2, .36, -.18));
+  const soiled = soiling(), panes = glass(soil(glassM, soiled, [0, 0, 0], { glass: true })); body.add(bodywork({ roof: TEAM[slot] || WHITE, stripe: STRIPE, hat: HAT }), panes, sheen(panes), mirrors(.99, 1.84, 1.019, .2, .36, -.18));
   const one = axle(), axles = AXLES.at.map((z, i) => { const o = i ? one.clone() : one; o.position.set(0, AXLES.r, z); g.add(o); return { o, r: AXLES.r }; });   // not on the body, which rocks and settles on them
   const lamp = (w, h, d, x, y, z, m) => { const e = new T.Mesh(new T.BoxGeometry(w, h, d), m); e.position.set(x, y, z); body.add(e); return e; };
   for (const x of [-.5, .5]) { const e = new T.Mesh(new T.SphereGeometry(.15, 16, 10), lampM); e.scale.z = .45; e.position.set(x, .9, 1.25); body.add(e); }
@@ -45,5 +46,7 @@ export function makeSweeper(slot) {
   const N = 128, len = 8.5, across = 6.4, c = document.createElement('canvas'); c.width = c.height = N; const x = c.getContext('2d'), gr = x.createImageData(N, N);
   for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const v = j / (N - 1), half = .7 + v * 2.3, u = Math.abs(i / (N - 1) - .5) * across / half, q = Math.max(0, 1 - u ** (5 - v * 3)) ** (1 + v) * (1 - v) ** 1.5 * ease(Math.max(0, Math.min(1, (v - .09) / .12))), k = (j * N + i) * 4; gr.data[k] = 255; gr.data[k + 1] = 214; gr.data[k + 2] = 140; gr.data[k + 3] = q * 215; } x.putImageData(gr, 0, 0);
   const beam = new Patch(across, len, new T.MeshBasicMaterial({ map: new T.CanvasTexture(c), transparent: true, blending: T.AdditiveBlending, depthWrite: false, opacity: 0 })); beam.position.set(0, .11, 1.1 + len / 2); g.add(beam);
-  return { g, body, axles, hop, press, wide, rolls, brushes, beam, beacon, halo, sweep, lit, tail, red, blink, dirt, brake: 0, held: 0, was: 0, side: 0, sign: 0, ticks: 0 };
+  // the bodywork, the hopper and the wheels each wear the grime (grime.js). The bristles have their own
+  const coats = [soil(paintM(), soiled), soil(paintM(), soiled, [0, .8, -1.55]), soil(paintM(), soiled, [0, 0, 0], { wheel: true })]; g.traverse(o => { if (o.material !== paintM()) return; let k = 0; for (let q = o; q !== g; q = q.parent) { if (q === hop) k = 1; if (axles.some(a => a.o === q)) k = 2; if (brushes.some(b => b.piv === q)) k = -1; } if (k >= 0) o.material = coats[k]; });
+  return { soil: soiled, g, body, axles, hop, press, wide, rolls, brushes, beam, beacon, halo, sweep, lit, tail, red, blink, dirt, brake: 0, held: 0, was: 0, side: 0, sign: 0, ticks: 0 };
 }

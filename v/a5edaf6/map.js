@@ -75,7 +75,7 @@ export const all = [...roads, ...paths, ...tracks, ...outer];
 const courts = (streets.yards || []).map(r => [0, 1].map(k => pairs(r[0]).reduce((s, p) => s + p[k], 0) / r[0].length * 2));
 const CELL = 8, bins = new Map();
 for (const w of all) for (let i = 1; i < w.pts.length; i++) {
-  const a = w.pts[i - 1], b = w.pts[i], g = { ax: a[0], az: a[1], bx: b[0], bz: b[1], w }, R = w.kind === 'road' && (streets.yards ? courts.some(([x, z]) => Math.hypot(a[0] - x, a[1] - z) < 40) : streets.meshes.yards) ? 30 : 14;   // garage yards and car parks reach well back from the road
+  const a = w.pts[i - 1], b = w.pts[i], g = { ax: a[0], az: a[1], bx: b[0], bz: b[1], w, n: all.indexOf(w) }, R = w.kind === 'road' && (streets.yards ? courts.some(([x, z]) => Math.hypot(a[0] - x, a[1] - z) < 40) : streets.meshes.yards) ? 30 : 14;   // garage yards and car parks reach well back from the road
   for (let cx = Math.floor((Math.min(a[0], b[0]) - R) / CELL); cx <= Math.floor((Math.max(a[0], b[0]) + R) / CELL); cx++)
     for (let cz = Math.floor((Math.min(a[1], b[1]) - R) / CELL); cz <= Math.floor((Math.max(a[1], b[1]) + R) / CELL); cz++) {
       const k = cx * 1000 + cz; bins.has(k) || bins.set(k, []); bins.get(k).push(g);
@@ -84,20 +84,44 @@ for (const w of all) for (let i = 1; i < w.pts.length; i++) {
 // outlines, with their edges sorted into squares (and, for telling inside from outside, into rows 2 m deep) for quick lookup: the road between its kerbs, and all the sweeper may use (road and pavements)
 const EC = 6, sorted = rings => { const l = rings.flat().map(pairs), bin = new Map(), rows = new Map(); for (const r of l) r.forEach((p, i) => { const q = r[(i + 1) % r.length], o = r[(i || r.length) - 1]; for (let k = Math.floor(Math.min(p[1], o[1]) / 2); k <= Math.floor(Math.max(p[1], o[1]) / 2); k++) { rows.has(k) || rows.set(k, []); rows.get(k).push([p, o]); } const n = Math.ceil(Math.hypot(q[0] - p[0], q[1] - p[1]) / 2) || 1; for (let k = 0; k < n; k++) { const a = [p[0] + (q[0] - p[0]) * k / n, p[1] + (q[1] - p[1]) * k / n], b = [p[0] + (q[0] - p[0]) * (k + 1) / n, p[1] + (q[1] - p[1]) * (k + 1) / n], c = Math.floor(a[0] / EC) * 1000 + Math.floor(a[1] / EC); bin.has(c) || bin.set(c, []); bin.get(c).push([a[0], a[1], b[0], b[1]]); } }); return { l, bin, rows }; };
 export const road = sorted(streets.road), wide = sorted(streets.drive), inShape = (o, x, z) => { let r = false; for (const [a, b] of o.rows.get(Math.floor(z / 2)) || []) if ((a[1] > z) !== (b[1] > z) && x < (b[0] - a[0]) * (z - a[1]) / (b[1] - a[1]) + a[0]) r = !r; return r; };
+// Laying a street out asks where the nearest kerb or path is millions of times, nearly always somewhere it has just asked about. So the ground is also cut into squares a metre across, and each remembers the few edges that could be nearest from anywhere in it, in the same order as before. The answers are the same to the last digit: an edge is only left out when another is nearer wherever in the square you stand.
+// A square is worked out from the bigger one it lies in, EDGES or WAYS across, which is worked out the same way from everything close by. nearest() does both: how much further off than the nearest an edge may be, measured from the middle, is the square from corner to corner
+const EDGES = 3, WAYS = 4, off = (x, z, ax, az, bx, bz) => { const ux = bx - ax, uz = bz - az; let t = ((x - ax) * ux + (z - az) * uz) / (ux * ux + uz * uz || 1e-9); t = t > 0 ? t < 1 ? t : 1 : 0; const a = ax + ux * t - x, b = az + uz * t - z; return Math.sqrt(a * a + b * b); }, far = [];
+const nearest = (all, x, z, size) => {
+  const X = (Math.floor(x / size) + .5) * size, Z = (Math.floor(z / size) + .5) * size, reach = size * Math.SQRT2 + 1e-6, l = []; let low = Infinity, n = 0;
+  for (let k = 0; k < all.length; k++) { const e = all[k], d = off(X, Z, e[0], e[1], e[2], e[3]); if (d > low + reach) continue; if (d < low) low = d; far[l.length] = d; l.push(e); }
+  for (let k = 0; k < l.length; k++) if (far[k] <= low + reach) l[n++] = l[k]; l.length = n; return l;
+};
+const kept = new WeakMap(), edgesBy = (o, x, z) => {
+  let m = kept.get(o); if (!m) kept.set(o, m = { big: new Map(), small: new Map() }); const key = Math.floor(x) * 1e5 + Math.floor(z); let l = m.small.get(key); if (l) return l;
+  const up = Math.floor(x / EDGES) * 1e5 + Math.floor(z / EDGES); l = m.big.get(up);
+  if (!l) { const cx = Math.floor(x / EC), cz = Math.floor(z / EC), all = []; for (let R = 1; R <= 3 && !all.length; R++) for (let a = -R; a <= R; a++) for (let b = -R; b <= R; b++) { const s = o.bin.get((cx + a) * 1000 + cz + b); if (s) for (let k = 0; k < s.length; k++) all.push(s[k]); } m.big.set(up, l = nearest(all, x, z, EDGES)); }
+  m.small.set(key, l = nearest(l, x, z, 1)); return l;
+};
 // signed distance to an outline's edge (negative inside), with the nearest point on it and which way the edge runs
 export function kerb(x, z, o = road) {
-  let d = 1e9, bx = x, bz = z, tx = 0, tz = 1; const cx = Math.floor(x / EC), cz = Math.floor(z / EC);
-  for (let R = 1; R <= 3 && d > 1e8; R++) for (let i = -R; i <= R; i++) for (let j = -R; j <= R; j++) for (const [ax, az, ex, ez] of o.bin.get((cx + i) * 1000 + cz + j) || []) {
-    const ux = ex - ax, uz = ez - az, l2 = ux * ux + uz * uz || 1e-9, t = Math.max(0, Math.min(1, ((x - ax) * ux + (z - az) * uz) / l2)), px = ax + ux * t, pz = az + uz * t, X = x - px, Z = z - pz; if (X * X + Z * Z > d * d * 1.000001) continue; const q = Math.hypot(X, Z);   // further off than the nearest so far: no need for the exact distance
+  let d = 1e9, bx = x, bz = z, tx = 0, tz = 1;
+  for (const e of edgesBy(o, x, z)) {
+    const ax = e[0], az = e[1], ex = e[2], ez = e[3], ux = ex - ax, uz = ez - az, l2 = ux * ux + uz * uz || 1e-9, t = Math.max(0, Math.min(1, ((x - ax) * ux + (z - az) * uz) / l2)), px = ax + ux * t, pz = az + uz * t, X = x - px, Z = z - pz; if (X * X + Z * Z > d * d * 1.000001) continue; const q = Math.hypot(X, Z);   // further off than the nearest so far: no need for the exact distance
     if (q < d) { const l = Math.sqrt(l2); d = q; bx = px; bz = pz; tx = ux / l; tz = uz / l; }
   }
   return { d: inShape(o, x, z) ? -d : d, bx, bz, tx, tz };
 }
+// the stretches of way that could be the nearest of their own way from anywhere in a square, whichever ways are asked for
+const close = new Map(), wider = new Map(), lows = new Float64Array(all.length), nearestOf = (all, x, z, size) => {
+  const X = (Math.floor(x / size) + .5) * size, Z = (Math.floor(z / size) + .5) * size, reach = size * Math.SQRT2 + 1e-6, l = []; let n = 0; for (let k = 0; k < all.length; k++) lows[all[k].n] = Infinity;
+  for (let k = 0; k < all.length; k++) { const g = all[k], d = off(X, Z, g.ax, g.az, g.bx, g.bz); if (d > lows[g.n] + reach) continue; if (d < lows[g.n]) lows[g.n] = d; far[l.length] = d; l.push(g); }
+  for (let k = 0; k < l.length; k++) if (far[k] <= lows[l[k].n] + reach) l[n++] = l[k]; l.length = n; return l;
+}, waysBy = (x, z) => {
+  const key = Math.floor(x) * 1e5 + Math.floor(z); let l = close.get(key); if (l) return l;
+  const up = Math.floor(x / WAYS) * 1e5 + Math.floor(z / WAYS); l = wider.get(up); if (!l) wider.set(up, l = nearestOf(bins.get(Math.floor(x / CELL) * 1000 + Math.floor(z / CELL)) || [], x, z, WAYS));
+  close.set(key, l = nearestOf(l, x, z, 1)); return l;
+};
 // closest way to a point, measured from its edge (negative = on it). For the road that is the real outline, pavements included;
 // px, pz is then a point hw inside the edge, so stepping from it through the point always leads straight off the road
 export function near(x, z, ok = () => true) {
   let best = { d: 99, w: null, px: x, pz: z, dx: 0, dz: 1 }, road = null, rd = 99, all = null, ad = 99;
-  for (const g of bins.get(Math.floor(x / CELL) * 1000 + Math.floor(z / CELL)) || []) {
+  for (const g of waysBy(x, z)) {
     const ux = g.bx - g.ax, uz = g.bz - g.az, l2 = ux * ux + uz * uz || 1e-6;
     const t = Math.max(0, Math.min(1, ((x - g.ax) * ux + (z - g.az) * uz) / l2)), px = g.ax + ux * t, pz = g.az + uz * t;
     const isRoad = g.w.kind === 'road', X = x - px, Z = z - pz, far = (isRoad ? Math.max(ad, rd) : best.d) + g.w.hw; if (far > 0 && X * X + Z * Z > far * far * 1.000001) continue;   // can't be the closest
@@ -125,7 +149,12 @@ export function inside(p, x, z) {
   for (let i = 0, j = p.length - 1; i < p.length; j = i++) if ((p[i][1] > z) !== (p[j][1] > z) && x < (p[j][0] - p[i][0]) * (z - p[i][1]) / (p[j][1] - p[i][1]) + p[i][0]) r = !r;
   return r;
 }
-export const inWood = (x, z) => woods.some(p => inside(p, x, z));
+// the same answer as inside, for an outline that is asked about over and over and never changes: its edges are sorted into rows 2 m deep, so only those level with the spot are looked at
+const ROW = 2; export const sieve = p => {
+  let rows = null; return (x, z) => {
+    if (!rows) { rows = new Map(); for (let i = 0, j = p.length - 1; i < p.length; j = i++) for (let k = Math.floor(Math.min(p[i][1], p[j][1]) / ROW), e = Math.floor(Math.max(p[i][1], p[j][1]) / ROW); k <= e; k++) { rows.has(k) || rows.set(k, []); rows.get(k).push(p[i][0], p[i][1], p[j][0], p[j][1]); } }
+    const l = rows.get(Math.floor(z / ROW)); let r = false; if (l) for (let i = 0; i < l.length; i += 4) { const ax = l[i], az = l[i + 1], bx = l[i + 2], bz = l[i + 3]; if ((az > z) !== (bz > z) && x < (bx - ax) * (z - az) / (bz - az) + ax) r = !r; } return r; }; };
+const wooded = woods.map(sieve); export const inWood = (x, z) => wooded.some(f => f(x, z));
 export function rng(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 
 // ---------- houses only ever seen from afar

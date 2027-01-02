@@ -8,6 +8,7 @@ import { Batch, G, TR } from '../gfx.js';
 import { SLAT, FELT, BOARD, BRICK, GRIT, CONCRETE, WOOD, PRESSED, STEEL as METAL } from '../detail.js';
 import { makeVan } from '../van.js';
 import { makePerson } from '../folk.js';
+import { buildWash } from './wash.js';
 import { cozy, inside, DEEP, DOOR, BACK, BOXES, CABIN } from './cozy.js';
 const GREEN = '#3f6b4a', STEEL = '#8d9290', DARK = '#33383a', WHITE = '#f1ede2';
 const pairs = a => a.flatMap((_, i) => i % 2 ? [] : [[a[i], a[i + 1]]]), sides = p => p.map((a, i) => { const b = p[(i + 1) % p.length], l = Math.hypot(b[0] - a[0], b[1] - a[1]); return { a, l, ux: (b[0] - a[0]) / l, uz: (b[1] - a[1]) / l }; });
@@ -74,6 +75,8 @@ export function furnish(scene, { solid, win, info, label, X }) {
   info.posts.push({ x: place.mate[0], z: place.mate[1], r: .3 });
   { const paint = new Batch(), [x, z] = place.startAt; for (const k of [-1.7, 1.7]) paint.add(G.box, TR(x + .1, .066, z + k, 0, 4.6, .008, .1), '#efe9da'); for (const k of [-6.4, -3.2, 0]) paint.add(G.box, TR(-3.2 + k, .066, -17.8 + k * -.05, 0, .1, .008, 4.2), '#efe9da'); const o = paint.mesh(undefined, false); scene.add(o); }
   { const { van } = makeVan(true), x = -8, z = -18.4, a = Math.PI; van.position.set(x, .06, z); van.rotation.y = a; van.visible = true; scene.add(van); block(x, z, a, 1.7, 4.5); for (const k of [-1.5, 0, 1.5]) info.posts.push({ x, z: z + k, r: .95 }); info.off.push({ x, z, dx: 0, dz: -1, l: 2.4, w: .95 }); }
+  // ---------- the car wash
+  buildWash(scene, { block, info, words });
   // ---------- and everything that makes it look lived in
   cozy(scene, { S, on, block, info, label, doors: [.04, .96].map(k => along(F, F.l * k, .75)) });
 }

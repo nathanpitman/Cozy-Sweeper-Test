@@ -14,9 +14,14 @@ export const endsOf = ({ gates = [], shut = [], fields = [], wide = 1.35 }) => [
   ...fields.map(e => ({ g: e, x: e.x, z: e.z, ux: e.fz, uz: -e.fx, half: wide + .14, sort: 'rail' })),
 ].flatMap((o, i) => [1, -1].map(k => ({ i, g: o.g, sort: o.sort, x: o.x + o.ux * o.half * k, z: o.z + o.uz * o.half * k, ux: o.ux * k, uz: o.uz * k })));
 
+// the lines that come within .6 of a place, or nearly, in the order they were added. They are sorted into squares, and a list that has grown since is carried on with
+const SQ = 4, sorted = new WeakMap(), by = (lines, x, z) => {
+  let o = sorted.get(lines); if (!o) sorted.set(lines, o = { n: 0, at: new Map() });
+  for (; o.n < lines.length; o.n++) { const l = lines[o.n], q = v => Math.floor(v / SQ); for (let i = q(Math.min(l[0], l[2]) - .6); i <= q(Math.max(l[0], l[2]) + .6); i++) for (let j = q(Math.min(l[1], l[3]) - .6); j <= q(Math.max(l[1], l[3]) + .6); j++) { const k = i * 100003 + j; o.at.has(k) ? o.at.get(k).push(l) : o.at.set(k, [l]); } }
+  return o.at.get(Math.floor(x / SQ) * 100003 + Math.floor(z / SQ)) || []; };
 // follows whatever starts at the end of a gate. lines: [a, b, c, d, sort]. Says what it comes to: 'none' if nothing starts here, or the loose ends it leaves in the open
 export function follow(e, lines, ends, stops) {
-  const near = (x, z, m) => lines.filter(l => Math.abs(l[0] - x) < 40 && Math.abs(l[1] - z) < 40 && from(x, z, l)[0] < m), start = near(e.x, e.z, .55), seen = new Set(start), todo = [...start], loose = []; let shut = false;
+  const near = (x, z, m) => by(lines, x, z).filter(l => Math.abs(l[0] - x) < 40 && Math.abs(l[1] - z) < 40 && from(x, z, l)[0] < m), start = near(e.x, e.z, .55), seen = new Set(start), todo = [...start], loose = []; let shut = false;
   if (!start.length) return { none: true, loose };
   for (const l of todo) for (const [x, z, a, b] of [[l[0], l[1], l[2], l[3]], [l[2], l[3], l[0], l[1]]]) {
     if (Math.hypot(x - e.x, z - e.z) < .6) continue; const on = near(x, z, .4).filter(o => o !== l); for (const o of on) if (!seen.has(o)) { seen.add(o); todo.push(o); } if (on.length) continue;

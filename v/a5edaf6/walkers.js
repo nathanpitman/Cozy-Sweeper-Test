@@ -5,7 +5,11 @@ const BODY = .24, PAW = .17, CLEAR = 1.25, STEP = .12, STRIDE = [.3, .6];   // B
 import * as M from './map.js'; import * as Water from './water.js';
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 export function walkers({ hard, solids, mover }) {
-  const car = (x, z, r) => solids.some(o => (o.tag === 'van' || o.tag[0] === 'f') && Math.hypot(o.x - x, o.z - z) < o.r + r) || mover.on && [-1.05, 0, 1.05].some(k => Math.hypot(mover.m.position.x + Math.sin(mover.m.rotation.y) * k - x, mover.m.position.z + Math.cos(mover.m.rotation.y) * k - z) < .82 + r);
+  // the van and the parked cars out of everything solid, sorted out again when a car has left or come back. This is asked many times a step for every walker
+  let some = [], n = -1, last, x0, x1, z0, z1; const parked = (x, z, r) => {
+    if (n !== solids.length || last !== solids[n - 1]) { n = solids.length; last = solids[n - 1]; some = solids.filter(o => o.tag === 'van' || o.tag[0] === 'f').map(o => [o.x, o.z, o.r]); const box = (i, k) => k * Math.max(...some.map(o => o[i] * k + o[2])); x0 = box(0, -1); x1 = box(0, 1); z0 = box(1, -1); z1 = box(1, 1); }
+    if (!(x > x0 - r && x < x1 + r && z > z0 - r && z < z1 + r)) return false; for (const o of some) if (Math.hypot(o[0] - x, o[1] - z) < o[2] + r) return true; return false; };
+  const car = (x, z, r) => parked(x, z, r) || mover.on && [-1.05, 0, 1.05].some(k => Math.hypot(mover.m.position.x + Math.sin(mover.m.rotation.y) * k - x, mover.m.position.z + Math.cos(mover.m.rotation.y) * k - z) < .82 + r);
   const wet = (x, z) => Water.inWater(x, z, .1) && M.near(x, z).d > 0;   // over a bridge is fine
   const free = (x, z, r = BODY) => !hard.touches(x, z, .5, r, .45) && !car(x, z, r) && !wet(x, z);
   // how near somebody at x, z is to where this sweeper (or car) is going: the ground it stands on and the way it is heading

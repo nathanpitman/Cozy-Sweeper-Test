@@ -28,32 +28,35 @@ export function exits(x, z, a, [w, z0, z1], b) { const sa = Math.sin(a), ca = Ma
 // keeps a sweeper out of them all. P: the sweeper. pushing: whether the stick is held
 // yard: whether this is the depot
 export function keeper(list, yard) {
-  const at = grid(list), part = BODY, into = (x, z, a, near) => { let s = 0; for (const b of near) { const o = exits(x, z, a, part, b); if (o) s = Math.max(s, o[0][2]); } return s; };
+  let slim = 0; const at = grid(list), part = [...BODY], into = (x, z, a, near) => { let s = 0; for (const b of near) { const o = exits(x, z, a, part, b); if (o) s = Math.max(s, o[0][2]); } return s; };
   // which way along the road or path the stick, or the sweeper itself, points, from 1, straight on, to -1, straight back
   const along = (c, a) => Math.sin(a) * c.dx + Math.cos(a) * c.dz;
   // leads it towards the middle of the way it is on, and round to face the way just ahead. Caught, that is where the stick points. Squeezed between two walls, it is the way it faces already, unless the stick points back: then it is turning round, and has to be let
   const lead = (P, by, dt, squeezed) => { const { w, d } = M.near(P.x, P.z, squeezed ? M.drivable : w => M.drivable(w) && Math.abs(along(w.at(w.nearS(P.x, P.z)), P.aim)) >= .6); if (!w || d > 0) return null; const s = w.nearS(P.x, P.z), c = w.at(s), aim = along(c, P.aim), on = squeezed ? Math.sign(along(c, P.a)) || 1 : Math.sign(aim); if (squeezed ? aim * on < -.35 : Math.abs(aim) < .6) return null;
     const g = w.at(s + on * 1.2), t = w.at(s + on * 2.4), l = Math.hypot(g.x - P.x, g.z - P.z) || 1, turn = Math.atan2(t.dx * on, t.dz * on) - P.a; P.x += (g.x - P.x) / l * by * dt; P.z += (g.z - P.z) / l * by * dt; P.a += Math.max(-4.5 * dt, Math.min(4.5 * dt, Math.atan2(Math.sin(turn), Math.cos(turn)))); return [(g.x - P.x) / l, (g.z - P.z) / l]; };
   return { at,
-    settle(P, pushing, dt) {
+    // how far a sweeper standing here is into anything
+    deep: (x, z, a) => into(x, z, a, at(x, z)),
+    // beside: whether another sweeper is close by. Then it is never led to the middle of the way, where the other one is, and only its middle part counts, or its nose would catch on a wall as it turns in to pass, and neither could go on. give: 0 to 1, how far it is breathing in where there is no room for two (`pinch` in edges.js)
+    settle(P, pushing, dt, beside = false, give = 0) { slim = beside ? Math.min(1, slim + dt * 4) : Math.max(0, slim - dt * 1.5); part[0] = BODY[0] - .25 * slim - .18 * give; part[1] = BODY[1] + .85 * slim; part[2] = BODY[2] - 1.5 * slim;
       if (yard) { for (const b of at(P.x, P.z)) for (const part of YARD) { const o = exits(P.x, P.z, P.a, part, b)?.[0]; if (!o) continue; const k = Math.min(o[2], (P.v + 9) * dt); P.x += o[0] * k; P.z += o[1] * k; P.v *= 1 - Math.min(1, dt * 2); } return; }   // there is room all round in the yard, so the shortest way out is always fine
       P.boxed = Math.max(0, (P.boxed || 0) - dt);
       // caught between an end on one side and another across from it, still pushing along the way: it is led to the middle and turned to the way just ahead, where there is always room
       const h = P.hung ||= [P.x, P.z]; for (const [i, v] of [P.x, P.z].entries()) h[i] += (v - h[i]) * Math.min(1, dt * 2); if (Math.hypot(P.x - h[0], P.z - h[1]) > 4) { h[0] = P.x; h[1] = P.z; }   // where it has been this last half second: it may rock to and fro without getting anywhere
-      P.caught = pushing && P.boxed > 0 && Math.hypot(P.x - h[0], P.z - h[1]) < .35 ? Math.min(1.5, (P.caught || 0) + dt) : Math.max(0, (P.caught || 0) - dt);
+      P.caught = pushing && !beside && P.boxed > 0 && Math.hypot(P.x - h[0], P.z - h[1]) < .35 ? Math.min(1.5, (P.caught || 0) + dt) : Math.max(0, (P.caught || 0) - dt);
       // being led hasn't freed it: the stick alone has a go, then it is led again, and so on. Leading it for good could hold it for good
       P.own = Math.max(0, (P.own || 0) - dt); if (P.caught >= 1.5) { P.own = 1.2; P.caught = 0; }
-      const led = P.caught > .4 && !P.own ? lead(P, 1.6, dt) : null;
+      const led = P.caught > .4 && !P.own ? lead(P, 1.6, dt) : null; P.led = !!led;
       for (const b of at(P.x, P.z)) {
         const ways = exits(P.x, P.z, P.a, part, b); if (!ways) continue; const near = at(P.x, P.z), was = into(P.x, P.z, P.a, near), edge = Math.max(-.3, M.near(P.x, P.z, M.drivable).d);
         // a little further is fine if it is towards the middle of the way, or not straight back, so that it slips round an end instead of stopping dead. With a way on both sides, a rail between a path and a parking bay say, it is the side the sweeper is on
         const side = b.to && (P.x - b.x) * b.to[0] + (P.z - b.z) * b.to[1] < 0 ? -1 : 1, [tx, tz] = led || (b.to ? [b.to[0] * side, b.to[1] * side] : [0, 0]);
         if (b.to) { const sa = Math.sin(P.a), ca = Math.cos(P.a), cost = ([e, f, r]) => r - .5 * Math.max(0, e * tx + f * tz) + .5 * Math.max(0, -e * sa - f * ca); ways.sort((p, q) => cost(p) - cost(q)); }
         // the best way out that isn't off the road, much longer than the shortest, or further into something else. Where there is none, as between two walls, it straightens up, and gives if it has to: nobody is ever wedged
-        const most = Math.min(...ways.map(o => o[2])) + .6, o = ways.find(([e, f, r]) => { if (r > most) return false; const x = P.x + e * (r + .001), z = P.z + f * (r + .001); return M.near(x, z, M.drivable).d <= edge + .01 && into(x, z, P.a, near) < was - .001; }); if (!o) { P.boxed = .6; if (pushing && !P.own) lead(P, .8, dt, true); continue; }
+        const most = Math.min(...ways.map(o => o[2])) + .6, o = ways.find(([e, f, r]) => { if (r > most) return false; const x = P.x + e * (r + .001), z = P.z + f * (r + .001); return M.near(x, z, M.drivable).d <= edge + .01 && into(x, z, P.a, near) < was - .001; }); if (!o) { P.boxed = .6; if (pushing && !beside && !P.own) { const a = P.a; lead(P, .8, dt, true); if (P.caught < .2 && into(P.x, P.z, P.a, near) > was + .05) P.a = a; } continue; }   // turning it mustn't swing its nose further in, unless it is getting nowhere
         P.boxed = .6;   // for a moment a parked car on the other side doesn't turn it away, or the two would hold it crosswise between them
         const k = Math.min(o[2], (P.v + 9) * dt); P.x += o[0] * k; P.z += o[1] * k; P.v *= 1 - Math.min(1, dt * 2);
-        if (pushing) { const by = (1 + P.v * .6) * dt, e = tx * o[0] + tz * o[1]; const sx = tx - o[0] * e, sz = tz - o[1] * e; if (sx * Math.sin(P.aim) + sz * Math.cos(P.aim) > -.3 * Math.hypot(sx, sz)) { P.x += sx * by; P.z += sz * by; } }   // along it, but no more than 17 degrees back against the stick
+        if (pushing && !beside) { const by = (1 + P.v * .6) * dt, e = tx * o[0] + tz * o[1]; const sx = tx - o[0] * e, sz = tz - o[1] * e; if (sx * Math.sin(P.aim) + sz * Math.cos(P.aim) > -.3 * Math.hypot(sx, sz)) { P.x += sx * by; P.z += sz * by; } }   // along it, but no more than 17 degrees back against the stick
       } },
     // how far each brush (on the sweeper's +x side, then the other) has to come in to clear what is beside it, or just ahead
     tuck(P) { const near = at(P.x, P.z), sa = Math.sin(P.a), ca = Math.cos(P.a); return [1, -1].map(s => { let most = 0; for (let w = SIDE; w > SIDE - TUCK && most < TUCK; w -= .1) { const c = s * (w - .05), x = P.x + ca * c, z = P.z - sa * c; if (near.some(b => exits(x, z, P.a, [.05, .8, 2.5 + P.v * .12], b))) most = Math.min(TUCK, SIDE - w + .15); } return most; }); } };

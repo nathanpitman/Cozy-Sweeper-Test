@@ -1,4 +1,5 @@
 // stickers for the logbook and the side of the sweeper: what each one is for, how it is drawn, and where it goes on the hopper
+import { soil } from './grime.js';
 import * as T from './lib/three.js';
 import { place } from './places.js';
 const TAU = Math.PI * 2, INK = '#2b211a', PAPER = '#fffaf0';
@@ -23,9 +24,9 @@ const paint = (c, s, x, y, r) => { c.save(); c.translate(x, y); c.scale(r / 50, 
 export const picture = (s, px = 144) => { const e = document.createElement('canvas'); e.width = e.height = px; e.setAttribute('aria-hidden', 'true'); paint(e.getContext('2d'), s, px / 2, px / 2, px / 2); return e; };
 // where each goes on the hopper side, in the order they are earned: along the hopper, up, and a little tilt. Lapping over each other like real ones
 const AT = [[.6, .62, -.12], [.25, .86, .16], [.95, .84, .1], [.25, .4, -.2], [.95, .36, .14], [.6, .9, .08], [.6, .3, -.06], [.24, .64, .1], [.96, .61, -.14], [.42, .5, .22]], SIZE = .5;
-export function onSweeper(hop, calm) {
+export function onSweeper(hop, calm, dirty) {
   const n = 4, px = 128, e = document.createElement('canvas'); e.width = n * px; e.height = 3 * px; const c = e.getContext('2d'); STICKERS.forEach((s, i) => paint(c, s, (i % n + .5) * px, ((i / n | 0) + .5) * px, px / 2 - 2));
-  const map = new T.CanvasTexture(e); map.colorSpace = T.SRGBColorSpace; map.anisotropy = 8; const mat = new T.MeshLambertMaterial({ map, alphaTest: .5 }), on = [];
+  const map = new T.CanvasTexture(e); map.colorSpace = T.SRGBColorSpace; map.anisotropy = 8; const mat = soil(new T.MeshLambertMaterial({ map, alphaTest: .5 }), dirty, [0, .45, -1], { most: .55 }), on = [];   // they get grimy as well, but stay easy to make out
   const put = (id, fresh) => { const i = STICKERS.findIndex(s => s.id === id), k = on.length; if (i < 0 || k >= AT.length || on.some(o => o.id === id)) return; const [z, y, tilt] = AT[k], g = new T.PlaneGeometry(SIZE, SIZE), u = g.attributes.uv; for (let q = 0; q < u.count; q++) u.setXY(q, (i % n + u.getX(q)) / n, 1 - ((i / n | 0) + 1 - u.getY(q)) / 3);
     const both = [1, -1].map(sd => { const m = new T.Mesh(g, mat), x = sd * (.742 + k * .003); m.position.set(x, y, z); m.rotation.set(0, sd * Math.PI / 2, tilt, 'YXZ'); m.userData.x = x; m.userData.sd = sd; hop.add(m); return m; }); on.push({ id, both, t: fresh && !calm ? 0 : 1 }); tick(0); };
   // a new one swoops in large, so it can be seen from where the camera stands, then slaps down flat

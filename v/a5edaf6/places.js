@@ -124,6 +124,8 @@ export const places = {
     drives: true, anyDrive: false, narrow: 2.6, tallest: 11.5, drawn: [330, 200],
     // homes that get a drive although OpenStreetMap shows none: the newer houses around Croft Avenue, Smithy Close and The Green (Nathan). The old cottages go without. In metres, the middle of each home
     driveAt: [[168.8, -45.6], [225.8, -53.3], [102.0, -32.9], [134.5, -9.0], [135.3, -36.9], [165.1, -13.7], [187.3, -43.5], [196.5, -11.9], [238.9, -35.9], [241.0, -23.2], [252.5, -11.3], [144.1, 31.6], [149.8, 29.6], [164.7, 26.0], [159.5, 26.8], [175.7, 25.0], [182.0, 23.8], [-8.8, 161.6], [14.2, 163.4], [25.2, 164.5], [41.3, 171.2], [49.5, 174.6], [110.1, 152.0], [115.6, 154.7], [131.3, 164.2], [137.5, 167.6], [150.8, 176.0], [156.9, 179.5], [64.0, 181.4], [71.2, 185.1], [84.4, 189.4], [92.4, 193.2], [171.5, 188.5], [179.2, 190.2], [-19.7, 158.8]],
+    // faint wheel lines over the grass from garages that stand nowhere near a road to the nearest track (from Nathan, see garagetracks.js): the garage door, the way it goes, and where it meets the track or another of these
+    garageTracks: [[[203.7, 127.9], [204.3, 123.3]], [[211, 138.7], [210.4, 136.4], [211.2, 135], [213.3, 133.4]], [[252.9, 138.9], [251.6, 134.3], [248, 132.1], [243.4, 132.1], [240.7, 132.3], [238.7, 131.3], [237.4, 129.4], [236.6, 127], [235.4, 123.9], [231.9, 121], [226.4, 120.1], [220.9, 122.1], [215.7, 126.4], [211.1, 130.6]], [[238.6, 137], [240.9, 136.1], [242.7, 134.7], [243.7, 133.1], [244.1, 132]], [[232.4, 126.6], [232, 121]], [[226.7, 127], [226.3, 120.1]], [[-113.4, 101.6], [-118.7, 99.4]], [[-71.3, 45.4], [-72, 42.1], [-73.3, 40.9], [-74.9, 40.5], [-76.4, 41.3], [-77.3, 42.7], [-77.6, 44.6], [-77.4, 51.4], [-77.9, 58.6], [-78, 67.1]], [[-72.1, 57], [-72.4, 66.6]], [[-11.9, 81], [-10.6, 84.3]]],
     // cars left along the road near the newer houses: which road, how far along it in the game's own units, which side (1 is the left). Each leaves room to drive past
     kerbside: [[7, 8, 1], [7, 31, -1], [4, 8, -1], [4, 25, 1], [0, 100, 1], [0, 114, 1], [2, 85.5, 1]],
     signAt: [[294, 197], -1], box: [-13.8, 18.5],
@@ -201,6 +203,7 @@ export const depot = {
   mate: [-30.93, 2.32, 3.4],                                  // the workmate with the tea: x, z and which way they face
   route: [U(-43, 10), U(-20, 14.7)], folk: [], cats: [['W', 63, 1.2]], finds: [],
   map: { x: [-44, 46], z: [-34, 34], turn: 0 }, outro: { x: 0, z: 0, across: 74, up: 84, yaw: 0 },
+  wash: [-4, -9, 0],                                           // the car wash: x, z and its turn. It runs along z (see depot/wash.js)
   keep: [-28.8, 5.9, 3.6],                                     // the cabin, which doesn't fade for standing in front of tarmac (see gfx.js)
   dips: [[-13.5, -11.5, .5], [6.4, -3.6, .35], [-17.5, 3.5, .3]],   // where puddles stand: x, z and how big
   rounds: ['The yard'], next: '', done: '', fact: 'The real depot is on Old Bracknell Lane West.', legend: 'Leaves. This is only practice, so sweep as many as you like.', sticker: '', turnBack: 'The gates are for the van.',
@@ -220,6 +223,8 @@ const chosen = () => localStorage.getItem(CHOICE) || (localStorage.getItem(place
 export const KIT = 'cozy-kit-demo';
 // and where the running totals are kept (see stats.js)
 export const STATS = 'cozy-stats-demo';
+// how dirty the sweeper is (see grime.js)
+export const DIRT = 'cozy-dirt-demo';
 // whether the depot has been done or skipped, and for as long as the page's tab is open: whether it's being played now, and whether to set off for the street straight after it
 export const TAUGHT = 'cozy-depot-demo', YARD = 'cozy-yard-demo', SETOFF = 'cozy-setoff-demo';
 // words are what codes for sweeping with a friend are made from (maple27). Each street has its own, so a code always says which street it is for: never use one twice, and keep to 4 to 9 letters

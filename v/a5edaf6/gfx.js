@@ -161,11 +161,15 @@ diffuseColor.rgb*=tone;}` }),
   track: L({}, { snow: 'lies', ground: `
 {vec2 p=vW.xz;float g=vn(p*9.)*.5+vn(p*31.)*.5;diffuseColor.rgb=leafy(leafy(vec3(.47,.35,.235)*(.72+.45*g),p,.34,4.),p+9.1,.3,5.5);}` }),
   // a path you can drive but not sweep: stony wheel ruts, worn grass between, and no clean edge. vColor.r runs from one side to the other, and .g, .b and .a do the same for tracks that cross it
-  rough: L({ vertexColors: true }, { snow: 'lies', ground: `
-{vec2 p=vW.xz;vec4 X=abs(vColor-.5)*2.8;float x=min(min(X.r,X.g),min(X.b,X.a)),n=vn(p*1.7),f=vn(p*6.)*.6+vn(p*17.)*.4;if(x+(n-.5)*.7+(f-.5)*.3>1.2)discard;
- vec4 R=abs(X-.62);float rut=smoothstep(.42,.2,min(min(R.r,R.g),min(R.b,R.a))+(vn(p*2.6+4.)-.5)*.3);vec2 q=p*7.,i=floor(q),r=h2(i);float st=smoothstep(.42,.3,length(fract(q)-.5+(r-.5)*.4));
+  // A faint one (vD.x has a bit set for each) is two lines worn into the lawn down to pale earth, with about half the stones of a track, and the lawn itself between them
+  rough: L({ vertexColors: true }, { det: true, snow: 'lies', ground: `
+{vec2 p=vW.xz;vec4 X=abs(vColor-.5)*2.8,F=mod(floor(floor(vD.x+.5)/vec4(1.,2.,4.,8.)),2.),Y=X+F*9.;float x=min(min(Y.r,Y.g),min(Y.b,Y.a)),n=vn(p*1.7),f=vn(p*6.)*.6+vn(p*17.)*.4;bool main_=x+(n-.5)*.7+(f-.5)*.3<=1.2;
+ vec4 Q=abs(X-.62)+(1.-F)*9.;float w=min(min(Q.r,Q.g),min(Q.b,Q.a))+(vn(p*2.6+4.)-.5)*.1+(f-.5)*.12+(vn(p*.55+11.)-.5)*.04;if(!main_&&w>.23)discard;
+ vec4 R=abs(Y-.62);float rut=smoothstep(.42,.2,min(min(R.r,R.g),min(R.b,R.a))+(vn(p*2.6+4.)-.5)*.3);vec2 q=p*7.,i=floor(q),r=h2(i);float st=smoothstep(.42,.3,length(fract(q)-.5+(r-.5)*.4));
  vec3 stone=vec3(.56,.49,.385)*(.72+.4*f);stone=mix(stone,vec3(.74,.69,.6)*(.7+.45*r.y),st*step(.45,r.x));
- vec3 grass=mix(vec3(.3,.33,.13),vec3(.42,.36,.18),n)*(.68+.55*f);diffuseColor.rgb=leafy(leafy(mix(grass,stone,rut),p,.2,4.),p+9.1,.16,5.5);}` }),
+ vec3 grass=mix(vec3(.3,.33,.13),vec3(.42,.36,.18),n)*(.68+.55*f),c=mix(grass,stone,rut);
+ if(w<.23){float e=smoothstep(.22,.13,w);vec3 t=mix(vec3(.55,.47,.35)*(.72+.42*f),vec3(.74,.69,.6)*(.7+.45*r.y),st*step(.7,r.x)*smoothstep(.19,.12,w));c=main_?mix(c,t,e*(1.-rut)*.5):mix(grass*.9,t,e);}
+ diffuseColor.rgb=leafy(leafy(c,p,.2,4.),p+9.1,.16,5.5);}` }),
   // the same in the Quintilis woods (from Nathan): damp, dark bark chippings, soggy in patches, and leaves drifting in over soft edges
   earth: L({ vertexColors: true }, { snow: 'lies', ground: `
 {vec2 p=vW.xz;vec4 X=abs(vColor-.5)*2.6;float x=min(min(X.r,X.g),min(X.b,X.a)),n=vn(p*1.3),f=vn(p*7.)*.6+vn(p*23.)*.4,e=x+(n-.5)*.6+(f-.5)*.35;if(e>1.16)discard;
@@ -384,11 +388,11 @@ export class Batch {
 // The unswept tracks as one flat shape that never lies over itself: two layers at the same height flicker, as each pixel is drawn from one or
 // the other by chance. Where tracks cross, the ground is cut into pieces that know how far across each track they are (red the first, green
 // the second, then blue and alpha; 0 is off its edge), so the surface can show both sets of ruts. A track that ends on another opens out into it, with one rut
-// curving round each corner, as if some had turned left there and some right, and grass between them.
-export function trails(ways, more, y) {
-  const P = [], pieces = [], cells = new Map(), S = 4, BACK = 4, ALONG = 5, strips = [], ends = [];   // a corner is x, z and how far across each track
+// curving round each corner, as if some had turned left there and some right, and grass between them. `det` says which of the four are faint ones, little used (see garagetracks.js).
+export function trails(ways, more, y, marks = []) {
+  const P = [], D = [], faint = n => n >= ways.length + turns.length, pieces = [], cells = new Map(), S = 4, BACK = 4, ALONG = 5, strips = [], ends = [];   // a corner is x, z and how far across each track
   const nearest = (w, q) => { let d = 1e9, k = 0; w.pts.forEach((p, i) => { const e = Math.hypot(p[0] - q[0], p[1] - q[1]); if (e < d) { d = e; k = i; } }); return [d, k]; }, along = (w, k) => { let s = 0; for (let i = 1; i <= k; i++) s += Math.hypot(w.pts[i][0] - w.pts[i - 1][0], w.pts[i][1] - w.pts[i - 1][1]); return s; };
-  const lay = (pt, hw, n, sides = [0, 1]) => { const N = pt.length, rows = pt.map((q, i) => { const a = pt[Math.max(0, i - 1)], b = pt[Math.min(N - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, nx = (b[1] - a[1]) / l, nz = -(b[0] - a[0]) / l; return sides.map(r => [q[0] + nx * hw * (1 - 2 * r), q[1] + nz * hw * (1 - 2 * r), r]); }); for (let i = 1; i < N; i++) { const [a, b] = rows[i - 1], [d, c] = rows[i]; strips.push({ n, t: [a, b, c] }, { n, t: [a, c, d] }); } };
+  const lay = (pt, hw, n, sides = [0, 1], says = r => r) => { const N = pt.length, rows = pt.map((q, i) => { const a = pt[Math.max(0, i - 1)], b = pt[Math.min(N - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, nx = (b[1] - a[1]) / l, nz = -(b[0] - a[0]) / l; return sides.map(r => [q[0] + nx * hw * (1 - 2 * r), q[1] + nz * hw * (1 - 2 * r), says(r)]); }); for (let i = 1; i < N; i++) { const [a, b] = rows[i - 1], [d, c] = rows[i]; strips.push({ n, t: [a, b, c] }, { n, t: [a, c, d] }); } };
   const turns = []; ways.forEach((w, n) => { const hw = w.hw + more, back = Math.min(BACK, w.len / 2), cut = [0, 1].map(e => { const q = w.pts[e ? w.pts.length - 1 : 0], o = ways.find((o, m) => { const [d, k] = nearest(o, q); return m !== n && d < o.hw * 2 && k > 2 && k < o.pts.length - 3; }); if (!o) return 0;
       const k = nearest(o, q)[1], from = w.at(e ? w.len - back : back), J = o.pts[k], s = along(o, k), pair = [-1, 1].map(sd => { const to = o.at(Math.min(o.len, Math.max(0, s + sd * ALONG))), f = .62, l = Math.hypot(to.x - J[0], to.z - J[1]) * f, A = [from.x, from.z], B = [A[0] + (J[0] - A[0]) * f, A[1] + (J[1] - A[1]) * f], C = [to.x - to.dx * sd * l, to.z - to.dz * sd * l], D = [to.x, to.z]; return Array.from({ length: 15 }, (_, i) => { const t = i / 14, u = 1 - t; return [0, 1].map(m => u * u * u * A[m] + 3 * u * u * t * B[m] + 3 * u * t * t * C[m] + t * t * t * D[m]); }); }); turns.push([...pair, hw]); return back; });
     const a = w.at(cut[0]), b = w.at(w.len - cut[1]), pt = [[a.x, a.z], ...w.pts.filter((_, i) => { const s = along(w, i); return s > cut[0] + .2 && s < w.len - cut[1] - .2; }), [b.x, b.z]];
@@ -399,6 +403,7 @@ export function trails(ways, more, y) {
   turns.forEach(([a, b, hw], i) => { const n = ways.length + i, z = a.length - 1, mid = v => [...v, .5];
     for (const [c, o] of [[a, b], [b, a]]) lay(c, hw, n, (c[z][0] - o[z][0]) * (c[1][1] - c[0][1]) - (c[z][1] - o[z][1]) * (c[1][0] - c[0][0]) > 0 ? [0, .5] : [.5, 1]);
     for (let j = 1; j <= z; j++) strips.push({ n, t: [a[j - 1], b[j - 1], b[j]].map(mid) }, { n, t: [a[j - 1], b[j], a[j]].map(mid) }); });
+  marks.forEach((m, i) => lay(m, .3, ways.length + turns.length + i, [0, 1], r => .596 + r * .25));   // one wheel's line to a garage: a narrow strip that is all rut
   const area = p => { let s = 0; for (let i = 2; i < p.length; i++) s += (p[i - 1][0] - p[0][0]) * (p[i][1] - p[0][1]) - (p[i][0] - p[0][0]) * (p[i - 1][1] - p[0][1]); return s / 2; }, big = p => p.length > 2 && Math.abs(area(p)) > 1e-5;
   // the part of p where f, which changes evenly, is above nought
   const where = (p, f) => { const o = [], d = p.map(f); p.forEach((v, i) => { const j = (i + 1) % p.length; if (d[i] >= 0) o.push(v); if ((d[i] > 0 && d[j] < 0) || (d[i] < 0 && d[j] > 0)) { const t = d[i] / (d[i] - d[j]); o.push(v.map((q, m) => q + (p[j][m] - q) * t)); } }); return o; };
@@ -417,6 +422,6 @@ export function trails(ways, more, y) {
     }
     left.forEach(p => add(p, [n]));
   }
-  for (const o of pieces) if (!o.gone) { const p = area(o.p) > 0 ? o.p.reverse() : o.p; for (let k = 2; k < p.length; k++) P.push(p[0], p[k - 1], p[k]); }   // all facing up, or they aren't drawn
-  const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P.flatMap(v => [v[0], y, v[1]]), 3)); g.setAttribute('normal', new T.Float32BufferAttribute(P.flatMap(() => [0, 1, 0]), 3)); g.setAttribute('color', new T.Float32BufferAttribute(P.flatMap(v => v.slice(2)), 4)); return g;
+  for (const o of pieces) if (!o.gone) { const p = area(o.p) > 0 ? o.p.reverse() : o.p; const f = o.who.reduce((a, n, i) => a + (faint(n) ? 2 ** i : 0), 0); for (let k = 2; k < p.length; k++) { P.push(p[0], p[k - 1], p[k]); D.push(f, 0, 0, f, 0, 0, f, 0, 0); } }   // all facing up, or they aren't drawn
+  const g = new T.BufferGeometry(); g.setAttribute('det', new T.Float32BufferAttribute(D, 3)); g.setAttribute('position', new T.Float32BufferAttribute(P.flatMap(v => [v[0], y, v[1]]), 3)); g.setAttribute('normal', new T.Float32BufferAttribute(P.flatMap(() => [0, 1, 0]), 3)); g.setAttribute('color', new T.Float32BufferAttribute(P.flatMap(v => v.slice(2)), 4)); return g;
 }
