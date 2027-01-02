@@ -3,6 +3,7 @@
 import * as M from './map.js';
 import { streams } from './water.js';
 import { TEAM } from './machines.js';
+import { snowy } from './season.js';
 const PX = 4, LOW = .62, TAU = Math.PI * 2, wrap = a => Math.atan2(Math.sin(a), Math.cos(a));   // dots to the metre, and how far down the map the sweeper sits
 
 export function minimap({ L, N, S, P, swept, team, vanP, calm, people }) {
@@ -20,7 +21,7 @@ export function minimap({ L, N, S, P, swept, team, vanP, calm, people }) {
   const paint = (x0, z0, x1, z1) => {   // whole metres, so the patch lines up with the dots underneath
     x0 = Math.max(x0, M.X0); z0 = Math.max(z0, M.Z0); x1 = Math.min(x1, M.X0 + M.SX); z1 = Math.min(z1, M.Z0 + M.SZ); const w = x1 - x0, h = z1 - z0; if (w <= 0 || h <= 0) return;
     s.save(); s.beginPath(); s.rect(x0, z0, w, h); s.clip(); s.drawImage(bare, (x0 - M.X0) * PX, (z0 - M.Z0) * PX, w * PX, h * PX, x0, z0, w, h);
-    s.fillStyle = 'rgba(217,98,31,.6)'; for (let i = 0; i < N; i++) if (L.tar[i] && !swept[i] && L.x[i] > x0 - 1 && L.x[i] < x1 + 1 && L.z[i] > z0 - 1 && L.z[i] < z1 + 1) s.fillRect(L.x[i] - .35, L.z[i] - .35, .7, .7);
+    s.fillStyle = snowy ? 'rgba(74,128,196,.6)' : 'rgba(217,98,31,.6)'; for (let i = 0; i < N; i++) if (L.tar[i] && !swept[i] && L.x[i] > x0 - 1 && L.x[i] < x1 + 1 && L.z[i] > z0 - 1 && L.z[i] < z1 + 1) s.fillRect(L.x[i] - .35, L.z[i] - .35, .7, .7);
     s.restore();
   };
   // which leaves have come or gone since the last look, and the smallest patch that covers them

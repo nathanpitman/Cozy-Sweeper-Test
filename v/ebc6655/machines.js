@@ -1,14 +1,10 @@
 import * as T from './lib/three.js';
 import { Batch, G, TR, mats } from './gfx.js';
 import { Patch } from './ground.js';
-import { bodywork, axle, AXLES, glass, shine as streaks, hopper, brush, mucky, muck, picture, Shell } from './sweeper.js';
+import { bodywork, axle, AXLES, glass, sheen, mirrors, hopper, brush, mucky, muck, picture, Shell } from './sweeper.js';
 const glassM = new T.MeshLambertMaterial({ color: '#1b2630', transparent: true, opacity: .62, emissive: '#26333d' });
-const streakM = new T.MeshBasicMaterial({ color: '#dfeaf2', transparent: true, opacity: .2, depthWrite: false });
 const GREEN = '#4c9a3b', WHITE = '#f3f1ea', DARK = '#2b2d30';
 export const lampM = new T.MeshBasicMaterial({ color: '#fff3cf' }), beaconM = new T.MeshBasicMaterial({ color: '#ff7a0a' });
-// a pair of wheels that turn together (see wheels.js). Five dark holes in each hub show it
-const pair = (on, x, z, r, w) => { const b = new Batch(); wheel(b, -x, 0, r, w, 0); wheel(b, x, 0, r, w, 0); const o = b.mesh(); o.position.set(0, r, z); on.add(o); return { o, r }; };
-const wheel = (b, x, z, r, w, y) => { b.add(G.cyl, TR(x, y, z, 0, r * 2, w, r * 2, 0, Math.PI / 2), '#1e1d1f'); b.add(G.cyl, TR(x + Math.sign(x) * w * .45, y, z, 0, r * 1.15, .06, r * 1.15, 0, Math.PI / 2), '#c9c7c0'); for (let k = 0; k < 5; k++) b.add(G.cyl, TR(x + Math.sign(x) * (w * .45 + .028), y + Math.cos(k * 1.2566) * r * .36, z + Math.sin(k * 1.2566) * r * .36, 0, r * .25, .01, r * .25, 0, Math.PI / 2), '#3a3b3d'); };
 
 // The warning light's glow as it gets dark: a soft halo that always faces the camera, and two beams that sweep round on the ground. The light is up on the roof, so the sweeper keeps it off the ground right beside it
 const ease = t => t * t * (3 - 2 * t);
@@ -23,7 +19,7 @@ export const TEAM = { A: '#d3302b', B: '#2f7fc4', C: '#f5c21c', D: '#8a45b5' }, 
 export function makeSweeper(slot) {
   const beacon = slot ? beaconM.clone() : beaconM, STRIPE = TEAM[slot] || GREEN, HAT = TEAM[slot] || '#b3352c';
   const g = new T.Group(), body = new T.Group(); g.add(body);
-  body.add(bodywork({ roof: TEAM[slot] || WHITE, stripe: STRIPE, hat: HAT }), glass(glassM), streaks(streakM));
+  const panes = glass(glassM); body.add(bodywork({ roof: TEAM[slot] || WHITE, stripe: STRIPE, hat: HAT }), panes, sheen(panes), mirrors(.99, 1.84, 1.019, .2, .36, -.18));
   const one = axle(), axles = AXLES.at.map((z, i) => { const o = i ? one.clone() : one; o.position.set(0, AXLES.r, z); g.add(o); return { o, r: AXLES.r }; });   // not on the body, which rocks and settles on them
   const lamp = (w, h, d, x, y, z, m) => { const e = new T.Mesh(new T.BoxGeometry(w, h, d), m); e.position.set(x, y, z); body.add(e); return e; };
   for (const x of [-.5, .5]) { const e = new T.Mesh(new T.SphereGeometry(.15, 16, 10), lampM); e.scale.z = .45; e.position.set(x, .9, 1.25); body.add(e); }
@@ -50,17 +46,4 @@ export function makeSweeper(slot) {
   for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const v = j / (N - 1), half = .7 + v * 2.3, u = Math.abs(i / (N - 1) - .5) * across / half, q = Math.max(0, 1 - u ** (5 - v * 3)) ** (1 + v) * (1 - v) ** 1.5 * ease(Math.max(0, Math.min(1, (v - .09) / .12))), k = (j * N + i) * 4; gr.data[k] = 255; gr.data[k + 1] = 214; gr.data[k + 2] = 140; gr.data[k + 3] = q * 215; } x.putImageData(gr, 0, 0);
   const beam = new Patch(across, len, new T.MeshBasicMaterial({ map: new T.CanvasTexture(c), transparent: true, blending: T.AdditiveBlending, depthWrite: false, opacity: 0 })); beam.position.set(0, .11, 1.1 + len / 2); g.add(beam);
   return { g, body, axles, hop, press, wide, rolls, brushes, beam, beacon, halo, sweep, lit, tail, red, blink, dirt, brake: 0, held: 0, was: 0, side: 0, sign: 0, ticks: 0 };
-}
-// Tipper van and trailer. Faces +z; the van group is the van alone.
-export function makeVan() {
-  const van = new T.Group(), b = new Batch(), A = (q, m, c) => b.add(q, m, c);
-  A(G.round, TR(0, .5, -.2, 0, 1.7, .4, 4.5), DARK); const axles = [1.35, -1.45].map(z => pair(van, .74, z, .36, .28));
-  A(G.round, TR(0, .95, 1.62, 0, 1.78, .75, 1.35), WHITE); A(G.van, TR(0, 1.72, 1.22, 0, 1.72, .92, 1.5), WHITE); A(G.box, TR(0, 1.7, 1.875, 0, 1.4, .64, .06, -.226), '#22303a'); for (const x of [-.8, .8]) { A(G.box, TR(x, 1.68, 1.25, 0, .06, .55, .8, 0, x > 0 ? .09 : -.09), '#22303a'); A(G.box, TR(x * 1.12, .92, 1.5, 0, .02, .16, 1.2), GREEN); A(G.round, TR(x * 1.25, 1.5, 1.9, 0, .16, .34, .12), DARK); A(G.ball, TR(x * .82, .92, 2.27, 0, .3, .26, .12), '#fff2cf'); }
-  A(G.box, TR(0, .68, 2.28, 0, 1.6, .16, .08), DARK);
-  const bed = -1.0; A(G.box, TR(0, .84, bed, 0, 1.8, .1, 2.7), '#6b6f72'); for (const x of [-.9, .9]) { A(G.box, TR(x, 1.2, bed, 0, .07, .7, 2.7), WHITE); A(G.box, TR(x * 1.045, 1.1, bed, 0, .02, .18, 2.6), GREEN); A(G.box, TR(x, 1.72, bed, 0, .05, .05, 2.7), '#9a9d9e'); for (let k = -1.3; k < 1.4; k += .52) A(G.box, TR(x, 1.55, bed + k, 0, .04, .36, .04), '#9a9d9e'); } A(G.box, TR(0, 1.3, bed + 1.33, 0, 1.8, .9, .07), WHITE); A(G.box, TR(0, 1.15, bed - 1.33, 0, 1.8, .6, .07), WHITE);
-  A(G.box, TR(0, 2.24, 1.1, 0, .7, .1, .2), '#ff9a2a'); van.add(b.mesh());
-  const heap = new T.Group(); heap.position.set(0, .88, bed); van.add(heap);
-  const tr = new T.Group(), t = new Batch(); t.add(G.box, TR(0, .42, 0, 0, 1.8, .12, 3.3), '#7d6a55'); for (const x of [-.95, .95]) { t.add(G.box, TR(x, .56, 0, 0, .08, .26, 3.3), '#4c5053'); } t.add(G.box, TR(0, .42, 2.0, 0, .12, .1, 1.0), '#4c5053'); for (const x of [-.7, .7]) t.add(G.box, TR(x, .45, -1.68, 0, .3, .12, .05), '#b3261e'); tr.add(t.mesh()); const trAxles = [pair(tr, .95 * 1.08, -.2, .3, .22)];
-  const ramp = new T.Group(), q = new Batch(); for (const x of [-.55, .55]) { q.add(G.box, TR(x, 0, -.85, 0, .5, .06, 1.7), '#8f9497'); for (let k = .2; k < 1.7; k += .25) q.add(G.box, TR(x, .04, -k, 0, .5, .03, .05), '#5d6265'); } ramp.add(q.mesh()); ramp.position.set(0, .42, -1.65); tr.add(ramp);
-  return { van, heap, tr, ramp, axles, trAxles };
 }

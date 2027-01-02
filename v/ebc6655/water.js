@@ -5,7 +5,7 @@ import * as T from './lib/three.js';
 import * as M from './map.js';
 import { rise, grid } from './ground.js';
 import { G, TR, mats } from './gfx.js';
-import { BRICK, DRY } from './detail.js';
+import { BRICK, DRY, ROCK } from './detail.js';
 import { bridge } from './bridges.js';
 const { step: C, x0: X, z0: Z, nx: NX, nz: NZ } = grid, FINE = 8, WIDE = .72, REACH = 3.4, DROP = .64;
 const smooth = (a, b, v) => { v = Math.max(0, Math.min(1, (v - a) / (b - a))); return v * v * (3 - 2 * v); }, hash = (i, j) => { const s = Math.sin(i * 127.1 + j * 311.7) * 43758.5453; return s - Math.floor(s); };
@@ -105,7 +105,7 @@ export function gap(g) {
 
 // ---------- what stands by the water. over(x, z): is there a path lying here. path(x, z): the middle of it, which way it goes and half its width, if it is known
 export function furnish({ solid, X: B, info, over, path, homeAt, clear }) {
-  const pebble = new T.IcosahedronGeometry(.56, 0), r = M.rng(4417), stone = () => ['#a39a86', '#8f887a', '#b3aa95', '#7f7b72'][r() * 4 | 0], village = !!M.village, rock = (x, z, y, k) => { solid.flat = y; solid.add(pebble, TR(x, 0, z, r() * 3, k * (1.2 + r() * .5), k * (.7 + r() * .4), k * (.95 + r() * .4)), stone()); solid.flat = null; };
+  const pebble = new T.IcosahedronGeometry(.56, 0), r = M.rng(4417), stone = () => ['#a39a86', '#8f887a', '#b3aa95', '#7f7b72'][r() * 4 | 0], village = !!M.village, rock = (x, z, y, k) => { B.at(TR(0, 0, 0), y); B.add(pebble, TR(x, 0, z, r() * 3, k * (1.2 + r() * .5), k * (.7 + r() * .4), k * (.95 + r() * .4)), stone(), ROCK); };
   info.culverts = []; info.slabs = []; info.bridges = []; info.reeds = []; const was = [B.m, B.b.flat];
   runs.forEach(({ w, n, L }, k) => {
     // a stone bridge wherever a path goes over. A front path that runs on to a track's bridge stops at the edge of it, so the two floors never lie in one another

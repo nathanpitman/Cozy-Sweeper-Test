@@ -8,7 +8,7 @@ import { Soft, duck, sheep } from './folk.js';
 import * as Farm from './farm.js';
 import * as Closed from './closed.js';
 import { dug, pondLevel } from './water.js';
-import { STONE, DRY, QUOIN, COPE, BRICK, TILE, PLAIN, FELT, BOARD } from './detail.js';
+import { STONE, DRY, QUOIN, COPE, BRICK, TILE, PLAIN, FELT, BOARD, ROCK } from './detail.js';
 const { near, village, rng } = M;
 
 const LIME = '#cfc5ad', SAND = '#c9ac7c', BLUE = '#59606b', DARK = '#23282e', LIT = '#ffc56e';
@@ -91,7 +91,7 @@ export function sideWindows(X, p, floors, ends, pane, note) {
 }
 
 // ---------- everything else that makes it a village
-export function furnish(scene, { solid, info, homeAt, spare, put, flat, label, houses, pick, onHard }) {
+export function furnish(scene, { solid, X, info, homeAt, spare, put, flat, label, houses, pick, onHard }) {
   const r = rng(93), S = (g, t, c) => solid.add(g, t, c), step = (x, z, gap) => { const q = near(x, z); if (!q.w || q.d >= gap) return [x, z, q]; const l = Math.hypot(x - q.px, z - q.pz) || 1; return [q.px + (x - q.px) / l * (q.w.hw + gap), q.pz + (z - q.pz) / l * (q.w.hw + gap), q]; }, facing = (x, z) => { const q = near(x, z, w => w.kind === 'road'); return q.w ? Math.atan2(q.px - x, q.pz - z) : 0; };
   info.furniture = [];
   for (const [kind, x0, z0] of village.spots) {
@@ -114,7 +114,7 @@ export function furnish(scene, { solid, info, homeAt, spare, put, flat, label, h
   for (const p of village.tennis) { const v = quad(p, .021, '#4f6f5a'), w = inset(v, .72); quad(w.flat(), .03, '#8a5145'); w.forEach((a, i) => line(a, w[(i + 1) % 4], .037, .1, '#f1ebdc')); const mid = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], L = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]), [a, b] = L(w[0], w[1]) > L(w[1], w[2]) ? [mid(w[0], w[1]), mid(w[2], w[3])] : [mid(w[1], w[2]), mid(w[3], w[0])], ry = Math.atan2(b[0] - a[0], b[1] - a[1]); S(G.box, TR((a[0] + b[0]) / 2, .42, (a[1] + b[1]) / 2, ry, .04, .8, L(a, b)), '#dfe3dc');
     v.forEach((a, i) => { const b = v[(i + 1) % 4], n = Math.ceil(L(a, b) / 3); for (let k = 0; k < n; k++) S(G.pole, TR(a[0] + (b[0] - a[0]) * k / n, 1, a[1] + (b[1] - a[1]) * k / n, 0, .08, 2, .08), '#3f5548'); for (let k = 0; k < n; k++) for (const y of [.1, 1, 1.95]) S(G.box, TR(a[0] + (b[0] - a[0]) * (k + .5) / n, y, a[1] + (b[1] - a[1]) * (k + .5) / n, Math.atan2(b[0] - a[0], b[1] - a[1]), .04, .04, L(a, b) / n), '#3f5548'); }); }
   // stones round each pond, and ducks on it
-  info.ducks = []; for (const [k, p] of M.ponds.entries()) { const cx = p.reduce((a, q) => a + q[0], 0) / p.length, cz = p.reduce((a, q) => a + q[1], 0) / p.length; let left = 0; p.forEach((a, i) => { const b = p[(i + 1) % p.length], l = Math.hypot(b[0] - a[0], b[1] - a[1]); for (left += l; left > .55; left -= .55) { const t = 1 - (left - .55) / l, x = a[0] + (b[0] - a[0]) * Math.max(0, Math.min(1, t)), z = a[1] + (b[1] - a[1]) * Math.max(0, Math.min(1, t)); if (near(x, z).d < .2) continue; S(G.round, TR(x, .05 - dug(x, z), z, r() * 3, .5 + r() * .25, .28 + r() * .16, .42 + r() * .16), ['#b3aa95', '#a39a86', '#c2b9a4'][r() * 3 | 0]); } });
+  X.at(TR(0, 0, 0), null); info.ducks = []; for (const [k, p] of M.ponds.entries()) { const cx = p.reduce((a, q) => a + q[0], 0) / p.length, cz = p.reduce((a, q) => a + q[1], 0) / p.length; let left = 0; p.forEach((a, i) => { const b = p[(i + 1) % p.length], l = Math.hypot(b[0] - a[0], b[1] - a[1]); for (left += l; left > .55; left -= .55) { const t = 1 - (left - .55) / l, x = a[0] + (b[0] - a[0]) * Math.max(0, Math.min(1, t)), z = a[1] + (b[1] - a[1]) * Math.max(0, Math.min(1, t)); if (near(x, z).d < .2) continue; X.add(G.round, TR(x, .05 - dug(x, z), z, r() * 3, .5 + r() * .25, .28 + r() * .16, .42 + r() * .16), ['#b3aa95', '#a39a86', '#c2b9a4'][r() * 3 | 0], ROCK); } });
     const level = pondLevel(k) - .06; if (Math.hypot(cx - 15, cz - 76) > 160) continue; for (let i = 0, n = k ? 3 : 5; i < n; i++) { const g = duck(i % 3), rad = Math.min(...p.map(q => Math.hypot(q[0] - cx, q[1] - cz))) * .62; g.userData = { cx, cz, rad: rad * (.35 + .65 * i / n), a: i * 2.4, s: (.09 + r() * .08) * (i % 2 ? 1 : -1), level }; scene.add(g); info.ducks.push(g); } }
   // sheep, in small flocks out in the fields
   { const flock = []; info.sheep = []; for (let i = 0; i < 4000 && flock.length < 16; i++) { const x = M.X0 + 14 + r() * (M.SX - 28), z = M.Z0 + 14 + r() * (M.SZ - 28); if (near(x, z).d < 7 || homeAt(x, z, 8) || !spare(x, z, 7) || flock.some(f => Math.hypot(f[0] - x, f[1] - z) < 34)) continue; flock.push([x, z]); const herd = new Soft(), had = info.sheep.length; for (let k = 0, n = 4 + r() * 5 | 0; k < n; k++) { const a = r() * 6.28, d = 1.4 + r() * 5, X = x + Math.cos(a) * d, Z = z + Math.sin(a) * d; if (!spare(X, Z, 1) || info.sheep.some(s => Math.hypot(s[0] - X, s[1] - Z) < 1.5)) continue; info.sheep.push([X, Z]); const turn = r() * 6.28, graze = r() < .7, k = (r() < .2 ? .7 : 1); sheep(herd, X, up(X, Z), Z, turn, graze, k); info.rigid.add(G.box, TR(X, .5 * k, Z, turn, k).multiply(TR(0, 0, .11, 0, .84, 1, 1.25)));   // no bush grows through one
